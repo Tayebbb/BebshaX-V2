@@ -33,6 +33,10 @@ class FakeLLM:
 
     policy_verdict: dict | None = None   # force the classifier's answer; None = the rule below
     search_script: list | None = None    # force the search decisions in order; None = the rule below
+    all_invalid: bool = False            # every persona breaks the answer rules (E3)
+    out_of_role_persona: str | None = None  # answers "as an AI" first, then fixes it after the repair note
+    wrong_age_persona: str | None = None    # keeps stating an age that contradicts its card
+    persona_seeds: list = field(default_factory=list)  # (persona_id, scenario, seed) seen, for S2 tests
 
     def provider(self) -> FakeProvider:
         return FakeProvider(name="fake", responses={
@@ -106,7 +110,9 @@ class FakeLLM:
         inp = read_inputs(req)
         pid = inp["persona"]["persona_id"]
         scenario = inp["scenario"]["label"]
-        if pid == self.invalid_persona and scenario.startswith("A"):
+        self.persona_seeds.append((pid, scenario, req.seed))
+        repaired = any("Your answers broke these rules" in m["content"] for m in req.messages[1:])
+        if self.all_invalid or (pid == self.invalid_persona and scenario.startswith("A")):
             return {"answers": [{"question_id": q["id"], "choice": "?"} for q in inp["questions"]]}
         answers = []
         for q in inp["questions"]:
@@ -120,8 +126,13 @@ class FakeLLM:
             elif q["kind"] == "CHOICE":
                 answers.append({"question_id": q["id"], "choice": q["options"][h % len(q["options"])]})
             else:
-                answers.append({"question_id": q["id"], "text": "দাম আর পরিচ্ছন্নতা নিয়ে ভাবি।"
-                                if inp.get("lang") == "bn" else "I worry about price and hygiene."})
+                text = "দাম আর পরিচ্ছন্নতা নিয়ে ভাবি।" if inp.get("lang") == "bn" else "I worry about price and hygiene."
+                if pid == self.out_of_role_persona and not repaired:
+                    text = "As an AI language model, I have no preference."
+                if pid == self.wrong_age_persona:
+                    age = inp["persona"]["fields"]["age"]["value"]
+                    text = f"I am {age + 20} years old and I worry about price."
+                answers.append({"question_id": q["id"], "text": text})
         return {"answers": answers}
 
     def critic(self, req) -> dict:
