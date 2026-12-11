@@ -33,6 +33,10 @@ security:
 tags:
   - name: Identity
     description: Current authenticated user and Workspace discovery.
+  - name: Studies
+    description: Workspace-scoped Study and Scenario management, optimistic concurrency, and post-run immutability.
+  - name: Sources
+    description: URL and multipart file Source ingestion, listing, deletion, and Source Chunk retrieval.
   - name: Metadata
     description: Service version, model tier configuration, dataset attribution, and disclaimers.
   - name: Health
@@ -71,6 +75,453 @@ paths:
                     read_only: true
         "401":
           $ref: "#/components/responses/UnauthorizedError"
+
+  /v1/workspaces/{ws}/studies:
+    parameters:
+      - $ref: "#/components/parameters/WorkspacePathParam"
+    get:
+      operationId: listWorkspaceStudies
+      summary: List Studies in a Workspace
+      description: |
+        Returns a cursor-paginated list of Study summaries belonging to the specified Workspace,
+        ordered `(created_at desc, id desc)`.
+        Returns `404 NOT_FOUND` if the Workspace does not exist or is not accessible to the caller.
+      tags:
+        - Studies
+      parameters:
+        - $ref: "#/components/parameters/LimitParam"
+        - $ref: "#/components/parameters/CursorParam"
+      responses:
+        "200":
+          description: Cursor-paginated list of Study summaries.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudySummaryPage"
+              example:
+                items:
+                  - id: std_01JH8K2M4N6P8Q0R2S4T6V8W0A
+                    workspace_id: ws_01JH8K2M4N6P8Q0R2S4T6V8W0Y
+                    title: Meal-kit pricing
+                    lang: en
+                    persona_pack: usa
+                    scenario_count: 2
+                    latest_run_status: PUBLISHED
+                    version: 2
+                    created_at: "2026-12-11T09:00:00Z"
+                    updated_at: "2026-12-11T10:15:00Z"
+                next_cursor: null
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+    post:
+      operationId: createStudy
+      summary: Create a Study with 1 to 3 Scenarios
+      description: |
+        Creates a new Study and its initial 1 to 3 Scenarios inside the target Workspace.
+        `lang` defaults to `"en"` and `persona_pack` defaults to `"usa"` when omitted.
+        Returns `403 READ_ONLY_WORKSPACE` for `DEMO` Workspaces and `422 VALIDATION_FAILED` for invalid field bounds or duplicate Scenario labels.
+      tags:
+        - Studies
+      requestBody:
+        required: true
+        description: Study configuration, market facets, and 1 to 3 Scenarios.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StudyCreate"
+            example:
+              title: Meal-kit pricing
+              decision_question: Which price point should we launch the weekly meal-kit at for working parents?
+              context: Dhaka-based startup; competitors price weekly plans between 400 and 700 BDT.
+              lang: en
+              persona_pack: usa
+              market:
+                region: US
+                age_min: 25
+                age_max: 45
+                occupation_keywords:
+                  - teacher
+                  - nurse
+                  - engineer
+              scenarios:
+                - label: "A: 450"
+                  description: Weekly kit at 450 BDT
+                - label: "B: 600"
+                  description: Premium kit at 600 BDT
+      responses:
+        "201":
+          description: "Created Study with initial `ETag` matching `version: 1`."
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Study"
+              example:
+                id: std_01JH8K2M4N6P8Q0R2S4T6V8W0A
+                workspace_id: ws_01JH8K2M4N6P8Q0R2S4T6V8W0Y
+                title: Meal-kit pricing
+                decision_question: Which price point should we launch the weekly meal-kit at for working parents?
+                context: Dhaka-based startup; competitors price weekly plans between 400 and 700 BDT.
+                lang: en
+                persona_pack: usa
+                market:
+                  region: US
+                  age_min: 25
+                  age_max: 45
+                  occupation_keywords:
+                    - teacher
+                    - nurse
+                    - engineer
+                scenarios:
+                  - id: scn_01JH8K2M4N6P8Q0R2S4T6V8W0B
+                    position: 1
+                    label: "A: 450"
+                    description: Weekly kit at 450 BDT
+                  - id: scn_01JH8K2M4N6P8Q0R2S4T6V8W1B
+                    position: 2
+                    label: "B: 600"
+                    description: Premium kit at 600 BDT
+                version: 1
+                has_runs: false
+                active_run_id: null
+                created_at: "2026-12-11T09:00:00Z"
+                updated_at: "2026-12-11T09:00:00Z"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/ReadOnlyWorkspaceError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntityError"
+
+  /v1/studies/{id}:
+    parameters:
+      - $ref: "#/components/parameters/StudyPathParam"
+    get:
+      operationId: getStudy
+      summary: Get Study detail
+      description: |
+        Returns full Study metadata, market facets, ordered Scenarios, and current run state (`has_runs`, `active_run_id`).
+        Includes `ETag` matching the Study's integer `version`.
+      tags:
+        - Studies
+      responses:
+        "200":
+          description: Full Study detail with current `ETag`.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Study"
+              example:
+                id: std_01JH8K2M4N6P8Q0R2S4T6V8W0A
+                workspace_id: ws_01JH8K2M4N6P8Q0R2S4T6V8W0Y
+                title: Meal-kit pricing
+                decision_question: Which price point should we launch the weekly meal-kit at for working parents?
+                context: Dhaka-based startup; competitors price weekly plans between 400 and 700 BDT.
+                lang: en
+                persona_pack: usa
+                market:
+                  region: US
+                  age_min: 25
+                  age_max: 45
+                  occupation_keywords:
+                    - teacher
+                    - nurse
+                    - engineer
+                scenarios:
+                  - id: scn_01JH8K2M4N6P8Q0R2S4T6V8W0B
+                    position: 1
+                    label: "A: 450"
+                    description: Weekly kit at 450 BDT
+                  - id: scn_01JH8K2M4N6P8Q0R2S4T6V8W1B
+                    position: 2
+                    label: "B: 600"
+                    description: Premium kit at 600 BDT
+                version: 1
+                has_runs: false
+                active_run_id: null
+                created_at: "2026-12-11T09:00:00Z"
+                updated_at: "2026-12-11T09:00:00Z"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+    patch:
+      operationId: updateStudy
+      summary: Update Study fields or replace Scenarios
+      description: |
+        Partially updates Study fields (`title`, `decision_question`, `context`, `market`) and optionally
+        replaces the Scenario list (`1..3` items).
+        Requires `If-Match` matching the Study's current `version` (stale versions return `409 VERSION_CONFLICT`).
+        Once any Run exists on the Study (`has_runs: true`), `lang`, `persona_pack`, and `scenarios` are locked
+        and attempting to modify them returns `409 INVALID_STATE`.
+        While any Run is active (`PLANNING`..`VERIFYING`), any `PATCH` returns `409 INVALID_STATE`.
+      tags:
+        - Studies
+      parameters:
+        - $ref: "#/components/parameters/IfMatchHeader"
+      requestBody:
+        required: true
+        description: Partial Study fields to update and optional full replacement of `scenarios` (when `has_runs` is false).
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StudyPatch"
+            example:
+              title: Meal-kit pricing (Q4 revision)
+              context: Updated competitor range 420-750 BDT.
+              scenarios:
+                - label: "A: 450"
+                  description: Weekly kit at 450 BDT
+                - label: "B: 650"
+                  description: Premium kit at 650 BDT
+      responses:
+        "200":
+          description: Updated Study with incremented `version` and `ETag`.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Study"
+              example:
+                id: std_01JH8K2M4N6P8Q0R2S4T6V8W0A
+                workspace_id: ws_01JH8K2M4N6P8Q0R2S4T6V8W0Y
+                title: Meal-kit pricing (Q4 revision)
+                decision_question: Which price point should we launch the weekly meal-kit at for working parents?
+                context: Updated competitor range 420-750 BDT.
+                lang: en
+                persona_pack: usa
+                market:
+                  region: US
+                  age_min: 25
+                  age_max: 45
+                  occupation_keywords:
+                    - teacher
+                    - nurse
+                    - engineer
+                scenarios:
+                  - id: scn_01JH8K2M4N6P8Q0R2S4T6V8W2B
+                    position: 1
+                    label: "A: 450"
+                    description: Weekly kit at 450 BDT
+                  - id: scn_01JH8K2M4N6P8Q0R2S4T6V8W3B
+                    position: 2
+                    label: "B: 650"
+                    description: Premium kit at 650 BDT
+                version: 2
+                has_runs: false
+                active_run_id: null
+                created_at: "2026-12-11T09:00:00Z"
+                updated_at: "2026-12-11T09:10:00Z"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/ReadOnlyWorkspaceError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+        "409":
+          $ref: "#/components/responses/ConflictError"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntityError"
+    delete:
+      operationId: deleteStudy
+      summary: Cascade-delete a Study
+      description: |
+        Deletes the Study and cascades to all Scenarios, Sources, Source Chunks, Runs, Briefs, Claims,
+        Citations, Panel data, and Interviews.
+        Returns `409 INVALID_STATE` if the Study has an active Run (`PLANNING`..`VERIFYING`).
+      tags:
+        - Studies
+      responses:
+        "204":
+          description: Study and all child resources deleted.
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/ReadOnlyWorkspaceError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+        "409":
+          $ref: "#/components/responses/ConflictError"
+
+  /v1/studies/{id}/sources:
+    parameters:
+      - $ref: "#/components/parameters/StudyPathParam"
+    post:
+      operationId: createStudySource
+      summary: Add a URL Source or upload a file Source
+      description: |
+        Attaches a primary evidence Source to a Study and queues asynchronous extraction/chunking (`status: PENDING`).
+        Accepts either an `application/json` payload with `{ kind: "URL", uri, title? }` or a
+        `multipart/form-data` upload (`file`, `title?`) up to 10 MB for `.pdf`, `.txt`, or `.md` files.
+        Returns `413 PAYLOAD_TOO_LARGE` when an uploaded file exceeds 10 MB, `422 VALIDATION_FAILED` for
+        unsupported file types or malformed URLs, and `422 SOURCE_FETCH_BLOCKED` when a URL is blocked by SSRF or `robots.txt` rules.
+      tags:
+        - Sources
+      requestBody:
+        required: true
+        description: Either a JSON URL submission or a multipart file upload (maximum 10 MB; `.pdf`, `.txt`, `.md`).
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SourceUrlCreate"
+            example:
+              kind: URL
+              uri: https://example.com/reports/dhaka-meal-delivery-2026
+              title: Dhaka Meal Delivery Market Report 2026
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/SourceFileUpload"
+      responses:
+        "202":
+          description: "Source accepted for asynchronous extraction and chunking (`status: PENDING`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Source"
+              examples:
+                urlSource:
+                  summary: Accepted URL source
+                  value:
+                    id: src_01JH8K2M4N6P8Q0R2S4T6V8W0C
+                    study_id: std_01JH8K2M4N6P8Q0R2S4T6V8W0A
+                    workspace_id: ws_01JH8K2M4N6P8Q0R2S4T6V8W0Y
+                    kind: URL
+                    uri: https://example.com/reports/dhaka-meal-delivery-2026
+                    title: Dhaka Meal Delivery Market Report 2026
+                    content_hash: null
+                    status: PENDING
+                    bytes: null
+                    error_message: null
+                    fetched_at: null
+                    created_at: "2026-12-11T09:05:00Z"
+                fileSource:
+                  summary: Accepted file upload source
+                  value:
+                    id: src_01JH8K2M4N6P8Q0R2S4T6V8W1C
+                    study_id: std_01JH8K2M4N6P8Q0R2S4T6V8W0A
+                    workspace_id: ws_01JH8K2M4N6P8Q0R2S4T6V8W0Y
+                    kind: FILE
+                    uri: null
+                    title: customer-interviews-summary.pdf
+                    content_hash: sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+                    status: PENDING
+                    bytes: 245760
+                    error_message: null
+                    fetched_at: null
+                    created_at: "2026-12-11T09:06:00Z"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/ReadOnlyWorkspaceError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+        "413":
+          $ref: "#/components/responses/PayloadTooLargeError"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntityError"
+    get:
+      operationId: listStudySources
+      summary: List Sources attached to a Study
+      description: |
+        Returns a cursor-paginated list of Sources belonging to the Study, ordered `(created_at desc, id desc)`.
+      tags:
+        - Sources
+      parameters:
+        - $ref: "#/components/parameters/LimitParam"
+        - $ref: "#/components/parameters/CursorParam"
+      responses:
+        "200":
+          description: Cursor-paginated list of Sources.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SourcePage"
+              example:
+                items:
+                  - id: src_01JH8K2M4N6P8Q0R2S4T6V8W0C
+                    study_id: std_01JH8K2M4N6P8Q0R2S4T6V8W0A
+                    workspace_id: ws_01JH8K2M4N6P8Q0R2S4T6V8W0Y
+                    kind: URL
+                    uri: https://example.com/reports/dhaka-meal-delivery-2026
+                    title: Dhaka Meal Delivery Market Report 2026
+                    content_hash: sha256:4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a
+                    status: READY
+                    bytes: 18432
+                    error_message: null
+                    fetched_at: "2026-12-11T09:05:12Z"
+                    created_at: "2026-12-11T09:05:00Z"
+                next_cursor: null
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+
+  /v1/sources/{id}:
+    parameters:
+      - $ref: "#/components/parameters/SourcePathParam"
+    delete:
+      operationId: deleteSource
+      summary: Delete a Source and its Chunks
+      description: |
+        Deletes a Source and all extracted Source Chunks.
+        Returns `409 INVALID_STATE` if the parent Study currently has an active Run (`PLANNING`..`VERIFYING`).
+      tags:
+        - Sources
+      responses:
+        "204":
+          description: Source and its Chunks deleted.
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/ReadOnlyWorkspaceError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+        "409":
+          $ref: "#/components/responses/ConflictError"
+
+  /v1/sources/{id}/chunks/{chunk_id}:
+    parameters:
+      - $ref: "#/components/parameters/SourcePathParam"
+      - $ref: "#/components/parameters/ChunkPathParam"
+    get:
+      operationId: getSourceChunk
+      summary: Get Source Chunk text and offsets
+      description: |
+        Returns the extracted text and exact character offsets (`char_start`, `char_end`) for a single
+        Source Chunk, supporting citation inspection in Brief views.
+      tags:
+        - Sources
+      responses:
+        "200":
+          description: Source Chunk text and character offsets.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SourceChunk"
+              example:
+                id: chk_01JH8K2M4N6P8Q0R2S4T6V8W0D
+                source_id: src_01JH8K2M4N6P8Q0R2S4T6V8W0C
+                workspace_id: ws_01JH8K2M4N6P8Q0R2S4T6V8W0Y
+                ordinal: 0
+                text: Working parents in metro areas reported spending an average of 480 BDT per prepared family meal.
+                char_start: 1024
+                char_end: 1122
+                created_at: "2026-12-11T09:05:12Z"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
 
   /v1/about:
     get:
@@ -184,6 +635,34 @@ components:
       example: 30
 
   parameters:
+    WorkspacePathParam:
+      name: ws
+      in: path
+      required: true
+      description: Type-prefixed Workspace identifier (`ws_...`).
+      schema:
+        $ref: "#/components/schemas/WorkspaceId"
+    StudyPathParam:
+      name: id
+      in: path
+      required: true
+      description: Type-prefixed Study identifier (`std_...`).
+      schema:
+        $ref: "#/components/schemas/StudyId"
+    SourcePathParam:
+      name: id
+      in: path
+      required: true
+      description: Type-prefixed Source identifier (`src_...`).
+      schema:
+        $ref: "#/components/schemas/SourceId"
+    ChunkPathParam:
+      name: chunk_id
+      in: path
+      required: true
+      description: Type-prefixed Source Chunk identifier (`chk_...`).
+      schema:
+        $ref: "#/components/schemas/SourceChunkId"
     LimitParam:
       name: limit
       in: query
@@ -477,6 +956,424 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Workspace"
+
+    # -------------------------------------------------------------------------
+    # Studies & Scenarios
+    # -------------------------------------------------------------------------
+    StudyLang:
+      type: string
+      description: Study prompt and brief language (`en` or `bn`).
+      enum:
+        - en
+        - bn
+    PersonaPackId:
+      type: string
+      description: Pinned Persona Pack identifier (`usa` or `bn_in_proxy`).
+      enum:
+        - usa
+        - bn_in_proxy
+    RunStatus:
+      $ref: "./events.schema.json#/$defs/run_status"
+    MarketFacets:
+      $ref: "./agent/tools.schema.json#/$defs/facets"
+    ScenarioInput:
+      type: object
+      description: Scenario definition supplied when creating or replacing a Study's Scenarios.
+      required:
+        - label
+        - description
+      additionalProperties: false
+      properties:
+        label:
+          type: string
+          minLength: 1
+          maxLength: 80
+          description: Short Scenario label (case-insensitive unique within a Study).
+        description:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Concrete option or pricing/product description evaluated by the panel.
+    Scenario:
+      type: object
+      description: Persisted Scenario belonging to a Study (1 to 3 per Study).
+      required:
+        - id
+        - position
+        - label
+        - description
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/ScenarioId"
+        position:
+          type: integer
+          minimum: 1
+          maximum: 3
+          description: 1-based Scenario order within the Study.
+        label:
+          type: string
+          minLength: 1
+          maxLength: 80
+        description:
+          type: string
+          minLength: 1
+          maxLength: 500
+    StudyCreate:
+      type: object
+      description: Payload for creating a new Study and its 1 to 3 Scenarios.
+      required:
+        - title
+        - decision_question
+        - market
+        - scenarios
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        decision_question:
+          type: string
+          minLength: 15
+          maxLength: 500
+        context:
+          type:
+            - string
+            - "null"
+          maxLength: 4000
+          description: Optional background context and constraints for the decision.
+        lang:
+          $ref: "#/components/schemas/StudyLang"
+          default: en
+        persona_pack:
+          $ref: "#/components/schemas/PersonaPackId"
+          default: usa
+        market:
+          $ref: "#/components/schemas/MarketFacets"
+        scenarios:
+          type: array
+          minItems: 1
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/ScenarioInput"
+    StudyPatch:
+      type: object
+      description: |
+        Partial update payload for a Study. Scalar fields and `market` may be updated whenever no Run is active;
+        `lang`, `persona_pack`, and `scenarios` (full replacement) may only be modified when `has_runs` is `false`.
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        decision_question:
+          type: string
+          minLength: 15
+          maxLength: 500
+        context:
+          type:
+            - string
+            - "null"
+          maxLength: 4000
+        lang:
+          $ref: "#/components/schemas/StudyLang"
+        persona_pack:
+          $ref: "#/components/schemas/PersonaPackId"
+        market:
+          $ref: "#/components/schemas/MarketFacets"
+        scenarios:
+          type: array
+          minItems: 1
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/ScenarioInput"
+    Study:
+      type: object
+      description: Complete Study resource with Scenarios, optimistic concurrency `version`, and Run lock indicators.
+      required:
+        - id
+        - workspace_id
+        - title
+        - decision_question
+        - context
+        - lang
+        - persona_pack
+        - market
+        - scenarios
+        - version
+        - has_runs
+        - active_run_id
+        - created_at
+        - updated_at
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/StudyId"
+        workspace_id:
+          $ref: "#/components/schemas/WorkspaceId"
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        decision_question:
+          type: string
+          minLength: 15
+          maxLength: 500
+        context:
+          type:
+            - string
+            - "null"
+          maxLength: 4000
+        lang:
+          $ref: "#/components/schemas/StudyLang"
+        persona_pack:
+          $ref: "#/components/schemas/PersonaPackId"
+        market:
+          $ref: "#/components/schemas/MarketFacets"
+        scenarios:
+          type: array
+          minItems: 1
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/Scenario"
+        version:
+          type: integer
+          minimum: 1
+        has_runs:
+          type: boolean
+          description: True once at least one Run exists on the Study, locking `lang`, `persona_pack`, and `scenarios`.
+        active_run_id:
+          anyOf:
+            - $ref: "#/components/schemas/RunId"
+            - type: "null"
+          description: Identifier of the currently active Run, or `null` if none is active.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    StudySummary:
+      type: object
+      description: Compact Study representation returned by Workspace Study list endpoints.
+      required:
+        - id
+        - workspace_id
+        - title
+        - lang
+        - persona_pack
+        - scenario_count
+        - latest_run_status
+        - version
+        - created_at
+        - updated_at
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/StudyId"
+        workspace_id:
+          $ref: "#/components/schemas/WorkspaceId"
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        lang:
+          $ref: "#/components/schemas/StudyLang"
+        persona_pack:
+          $ref: "#/components/schemas/PersonaPackId"
+        scenario_count:
+          type: integer
+          minimum: 1
+          maximum: 3
+        latest_run_status:
+          anyOf:
+            - $ref: "#/components/schemas/RunStatus"
+            - type: "null"
+        version:
+          type: integer
+          minimum: 1
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    StudySummaryPage:
+      description: Cursor-paginated page of Study summaries.
+      allOf:
+        - $ref: "#/components/schemas/CursorPage"
+        - type: object
+          required:
+            - items
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/StudySummary"
+
+    # -------------------------------------------------------------------------
+    # Sources & Chunks
+    # -------------------------------------------------------------------------
+    SourceKind:
+      type: string
+      description: Origin mechanism of a Source.
+      enum:
+        - URL
+        - FILE
+        - SEARCH
+    SourceStatus:
+      type: string
+      description: Asynchronous ingestion/indexing status of a Source.
+      enum:
+        - PENDING
+        - READY
+        - FAILED
+    SourceUrlCreate:
+      type: object
+      description: JSON payload for ingesting an external URL as a Study Source.
+      required:
+        - kind
+        - uri
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+          enum:
+            - URL
+        uri:
+          type: string
+          format: uri
+          maxLength: 2048
+        title:
+          type: string
+          minLength: 1
+          maxLength: 300
+    SourceFileUpload:
+      type: object
+      description: Multipart form payload for uploading a `.pdf`, `.txt`, or `.md` file up to 10 MB.
+      required:
+        - file
+      additionalProperties: false
+      properties:
+        file:
+          type: string
+          format: binary
+          description: Uploaded document (`.pdf`, `.txt`, or `.md`), maximum 10 MB (10,485,760 bytes).
+        title:
+          type: string
+          minLength: 1
+          maxLength: 300
+    Source:
+      type: object
+      description: Primary evidence Source attached to a Study.
+      required:
+        - id
+        - study_id
+        - workspace_id
+        - kind
+        - uri
+        - title
+        - content_hash
+        - status
+        - bytes
+        - error_message
+        - fetched_at
+        - created_at
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/SourceId"
+        study_id:
+          $ref: "#/components/schemas/StudyId"
+        workspace_id:
+          $ref: "#/components/schemas/WorkspaceId"
+        kind:
+          $ref: "#/components/schemas/SourceKind"
+        uri:
+          type:
+            - string
+            - "null"
+          format: uri
+          maxLength: 2048
+        title:
+          type: string
+          minLength: 1
+          maxLength: 300
+        content_hash:
+          type:
+            - string
+            - "null"
+          maxLength: 128
+        status:
+          $ref: "#/components/schemas/SourceStatus"
+        bytes:
+          type:
+            - integer
+            - "null"
+          minimum: 0
+        error_message:
+          type:
+            - string
+            - "null"
+          maxLength: 1000
+        fetched_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+    SourcePage:
+      description: Cursor-paginated page of Sources.
+      allOf:
+        - $ref: "#/components/schemas/CursorPage"
+        - type: object
+          required:
+            - items
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/Source"
+    SourceChunk:
+      type: object
+      description: Indexed text span extracted from a Source with exact character offsets.
+      required:
+        - id
+        - source_id
+        - workspace_id
+        - ordinal
+        - text
+        - char_start
+        - char_end
+        - created_at
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/SourceChunkId"
+        source_id:
+          $ref: "#/components/schemas/SourceId"
+        workspace_id:
+          $ref: "#/components/schemas/WorkspaceId"
+        ordinal:
+          type: integer
+          minimum: 0
+        text:
+          type: string
+          maxLength: 4000
+          description: Extracted chunk text (UNTRUSTED external or user-uploaded content).
+        char_start:
+          type: integer
+          minimum: 0
+        char_end:
+          type: integer
+          minimum: 0
+        created_at:
+          type: string
+          format: date-time
 
     # -------------------------------------------------------------------------
     # Service Metadata & Attribution
