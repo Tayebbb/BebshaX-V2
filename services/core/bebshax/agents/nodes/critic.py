@@ -38,7 +38,7 @@ async def critic(state: ResearchState, runtime: Runtime[Deps]) -> dict:
             for cit in c["citations"]:
                 n_cit += 1
                 args = {k: cit[k] for k in ("target_kind", "target_id", "quote") if k in cit}
-                r = await d.tools.call("resolve_citation", args, d.scope)
+                r = await d.tools.call("resolve_citation", args, d.scope, node="critic")
                 if not r["resolved"]:
                     failed.add(c["ref"])
                 texts.append(r.get("text") or (str(r["stat"]["value"]) if r.get("stat") else ""))

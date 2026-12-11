@@ -3,6 +3,7 @@
 search_evidence BE-06, resolve_citation BE-07) and plug in behind these signatures.
 
 Every call:
+  - checks the calling node may use this tool (NODE_TOOLS, 05 §2 table)
   - validates args against contracts/agent/tools.schema.json  (<tool>_in)
   - injects the Scope (workspace_id, run_id) — never taken from LLM-supplied args
   - enforces the timeout
@@ -72,6 +73,23 @@ SPECS: dict[str, ToolSpec] = {s.name: s for s in [
 ]}
 
 
+# Which node may call which tool (05 §2). Nodes that read untrusted text get read-only tools only.
+# fetch_url (P1, approved domains only) joins evidence_analyst when BE-06 ships it.
+NODE_TOOLS: dict[str, frozenset[str]] = {
+    "evidence_analyst": frozenset({"search_evidence"}),
+    "select_panel": frozenset({"select_personas"}),
+    "stats": frozenset({"compute_stats"}),
+    "robustness": frozenset({"compute_stats", "compute_robustness"}),
+    "critic": frozenset({"resolve_citation", "search_evidence"}),
+}
+
+
+class ToolNotPermitted(Exception):
+    def __init__(self, node: str, tool: str):
+        super().__init__(f"node {node!r} may not call {tool!r}")
+        self.node, self.tool = node, tool
+
+
 def _validators() -> dict[str, Draft202012Validator]:
     schema = json.loads((CONTRACTS / "agent" / "tools.schema.json").read_text(encoding="utf-8"))
     out = {}
@@ -95,8 +113,10 @@ class ToolRegistry:
         if missing:
             raise ValueError(f"no implementation for tools: {sorted(missing)}")
 
-    async def call(self, name: str, args: dict, scope: Scope, *, on_event: EventSink | None = None,
+    async def call(self, name: str, args: dict, scope: Scope, *, node: str, on_event: EventSink | None = None,
                    call_id: str | None = None, dedupe_prefix: str | None = None) -> dict:
+        if name not in NODE_TOOLS.get(node, frozenset()):
+            raise ToolNotPermitted(node, name)  # a programming error or a hijacked node: never silently allowed
         spec = SPECS[name]
         self._check(f"{name}_in", args, name, "arguments")
         key = f"{dedupe_prefix}:{call_id}" if dedupe_prefix and call_id else None

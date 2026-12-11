@@ -78,7 +78,7 @@ class Deps:
     async def tool(self, node: str, name: str, args: dict, step_key: str, call_id: str) -> dict:
         async def sink(t, p, k):
             await self.emit(t, node, p, k)
-        return await self.tools.call(name, args, self.scope, on_event=sink, call_id=call_id, dedupe_prefix=step_key)
+        return await self.tools.call(name, args, self.scope, node=node, on_event=sink, call_id=call_id, dedupe_prefix=step_key)
 
     async def check_cancel(self) -> None:
         if await self.store.cancel_requested(self.run_id):
