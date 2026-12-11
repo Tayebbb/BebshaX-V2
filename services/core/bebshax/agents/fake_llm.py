@@ -37,6 +37,7 @@ class FakeLLM:
     out_of_role_persona: str | None = None  # answers "as an AI" first, then fixes it after the repair note
     wrong_age_persona: str | None = None    # keeps stating an age that contradicts its card
     persona_seeds: list = field(default_factory=list)
+    synth_reply: object = None              # dict, or callable(inputs) -> dict: force the brief draft
     critic_reply: object = None             # dict, or callable(inputs) -> dict: force the verifier's answer  # (persona_id, scenario, seed) seen, for S2 tests
 
     def provider(self) -> FakeProvider:
@@ -165,6 +166,8 @@ class FakeLLM:
 
     def synthesizer(self, req) -> dict:
         inp = read_inputs(req)
+        if self.synth_reply is not None:
+            return self.synth_reply(inp) if callable(self.synth_reply) else self.synth_reply
         bn = inp.get("lang") == "bn"
         ok = [c for c in inp["claims"] if c["support"] in ("SUPPORTED", "PARTIAL")]
         weak = [c for c in inp["claims"] if c not in ok]
