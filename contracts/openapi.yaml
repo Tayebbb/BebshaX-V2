@@ -37,6 +37,8 @@ tags:
     description: Workspace-scoped Study and Scenario management, optimistic concurrency, and post-run immutability.
   - name: Sources
     description: URL and multipart file Source ingestion, listing, deletion, and Source Chunk retrieval.
+  - name: Runs
+    description: Run lifecycle execution, Research Plan approval, cancellation, terminal replay, and resumable SSE event streaming.
   - name: Metadata
     description: Service version, model tier configuration, dataset attribution, and disclaimers.
   - name: Health
@@ -523,6 +525,721 @@ paths:
         "404":
           $ref: "#/components/responses/NotFoundError"
 
+  /v1/studies/{id}/runs:
+    parameters:
+      - $ref: "#/components/parameters/StudyPathParam"
+    post:
+      operationId: createStudyRun
+      summary: Start a new Run for a Study
+      description: |
+        Starts a new Run in the `PLANNING` phase for the target Study.
+        Requires an `Idempotency-Key` UUID header (replayed within 24 hours).
+        Rejects requests when the Workspace already has an active Run (`PLANNING`..`VERIFYING`) with
+        `409 ACTIVE_RUN_EXISTS`, when the Workspace is read-only (`403 READ_ONLY_WORKSPACE`), when the
+        policy guard refuses the Study domain (`422 POLICY_REFUSED`), or when rate limits are exceeded
+        (`429 RATE_LIMITED` with `Retry-After`).
+      tags:
+        - Runs
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKeyHeader"
+      requestBody:
+        required: false
+        description: Optional execution mode (`LIVE`, `LOCAL`, or `FAKE`), deterministic seed, and budget overrides.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RunCreate"
+            example:
+              mode: LIVE
+              seed: 42
+              budget:
+                max_usd: 5
+                max_calls: 220
+                max_tokens: 600000
+      responses:
+        "202":
+          description: "Run accepted and entered `PLANNING` with initial `ETag` matching `version: 1`."
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Run"
+              example:
+                id: run_01JH8K2M4N6P8Q0R2S4T6V8W0E
+                study_id: std_01JH8K2M4N6P8Q0R2S4T6V8W0A
+                workspace_id: ws_01JH8K2M4N6P8Q0R2S4T6V8W0Y
+                mode: LIVE
+                status: PLANNING
+                seed: 42
+                plan: null
+                plan_version: 0
+                budget:
+                  max_usd: 5
+                  max_calls: 220
+                  max_tokens: 600000
+                usage:
+                  calls: 0
+                  tokens_in: 0
+                  tokens_out: 0
+                  est_cost_usd: 0
+                node_states:
+                  guard: PENDING
+                  planner: PENDING
+                  await_approval: PENDING
+                  evidence_analyst: PENDING
+                  select_panel: PENDING
+                  panel_fanout: PENDING
+                  stats: PENDING
+                  robustness: PENDING
+                  interviews: PENDING
+                  critic: PENDING
+                  replan: PENDING
+                  synthesizer: PENDING
+                  publish_gate: PENDING
+                degraded: false
+                failure: null
+                cancel_requested: false
+                replayed_from_run_id: null
+                last_seq: 0
+                version: 1
+                created_at: "2026-12-11T10:00:00Z"
+                updated_at: "2026-12-11T10:00:00Z"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/ReadOnlyWorkspaceError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+        "409":
+          $ref: "#/components/responses/ConflictError"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntityError"
+        "429":
+          $ref: "#/components/responses/RateLimitedError"
+    get:
+      operationId: listStudyRuns
+      summary: List Runs for a Study
+      description: |
+        Returns a cursor-paginated list of Run summaries for the specified Study,
+        ordered `(created_at desc, id desc)`.
+      tags:
+        - Runs
+      parameters:
+        - $ref: "#/components/parameters/LimitParam"
+        - $ref: "#/components/parameters/CursorParam"
+      responses:
+        "200":
+          description: Cursor-paginated list of Run summaries.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunSummaryPage"
+              example:
+                items:
+                  - id: run_01JH8K2M4N6P8Q0R2S4T6V8W0E
+                    study_id: std_01JH8K2M4N6P8Q0R2S4T6V8W0A
+                    workspace_id: ws_01JH8K2M4N6P8Q0R2S4T6V8W0Y
+                    mode: LIVE
+                    status: PUBLISHED
+                    seed: 42
+                    plan_version: 1
+                    usage:
+                      calls: 142
+                      tokens_in: 280400
+                      tokens_out: 49200
+                      est_cost_usd: 1.84
+                    degraded: false
+                    failure: null
+                    cancel_requested: false
+                    replayed_from_run_id: null
+                    last_seq: 62
+                    version: 4
+                    created_at: "2026-12-11T10:00:00Z"
+                    updated_at: "2026-12-11T10:04:15Z"
+                next_cursor: null
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+
+  /v1/runs/{id}:
+    parameters:
+      - $ref: "#/components/parameters/RunPathParam"
+    get:
+      operationId: getRun
+      summary: Get Run snapshot
+      description: |
+        Returns the full Run snapshot including current status, Research Plan (once drafted),
+        token/cost usage, per-node execution states, `last_seq`, and `ETag` matching `version`.
+      tags:
+        - Runs
+      responses:
+        "200":
+          description: Full Run snapshot with current `ETag`.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Run"
+              examples:
+                awaitingApproval:
+                  summary: Run awaiting Research Plan approval
+                  value:
+                    id: run_01JH8K2M4N6P8Q0R2S4T6V8W0E
+                    study_id: std_01JH8K2M4N6P8Q0R2S4T6V8W0A
+                    workspace_id: ws_01JH8K2M4N6P8Q0R2S4T6V8W0Y
+                    mode: LIVE
+                    status: AWAITING_APPROVAL
+                    seed: 42
+                    plan:
+                      hypotheses:
+                        - id: h1
+                          text: Working parents prefer a 450 BDT weekly kit over a 600 BDT premium tier.
+                        - id: h2
+                          text: Hygiene trust concerns outweigh price sensitivity among dual-income households.
+                      panel_spec:
+                        size: 24
+                        min_personas: 12
+                        facets:
+                          region: US
+                          age_min: 25
+                          age_max: 45
+                          occupation_keywords:
+                            - teacher
+                            - nurse
+                            - engineer
+                        query_text: Working parents balancing weekday dinner preparation and budget
+                      questions:
+                        - id: q1
+                          hypothesis_id: h1
+                          text: How interested are you in trying this weekly meal-kit? (1 = Not at all, 5 = Very)
+                          kind: LIKERT5
+                          paraphrase: On a 1-5 scale, how likely are you to subscribe to this weekly meal-kit?
+                        - id: q2
+                          hypothesis_id: h1
+                          text: Which weekly meal-kit option best fits your household?
+                          kind: CHOICE
+                          options:
+                            - "A: 450"
+                            - "B: 600"
+                            - Neither
+                          paraphrase: Between the two weekly meal-kit tiers, which would you choose?
+                        - id: q3
+                          hypothesis_id: h2
+                          text: What is your primary hesitation before ordering a prepared meal-kit?
+                          kind: OPEN
+                          paraphrase: What single concern would hold you back from trying this service?
+                      evidence_queries:
+                        - working parent meal kit subscription retention
+                        - prepared meal hygiene trust survey
+                      probes:
+                        - id: p1
+                          hypothesis_id: h2
+                          text: What food safety guarantees would make you comfortable subscribing?
+                      sensitivity:
+                        enabled: true
+                        variants:
+                          - PARAPHRASE
+                          - REORDER
+                      estimate:
+                        calls: 156
+                        tokens: 412000
+                    plan_version: 1
+                    budget:
+                      max_usd: 5
+                      max_calls: 220
+                      max_tokens: 600000
+                    usage:
+                      calls: 1
+                      tokens_in: 2400
+                      tokens_out: 700
+                      est_cost_usd: 0.02
+                    node_states:
+                      guard: COMPLETED
+                      planner: COMPLETED
+                      await_approval: RUNNING
+                      evidence_analyst: PENDING
+                      select_panel: PENDING
+                      panel_fanout: PENDING
+                      stats: PENDING
+                      robustness: PENDING
+                      interviews: PENDING
+                      critic: PENDING
+                      replan: PENDING
+                      synthesizer: PENDING
+                      publish_gate: PENDING
+                    degraded: false
+                    failure: null
+                    cancel_requested: false
+                    replayed_from_run_id: null
+                    last_seq: 9
+                    version: 2
+                    created_at: "2026-12-11T10:00:00Z"
+                    updated_at: "2026-12-11T10:00:08Z"
+                failedProvider:
+                  summary: Terminal Run failed due to provider outage
+                  value:
+                    id: run_01JH8K2M4N6P8Q0R2S4T6V8W2E
+                    study_id: std_01JH8K2M4N6P8Q0R2S4T6V8W0A
+                    workspace_id: ws_01JH8K2M4N6P8Q0R2S4T6V8W0Y
+                    mode: LIVE
+                    status: FAILED_PROVIDER
+                    seed: 42
+                    plan: null
+                    plan_version: 0
+                    budget:
+                      max_usd: 5
+                      max_calls: 220
+                      max_tokens: 600000
+                    usage:
+                      calls: 1
+                      tokens_in: 1200
+                      tokens_out: 0
+                      est_cost_usd: 0.01
+                    node_states:
+                      guard: COMPLETED
+                      planner: FAILED
+                      await_approval: PENDING
+                      evidence_analyst: PENDING
+                      select_panel: PENDING
+                      panel_fanout: PENDING
+                      stats: PENDING
+                      robustness: PENDING
+                      interviews: PENDING
+                      critic: PENDING
+                      replan: PENDING
+                      synthesizer: PENDING
+                      publish_gate: PENDING
+                    degraded: true
+                    failure:
+                      code: PROVIDER_UNAVAILABLE
+                      message: Primary and fallback model providers timed out during planning.
+                      node: planner
+                    cancel_requested: false
+                    replayed_from_run_id: null
+                    last_seq: 6
+                    version: 2
+                    created_at: "2026-12-11T09:30:00Z"
+                    updated_at: "2026-12-11T09:30:22Z"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+
+  /v1/runs/{id}:approve:
+    parameters:
+      - $ref: "#/components/parameters/RunPathParam"
+    post:
+      operationId: approveRunPlan
+      summary: Approve or edit a Research Plan
+      description: |
+        Approves the Run's Research Plan (optionally edited by the user) and transitions the Run
+        from `AWAITING_APPROVAL` to `QUEUED` for execution.
+        Requires both `Idempotency-Key` and `If-Match` matching the Run's current `version`.
+        Returns `409 VERSION_CONFLICT` for stale `If-Match`, `409 INVALID_STATE` if the Run is not
+        in `AWAITING_APPROVAL`, and `422 VALIDATION_FAILED` if `plan` violates ResearchPlan schema
+        or cross-field invariants.
+      tags:
+        - Runs
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKeyHeader"
+        - $ref: "#/components/parameters/IfMatchHeader"
+      requestBody:
+        required: true
+        description: Approved (and optionally edited) `ResearchPlan` together with its `plan_version`.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RunApproveRequest"
+            example:
+              plan_version: 1
+              plan:
+                hypotheses:
+                  - id: h1
+                    text: Working parents prefer a 450 BDT weekly kit over a 600 BDT premium tier.
+                  - id: h2
+                    text: Hygiene trust concerns outweigh price sensitivity among dual-income households.
+                panel_spec:
+                  size: 24
+                  min_personas: 12
+                  facets:
+                    region: US
+                    age_min: 25
+                    age_max: 45
+                    occupation_keywords:
+                      - teacher
+                      - nurse
+                      - engineer
+                  query_text: Working parents balancing weekday dinner preparation and budget
+                questions:
+                  - id: q1
+                    hypothesis_id: h1
+                    text: How interested are you in trying this weekly meal-kit? (1 = Not at all, 5 = Very)
+                    kind: LIKERT5
+                    paraphrase: On a 1-5 scale, how likely are you to subscribe to this weekly meal-kit?
+                  - id: q2
+                    hypothesis_id: h1
+                    text: Which weekly meal-kit option best fits your household?
+                    kind: CHOICE
+                    options:
+                      - "A: 450"
+                      - "B: 600"
+                      - Neither
+                    paraphrase: Between the two weekly meal-kit tiers, which would you choose?
+                  - id: q3
+                    hypothesis_id: h2
+                    text: What is your primary hesitation before ordering a prepared meal-kit?
+                    kind: OPEN
+                    paraphrase: What single concern would hold you back from trying this service?
+                evidence_queries:
+                  - working parent meal kit subscription retention
+                  - prepared meal hygiene trust survey
+                probes:
+                  - id: p1
+                    hypothesis_id: h2
+                    text: What food safety guarantees would make you comfortable subscribing?
+                sensitivity:
+                  enabled: true
+                  variants:
+                    - PARAPHRASE
+                    - REORDER
+                estimate:
+                  calls: 156
+                  tokens: 412000
+      responses:
+        "202":
+          description: Plan approved and Run queued for execution with incremented `version` and `ETag`.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Run"
+              example:
+                id: run_01JH8K2M4N6P8Q0R2S4T6V8W0E
+                study_id: std_01JH8K2M4N6P8Q0R2S4T6V8W0A
+                workspace_id: ws_01JH8K2M4N6P8Q0R2S4T6V8W0Y
+                mode: LIVE
+                status: QUEUED
+                seed: 42
+                plan:
+                  hypotheses:
+                    - id: h1
+                      text: Working parents prefer a 450 BDT weekly kit over a 600 BDT premium tier.
+                    - id: h2
+                      text: Hygiene trust concerns outweigh price sensitivity among dual-income households.
+                  panel_spec:
+                    size: 24
+                    min_personas: 12
+                    facets:
+                      region: US
+                      age_min: 25
+                      age_max: 45
+                      occupation_keywords:
+                        - teacher
+                        - nurse
+                        - engineer
+                    query_text: Working parents balancing weekday dinner preparation and budget
+                  questions:
+                    - id: q1
+                      hypothesis_id: h1
+                      text: How interested are you in trying this weekly meal-kit? (1 = Not at all, 5 = Very)
+                      kind: LIKERT5
+                      paraphrase: On a 1-5 scale, how likely are you to subscribe to this weekly meal-kit?
+                    - id: q2
+                      hypothesis_id: h1
+                      text: Which weekly meal-kit option best fits your household?
+                      kind: CHOICE
+                      options:
+                        - "A: 450"
+                        - "B: 600"
+                        - Neither
+                      paraphrase: Between the two weekly meal-kit tiers, which would you choose?
+                    - id: q3
+                      hypothesis_id: h2
+                      text: What is your primary hesitation before ordering a prepared meal-kit?
+                      kind: OPEN
+                      paraphrase: What single concern would hold you back from trying this service?
+                  evidence_queries:
+                    - working parent meal kit subscription retention
+                    - prepared meal hygiene trust survey
+                  probes:
+                    - id: p1
+                      hypothesis_id: h2
+                      text: What food safety guarantees would make you comfortable subscribing?
+                  sensitivity:
+                    enabled: true
+                    variants:
+                      - PARAPHRASE
+                      - REORDER
+                  estimate:
+                    calls: 156
+                    tokens: 412000
+                plan_version: 1
+                budget:
+                  max_usd: 5
+                  max_calls: 220
+                  max_tokens: 600000
+                usage:
+                  calls: 1
+                  tokens_in: 2400
+                  tokens_out: 700
+                  est_cost_usd: 0.02
+                node_states:
+                  guard: COMPLETED
+                  planner: COMPLETED
+                  await_approval: COMPLETED
+                  evidence_analyst: PENDING
+                  select_panel: PENDING
+                  panel_fanout: PENDING
+                  stats: PENDING
+                  robustness: PENDING
+                  interviews: PENDING
+                  critic: PENDING
+                  replan: PENDING
+                  synthesizer: PENDING
+                  publish_gate: PENDING
+                degraded: false
+                failure: null
+                cancel_requested: false
+                replayed_from_run_id: null
+                last_seq: 10
+                version: 3
+                created_at: "2026-12-11T10:00:00Z"
+                updated_at: "2026-12-11T10:00:53Z"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/ReadOnlyWorkspaceError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+        "409":
+          $ref: "#/components/responses/ConflictError"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntityError"
+
+  /v1/runs/{id}:cancel:
+    parameters:
+      - $ref: "#/components/parameters/RunPathParam"
+    post:
+      operationId: cancelRun
+      summary: Request cancellation of an active Run
+      description: |
+        Requests cooperative cancellation of an active Run (`PLANNING`..`VERIFYING`), setting
+        `cancel_requested: true` and halting execution at the next checkpoint.
+        Requires both `Idempotency-Key` and `If-Match` matching the Run's current `version`.
+        Returns `409 VERSION_CONFLICT` for stale `If-Match` and `409 INVALID_STATE` if the Run is
+        already in a terminal state.
+      tags:
+        - Runs
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKeyHeader"
+        - $ref: "#/components/parameters/IfMatchHeader"
+      responses:
+        "202":
+          description: Cancellation requested; Run snapshot returned with incremented `version` and `ETag`.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Run"
+              example:
+                id: run_01JH8K2M4N6P8Q0R2S4T6V8W0E
+                study_id: std_01JH8K2M4N6P8Q0R2S4T6V8W0A
+                workspace_id: ws_01JH8K2M4N6P8Q0R2S4T6V8W0Y
+                mode: LIVE
+                status: RUNNING
+                seed: 42
+                plan: null
+                plan_version: 1
+                budget:
+                  max_usd: 5
+                  max_calls: 220
+                  max_tokens: 600000
+                usage:
+                  calls: 18
+                  tokens_in: 31200
+                  tokens_out: 4800
+                  est_cost_usd: 0.21
+                node_states:
+                  guard: COMPLETED
+                  planner: COMPLETED
+                  await_approval: COMPLETED
+                  evidence_analyst: COMPLETED
+                  select_panel: COMPLETED
+                  panel_fanout: RUNNING
+                  stats: PENDING
+                  robustness: PENDING
+                  interviews: PENDING
+                  critic: PENDING
+                  replan: PENDING
+                  synthesizer: PENDING
+                  publish_gate: PENDING
+                degraded: false
+                failure: null
+                cancel_requested: true
+                replayed_from_run_id: null
+                last_seq: 24
+                version: 4
+                created_at: "2026-12-11T10:00:00Z"
+                updated_at: "2026-12-11T10:01:40Z"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/ReadOnlyWorkspaceError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+        "409":
+          $ref: "#/components/responses/ConflictError"
+
+  /v1/runs/{id}:replay:
+    parameters:
+      - $ref: "#/components/parameters/RunPathParam"
+    post:
+      operationId: replayRun
+      summary: Create a REPLAY copy of a terminal Run
+      description: |
+        Creates a new Run in `mode: REPLAY` (`replayed_from_run_id` set to the source Run ID) that
+        re-emits the recorded `RunEvent` stream without incurring LLM calls.
+        Requires `Idempotency-Key`.
+        Returns `409 INVALID_STATE` if the source Run is still active (`PLANNING`..`VERIFYING`) and
+        `409 ACTIVE_RUN_EXISTS` if the Workspace already has an active Run.
+      tags:
+        - Runs
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKeyHeader"
+      responses:
+        "201":
+          description: "Created `REPLAY` Run with initial `ETag` matching `version: 1`."
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Run"
+              example:
+                id: run_01JH8K2M4N6P8Q0R2S4T6V8W1E
+                study_id: std_01JH8K2M4N6P8Q0R2S4T6V8W0A
+                workspace_id: ws_01JH8K2M4N6P8Q0R2S4T6V8W0Y
+                mode: REPLAY
+                status: QUEUED
+                seed: 42
+                plan: null
+                plan_version: 1
+                budget:
+                  max_usd: 5
+                  max_calls: 220
+                  max_tokens: 600000
+                usage:
+                  calls: 0
+                  tokens_in: 0
+                  tokens_out: 0
+                  est_cost_usd: 0
+                node_states:
+                  guard: PENDING
+                  planner: PENDING
+                  await_approval: PENDING
+                  evidence_analyst: PENDING
+                  select_panel: PENDING
+                  panel_fanout: PENDING
+                  stats: PENDING
+                  robustness: PENDING
+                  interviews: PENDING
+                  critic: PENDING
+                  replan: PENDING
+                  synthesizer: PENDING
+                  publish_gate: PENDING
+                degraded: false
+                failure: null
+                cancel_requested: false
+                replayed_from_run_id: run_01JH8K2M4N6P8Q0R2S4T6V8W0E
+                last_seq: 0
+                version: 1
+                created_at: "2026-12-11T10:10:00Z"
+                updated_at: "2026-12-11T10:10:00Z"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/ReadOnlyWorkspaceError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+        "409":
+          $ref: "#/components/responses/ConflictError"
+
+  /v1/runs/{id}/events:
+    parameters:
+      - $ref: "#/components/parameters/RunPathParam"
+    get:
+      operationId: streamRunEvents
+      summary: Stream Run events over Server-Sent Events (SSE)
+      description: |
+        Opens a resumable `text/event-stream` emitting `RunEvent` JSON payloads (matching C-02
+        `events.schema.json`).
+        Each SSE frame sets `id: <run_id>:<seq>`, `event: <type>`, and `data: <RunEvent JSON>`,
+        with `: hb` heartbeat comment lines every 15 seconds.
+        On reconnect, events with `seq > Last-Event-ID.seq` (or `seq > after_seq` when
+        `Last-Event-ID` is absent) are replayed seamlessly before live tailing.
+        The `speed` query parameter is only honored for Runs in `mode: REPLAY`.
+      tags:
+        - Runs
+      parameters:
+        - $ref: "#/components/parameters/LastEventIdHeader"
+        - $ref: "#/components/parameters/AfterSeqParam"
+        - $ref: "#/components/parameters/ReplaySpeedParam"
+      responses:
+        "200":
+          description: |
+            Server-Sent Events (`text/event-stream`) stream of `RunEvent` records.
+            Wire format per event: `id: <run_id>:<seq>\nevent: <type>\ndata: <RunEvent JSON>\n\n`
+            with `: hb\n\n` heartbeat comments every 15 seconds.
+          content:
+            text/event-stream:
+              schema:
+                $ref: "#/components/schemas/RunEvent"
+              examples:
+                runStatusChanged:
+                  summary: Run status transition event payload
+                  value:
+                    schema_version: 1
+                    id: "run_01JH8K2M4N6P8Q0R2S4T6V8W0E:1"
+                    run_id: run_01JH8K2M4N6P8Q0R2S4T6V8W0E
+                    seq: 1
+                    ts: "2026-12-11T10:00:00.300Z"
+                    mode: LIVE
+                    type: run.status_changed
+                    node: null
+                    payload:
+                      from: null
+                      to: PLANNING
+                planReady:
+                  summary: Research Plan ready event payload
+                  value:
+                    schema_version: 1
+                    id: "run_01JH8K2M4N6P8Q0R2S4T6V8W0E:7"
+                    run_id: run_01JH8K2M4N6P8Q0R2S4T6V8W0E
+                    seq: 7
+                    ts: "2026-12-11T10:00:07.540Z"
+                    mode: LIVE
+                    type: plan.ready
+                    node: planner
+                    payload:
+                      plan_version: 1
+                      estimate:
+                        calls: 156
+                        tokens: 412000
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+
   /v1/about:
     get:
       operationId: getAbout
@@ -663,6 +1380,43 @@ components:
       description: Type-prefixed Source Chunk identifier (`chk_...`).
       schema:
         $ref: "#/components/schemas/SourceChunkId"
+    RunPathParam:
+      name: id
+      in: path
+      required: true
+      description: Type-prefixed Run identifier (`run_...`).
+      schema:
+        $ref: "#/components/schemas/RunId"
+    LastEventIdHeader:
+      name: Last-Event-ID
+      in: header
+      required: false
+      description: |
+        Standard SSE reconnect cursor (`<run_id>:<seq>`). When provided, the server replays
+        every event with `seq` strictly greater than the cursor's sequence number.
+      schema:
+        type: string
+        pattern: "^run_[0-9A-Za-z]+:[1-9][0-9]*$"
+      example: "run_01JH8K2M4N6P8Q0R2S4T6V8W0E:7"
+    AfterSeqParam:
+      name: after_seq
+      in: query
+      required: false
+      description: Optional starting sequence offset; replays events with `seq > after_seq` when `Last-Event-ID` is omitted.
+      schema:
+        type: integer
+        minimum: 0
+      example: 0
+    ReplaySpeedParam:
+      name: speed
+      in: query
+      required: false
+      description: Playback speed multiplier (`> 0`), honored exclusively when the Run is in `REPLAY` mode.
+      schema:
+        type: number
+        exclusiveMinimum: 0
+        default: 1
+      example: 4
     LimitParam:
       name: limit
       in: query
@@ -1374,6 +2128,259 @@ components:
         created_at:
           type: string
           format: date-time
+
+    # -------------------------------------------------------------------------
+    # Runs, Research Plan Approval & SSE Events
+    # -------------------------------------------------------------------------
+    RunMode:
+      $ref: "./events.schema.json#/$defs/mode"
+    RunCreateMode:
+      type: string
+      description: Execution mode allowed when starting a new Run (`REPLAY` is created via `:replay`).
+      enum:
+        - LIVE
+        - LOCAL
+        - FAKE
+      default: LIVE
+    NodeName:
+      $ref: "./events.schema.json#/$defs/node"
+    NodeStatus:
+      type: string
+      description: Execution state of an individual orchestration graph node.
+      enum:
+        - PENDING
+        - RUNNING
+        - COMPLETED
+        - FAILED
+        - SKIPPED
+    NodeStateMap:
+      type: object
+      description: Map from orchestration `NodeName` to its current `NodeStatus`.
+      propertyNames:
+        $ref: "#/components/schemas/NodeName"
+      additionalProperties:
+        $ref: "#/components/schemas/NodeStatus"
+    RunFailure:
+      $ref: "./events.schema.json#/$defs/failure"
+    ResearchPlan:
+      $ref: "./agent/research_plan.schema.json"
+    RunEvent:
+      $ref: "./events.schema.json"
+    BudgetOverride:
+      type: object
+      description: Optional budget caps for a Run (defaults to $5 USD per Study Run).
+      additionalProperties: false
+      properties:
+        max_usd:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 50
+          description: Maximum estimated spend in USD for the Run.
+        max_calls:
+          type: integer
+          minimum: 1
+          description: Maximum total model and tool calls for the Run.
+        max_tokens:
+          type: integer
+          minimum: 1000
+          description: Maximum combined input/output tokens for the Run.
+    RunUsage:
+      type: object
+      description: Cumulative metered LLM/tool consumption for a Run.
+      required:
+        - calls
+        - tokens_in
+        - tokens_out
+        - est_cost_usd
+      additionalProperties: false
+      properties:
+        calls:
+          type: integer
+          minimum: 0
+        tokens_in:
+          type: integer
+          minimum: 0
+        tokens_out:
+          type: integer
+          minimum: 0
+        est_cost_usd:
+          type: number
+          minimum: 0
+    RunCreate:
+      type: object
+      description: Request payload for starting a new Run on a Study.
+      additionalProperties: false
+      properties:
+        mode:
+          $ref: "#/components/schemas/RunCreateMode"
+        seed:
+          type: integer
+          description: Optional deterministic RNG seed for panel selection and simulation reproducibility.
+        budget:
+          $ref: "#/components/schemas/BudgetOverride"
+    RunApproveRequest:
+      type: object
+      description: Payload for approving or editing a Run's `ResearchPlan`.
+      required:
+        - plan
+        - plan_version
+      additionalProperties: false
+      properties:
+        plan:
+          $ref: "#/components/schemas/ResearchPlan"
+        plan_version:
+          type: integer
+          minimum: 1
+          description: Monotonic plan version being approved (matches `plan.ready` event).
+    Run:
+      type: object
+      description: Complete Run execution snapshot including plan, usage, node states, and concurrency `version`.
+      required:
+        - id
+        - study_id
+        - workspace_id
+        - mode
+        - status
+        - seed
+        - plan
+        - plan_version
+        - budget
+        - usage
+        - node_states
+        - degraded
+        - failure
+        - cancel_requested
+        - replayed_from_run_id
+        - last_seq
+        - version
+        - created_at
+        - updated_at
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/RunId"
+        study_id:
+          $ref: "#/components/schemas/StudyId"
+        workspace_id:
+          $ref: "#/components/schemas/WorkspaceId"
+        mode:
+          $ref: "#/components/schemas/RunMode"
+        status:
+          $ref: "#/components/schemas/RunStatus"
+        seed:
+          type: integer
+        plan:
+          anyOf:
+            - $ref: "#/components/schemas/ResearchPlan"
+            - type: "null"
+        plan_version:
+          type: integer
+          minimum: 0
+        budget:
+          $ref: "#/components/schemas/BudgetOverride"
+        usage:
+          $ref: "#/components/schemas/RunUsage"
+        node_states:
+          $ref: "#/components/schemas/NodeStateMap"
+        degraded:
+          type: boolean
+        failure:
+          anyOf:
+            - $ref: "#/components/schemas/RunFailure"
+            - type: "null"
+        cancel_requested:
+          type: boolean
+        replayed_from_run_id:
+          anyOf:
+            - $ref: "#/components/schemas/RunId"
+            - type: "null"
+        last_seq:
+          type: integer
+          minimum: 0
+        version:
+          type: integer
+          minimum: 1
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    RunSummary:
+      type: object
+      description: Compact Run summary returned when listing Runs for a Study.
+      required:
+        - id
+        - study_id
+        - workspace_id
+        - mode
+        - status
+        - seed
+        - plan_version
+        - usage
+        - degraded
+        - failure
+        - cancel_requested
+        - replayed_from_run_id
+        - last_seq
+        - version
+        - created_at
+        - updated_at
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/RunId"
+        study_id:
+          $ref: "#/components/schemas/StudyId"
+        workspace_id:
+          $ref: "#/components/schemas/WorkspaceId"
+        mode:
+          $ref: "#/components/schemas/RunMode"
+        status:
+          $ref: "#/components/schemas/RunStatus"
+        seed:
+          type: integer
+        plan_version:
+          type: integer
+          minimum: 0
+        usage:
+          $ref: "#/components/schemas/RunUsage"
+        degraded:
+          type: boolean
+        failure:
+          anyOf:
+            - $ref: "#/components/schemas/RunFailure"
+            - type: "null"
+        cancel_requested:
+          type: boolean
+        replayed_from_run_id:
+          anyOf:
+            - $ref: "#/components/schemas/RunId"
+            - type: "null"
+        last_seq:
+          type: integer
+          minimum: 0
+        version:
+          type: integer
+          minimum: 1
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    RunSummaryPage:
+      description: Cursor-paginated page of Run summaries.
+      allOf:
+        - $ref: "#/components/schemas/CursorPage"
+        - type: object
+          required:
+            - items
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/RunSummary"
 
     # -------------------------------------------------------------------------
     # Service Metadata & Attribution
