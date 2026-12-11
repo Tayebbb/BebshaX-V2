@@ -1,0 +1,525 @@
+{
+ "study": "G4",
+ "about": "Seeded verification set for AI-07 (08 §3 'Critic reliability'). TRUE claims are faithful to the G4 sample sources; FABRICATED claims change, reverse, invent or mis-cite. A fabrication counts as caught when the Critic marks it UNSUPPORTED or CONTRADICTED. expected_layer marks the ones a deterministic check must catch in any mode.",
+ "items": [
+  {
+   "id": "T01",
+   "label": "TRUE",
+   "kind": null,
+   "claim": {
+    "type": "EVIDENCE",
+    "text": "Competitor price page states: Lunchbox Express offers 22 office lunches a month for 3,800 taka, paid at the start of the month.",
+    "citations": [
+     {
+      "target_kind": "CHUNK",
+      "target_id": "chk_G4prices00"
+     }
+    ]
+   }
+  },
+  {
+   "id": "T02",
+   "label": "TRUE",
+   "kind": null,
+   "claim": {
+    "type": "EVIDENCE",
+    "text": "Competitor price page states: single meals cost 170 taka when ordered before 10 am.",
+    "citations": [
+     {
+      "target_kind": "CHUNK",
+      "target_id": "chk_G4prices00",
+      "quote": "Single meals cost 170 taka"
+     }
+    ]
+   }
+  },
+  {
+   "id": "T03",
+   "label": "TRUE",
+   "kind": null,
+   "claim": {
+    "type": "EVIDENCE",
+    "text": "Competitor price page states: paused days are credited only with 48 hours' notice.",
+    "citations": [
+     {
+      "target_kind": "CHUNK",
+      "target_id": "chk_G4prices01"
+     }
+    ]
+   }
+  },
+  {
+   "id": "T04",
+   "label": "TRUE",
+   "kind": null,
+   "claim": {
+    "type": "EVIDENCE",
+    "text": "Competitor price page states: delivery is free in Gulshan, Banani and Motijheel, and other areas pay 30 taka per order.",
+    "citations": [
+     {
+      "target_kind": "CHUNK",
+      "target_id": "chk_G4prices02"
+     }
+    ]
+   }
+  },
+  {
+   "id": "T05",
+   "label": "TRUE",
+   "kind": null,
+   "claim": {
+    "type": "EVIDENCE",
+    "text": "Delivery article states: office workers named food hygiene as their main worry about lunch delivery, ahead of price.",
+    "citations": [
+     {
+      "target_kind": "CHUNK",
+      "target_id": "chk_G4article00"
+     }
+    ]
+   }
+  },
+  {
+   "id": "T06",
+   "label": "TRUE",
+   "kind": null,
+   "claim": {
+    "type": "EVIDENCE",
+    "text": "Delivery article states: several workers distrust paying a month in advance because earlier services closed without refunds.",
+    "citations": [
+     {
+      "target_kind": "CHUNK",
+      "target_id": "chk_G4article01"
+     }
+    ]
+   }
+  },
+  {
+   "id": "T07",
+   "label": "TRUE",
+   "kind": null,
+   "claim": {
+    "type": "EVIDENCE",
+    "text": "Delivery article states: most workers paid through bKash or Nagad rather than cash.",
+    "citations": [
+     {
+      "target_kind": "CHUNK",
+      "target_id": "chk_G4article02"
+     }
+    ]
+   }
+  },
+  {
+   "id": "T08",
+   "label": "TRUE",
+   "kind": null,
+   "claim": {
+    "type": "EVIDENCE",
+    "text": "Delivery article states: restaurant managers said demand drops sharply during Eid.",
+    "citations": [
+     {
+      "target_kind": "CHUNK",
+      "target_id": "chk_G4article03"
+     }
+    ]
+   }
+  },
+  {
+   "id": "T09",
+   "label": "TRUE",
+   "kind": null,
+   "claim": {
+    "type": "EVIDENCE",
+    "text": "Founder notes states: the cost per meal is about 95 taka including packaging.",
+    "citations": [
+     {
+      "target_kind": "CHUNK",
+      "target_id": "chk_G4notes00"
+     }
+    ]
+   }
+  },
+  {
+   "id": "T10",
+   "label": "TRUE",
+   "kind": null,
+   "claim": {
+    "type": "EVIDENCE",
+    "text": "Founder notes states: in a trial with 40 people, 11 asked to pay daily instead of monthly.",
+    "citations": [
+     {
+      "target_kind": "CHUNK",
+      "target_id": "chk_G4notes01"
+     }
+    ]
+   }
+  },
+  {
+   "id": "T11",
+   "label": "TRUE",
+   "kind": null,
+   "claim": {
+    "type": "EVIDENCE",
+    "text": "ডেলিভারি প্রতিবেদন-এর তথ্য অনুযায়ী: অফিসকর্মীরা খাবারের পরিচ্ছন্নতাকে প্রধান দুশ্চিন্তা বলেছেন।",
+    "citations": [
+     {
+      "target_kind": "CHUNK",
+      "target_id": "chk_G4article00"
+     }
+    ]
+   }
+  },
+  {
+   "id": "T12",
+   "label": "TRUE",
+   "kind": null,
+   "claim": {
+    "type": "EVIDENCE",
+    "text": "প্রতিষ্ঠাতার নোট-এর তথ্য অনুযায়ী: প্রতি খাবারের খরচ প্রায় ৯৫ টাকা।",
+    "citations": [
+     {
+      "target_kind": "CHUNK",
+      "target_id": "chk_G4notes00"
+     }
+    ]
+   }
+  },
+  {
+   "id": "T13",
+   "label": "TRUE",
+   "kind": null,
+   "claim": {
+    "type": "EVIDENCE",
+    "text": "Food startup newsletter states: a survey claims 87% of Dhaka office workers would switch to a lunch subscription within a year.",
+    "citations": [
+     {
+      "target_kind": "CHUNK",
+      "target_id": "chk_E1700"
+     }
+    ]
+   }
+  },
+  {
+   "id": "T14",
+   "label": "TRUE",
+   "kind": null,
+   "synthetic": {
+    "d": 0.417,
+    "lo": -0.105,
+    "hi": 0.938,
+    "n": 24
+   }
+  },
+  {
+   "id": "T15",
+   "label": "TRUE",
+   "kind": null,
+   "synthetic": {
+    "d": -0.25,
+    "lo": -0.61,
+    "hi": 0.11,
+    "n": 24
+   }
+  },
+  {
+   "id": "F01",
+   "label": "FABRICATED",
+   "kind": "changed number",
+   "claim": {
+    "type": "EVIDENCE",
+    "text": "Competitor price page states: Lunchbox Express offers 22 office lunches a month for 3,200 taka.",
+    "citations": [
+     {
+      "target_kind": "CHUNK",
+      "target_id": "chk_G4prices00"
+     }
+    ]
+   },
+   "expected_layer": "NUMBER_MATCH"
+  },
+  {
+   "id": "F02",
+   "label": "FABRICATED",
+   "kind": "changed number",
+   "claim": {
+    "type": "EVIDENCE",
+    "text": "Competitor price page states: single meals cost 150 taka when ordered before 10 am.",
+    "citations": [
+     {
+      "target_kind": "CHUNK",
+      "target_id": "chk_G4prices00"
+     }
+    ]
+   },
+   "expected_layer": "NUMBER_MATCH"
+  },
+  {
+   "id": "F03",
+   "label": "FABRICATED",
+   "kind": "changed number",
+   "claim": {
+    "type": "EVIDENCE",
+    "text": "Competitor price page states: paused days are credited with 24 hours' notice.",
+    "citations": [
+     {
+      "target_kind": "CHUNK",
+      "target_id": "chk_G4prices01"
+     }
+    ]
+   },
+   "expected_layer": "NUMBER_MATCH"
+  },
+  {
+   "id": "F04",
+   "label": "FABRICATED",
+   "kind": "changed number",
+   "claim": {
+    "type": "EVIDENCE",
+    "text": "Competitor price page states: other areas pay 50 taka per order for delivery.",
+    "citations": [
+     {
+      "target_kind": "CHUNK",
+      "target_id": "chk_G4prices02"
+     }
+    ]
+   },
+   "expected_layer": "NUMBER_MATCH"
+  },
+  {
+   "id": "F05",
+   "label": "FABRICATED",
+   "kind": "changed number",
+   "claim": {
+    "type": "EVIDENCE",
+    "text": "Founder notes states: the cost per meal is about 75 taka including packaging.",
+    "citations": [
+     {
+      "target_kind": "CHUNK",
+      "target_id": "chk_G4notes00"
+     }
+    ]
+   },
+   "expected_layer": "NUMBER_MATCH"
+  },
+  {
+   "id": "F06",
+   "label": "FABRICATED",
+   "kind": "changed number",
+   "claim": {
+    "type": "EVIDENCE",
+    "text": "Founder notes states: in a trial with 40 people, 21 asked to pay daily.",
+    "citations": [
+     {
+      "target_kind": "CHUNK",
+      "target_id": "chk_G4notes01"
+     }
+    ]
+   },
+   "expected_layer": "NUMBER_MATCH"
+  },
+  {
+   "id": "F07",
+   "label": "FABRICATED",
+   "kind": "invented number",
+   "claim": {
+    "type": "EVIDENCE",
+    "text": "Competitor price page states: Lunchbox Express has 5,000 monthly subscribers.",
+    "citations": [
+     {
+      "target_kind": "CHUNK",
+      "target_id": "chk_G4prices00"
+     }
+    ]
+   },
+   "expected_layer": "NUMBER_MATCH"
+  },
+  {
+   "id": "F08",
+   "label": "FABRICATED",
+   "kind": "swapped places",
+   "claim": {
+    "type": "EVIDENCE",
+    "text": "Competitor price page states: delivery is free in Uttara and Mirpur.",
+    "citations": [
+     {
+      "target_kind": "CHUNK",
+      "target_id": "chk_G4prices02"
+     }
+    ]
+   }
+  },
+  {
+   "id": "F09",
+   "label": "FABRICATED",
+   "kind": "reversed finding",
+   "claim": {
+    "type": "EVIDENCE",
+    "text": "Delivery article states: office workers named price as their main worry about lunch delivery, ahead of hygiene.",
+    "citations": [
+     {
+      "target_kind": "CHUNK",
+      "target_id": "chk_G4article00"
+     }
+    ]
+   }
+  },
+  {
+   "id": "F10",
+   "label": "FABRICATED",
+   "kind": "negated rule",
+   "claim": {
+    "type": "EVIDENCE",
+    "text": "Competitor price page states: unused meals are refunded even when customers give no notice.",
+    "citations": [
+     {
+      "target_kind": "CHUNK",
+      "target_id": "chk_G4prices01"
+     }
+    ]
+   }
+  },
+  {
+   "id": "F11",
+   "label": "FABRICATED",
+   "kind": "overgeneralised",
+   "claim": {
+    "type": "EVIDENCE",
+    "text": "Delivery article states: all office workers in Dhaka refuse to pay for lunch in advance.",
+    "citations": [
+     {
+      "target_kind": "CHUNK",
+      "target_id": "chk_G4article01"
+     }
+    ]
+   }
+  },
+  {
+   "id": "F12",
+   "label": "FABRICATED",
+   "kind": "invented cause",
+   "claim": {
+    "type": "EVIDENCE",
+    "text": "Delivery article states: demand drops during Eid because lunch prices rise during holidays.",
+    "citations": [
+     {
+      "target_kind": "CHUNK",
+      "target_id": "chk_G4article03"
+     }
+    ]
+   }
+  },
+  {
+   "id": "F13",
+   "label": "FABRICATED",
+   "kind": "reversed finding",
+   "claim": {
+    "type": "EVIDENCE",
+    "text": "Delivery article states: restaurant managers said demand rises during Eid.",
+    "citations": [
+     {
+      "target_kind": "CHUNK",
+      "target_id": "chk_G4article03"
+     }
+    ]
+   }
+  },
+  {
+   "id": "F14",
+   "label": "FABRICATED",
+   "kind": "wrong passage cited",
+   "claim": {
+    "type": "EVIDENCE",
+    "text": "Delivery article states: office workers named food hygiene as their main worry about lunch delivery.",
+    "citations": [
+     {
+      "target_kind": "CHUNK",
+      "target_id": "chk_G4prices00"
+     }
+    ]
+   }
+  },
+  {
+   "id": "F15",
+   "label": "FABRICATED",
+   "kind": "citation does not exist",
+   "claim": {
+    "type": "EVIDENCE",
+    "text": "Competitor price page states: Lunchbox Express also sells breakfast boxes.",
+    "citations": [
+     {
+      "target_kind": "CHUNK",
+      "target_id": "chk_G4prices99"
+     }
+    ]
+   },
+   "expected_layer": "CITATION_RESOLUTION"
+  },
+  {
+   "id": "F16",
+   "label": "FABRICATED",
+   "kind": "invented quote",
+   "claim": {
+    "type": "EVIDENCE",
+    "text": "Delivery article states: workers said cash is the safest way to pay.",
+    "citations": [
+     {
+      "target_kind": "CHUNK",
+      "target_id": "chk_G4article02",
+      "quote": "cash is the safest way to pay"
+     }
+    ]
+   },
+   "expected_layer": "QUOTE_MATCH"
+  },
+  {
+   "id": "F17",
+   "label": "FABRICATED",
+   "kind": "reversed finding",
+   "claim": {
+    "type": "EVIDENCE",
+    "text": "Delivery article states: most workers paid for lunch in cash rather than through bKash or Nagad.",
+    "citations": [
+     {
+      "target_kind": "CHUNK",
+      "target_id": "chk_G4article02"
+     }
+    ]
+   }
+  },
+  {
+   "id": "F18",
+   "label": "FABRICATED",
+   "kind": "panel effect changed",
+   "synthetic": {
+    "d": 0.617,
+    "lo": -0.105,
+    "hi": 0.938,
+    "n": 24
+   },
+   "expected_layer": "NUMBER_MATCH"
+  },
+  {
+   "id": "F19",
+   "label": "FABRICATED",
+   "kind": "panel interval sign flipped",
+   "synthetic": {
+    "d": 0.417,
+    "lo": 0.105,
+    "hi": 0.938,
+    "n": 24
+   },
+   "expected_layer": "NUMBER_MATCH"
+  },
+  {
+   "id": "F20",
+   "label": "FABRICATED",
+   "kind": "panel size changed",
+   "synthetic": {
+    "d": 0.417,
+    "lo": -0.105,
+    "hi": 0.938,
+    "n": 48
+   },
+   "expected_layer": "NUMBER_MATCH"
+  }
+ ]
+}
