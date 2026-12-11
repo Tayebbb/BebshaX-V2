@@ -185,7 +185,7 @@ def test_estimate_ignores_the_model_and_unsupported_variants():
                                             "sensitivity": {"enabled": True, "variants": ["PARAPHRASE", "ALT_MODEL"]}}))
     run(h.runner.start(initial()))
     est = next(e for e in h.events if e["type"] == "plan.ready")["payload"]["estimate"]
-    assert est["calls"] == 4 + 48 * 2  # planner, evidence, critic, synthesizer + panel + PARAPHRASE only
+    assert est["calls"] == 1 + 4 + 1 + 1 + 48 * 2  # planner, evidence (3 decisions + extraction), critic, synthesizer, panel + PARAPHRASE only
 
 
 # ---------------- approval ----------------
