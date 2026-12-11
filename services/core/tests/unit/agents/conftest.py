@@ -72,6 +72,15 @@ class Harness:
         problems = contracts_validate.stream_rules(self.events)
         assert not problems, problems
 
+    def assert_stream_valid_prefix(self):
+        """For a run paused at approval: every event valid, gapless, but no terminal event yet."""
+        for e in self.events:
+            errs = list(EVENT_SCHEMA.iter_errors(e))
+            assert not errs, f"seq {e['seq']} {e['type']}: {errs[0].message}"
+        assert [e["seq"] for e in self.events] == list(range(1, len(self.events) + 1))
+        problems = [p for p in contracts_validate.stream_rules(self.events) if "terminal" not in p and not p.startswith("last event")]
+        assert not problems, problems
+
 
 def initial(seed=7, lang="bn", **study):
     return {"mode": "FAKE", "seed": seed, "lang": lang, "persona_pack": "bn_in_proxy", "study": {**STUDY, **study}}
