@@ -1,11 +1,21 @@
-"""Critic/Verifier (deterministic citation resolution + LLM entailment) and bounded Replan.
+"""Critic/Verifier (AI-07): deterministic checks first, then one LLM entailment call, then bounded Replan.
 
-Order matters (05 §3):
- 1. Every citation goes through resolve_citation. A claim whose citations do not resolve is
-    UNSUPPORTED, and the LLM cannot upgrade it.
- 2. The LLM judges the rest. If its output is unusable after one repair, every claim it was
-    asked about becomes UNSUPPORTED (fail safe).
-AI-07 adds the exact SYNTHETIC number check (S7) and contradiction handling.
+Order matters (05 §3, S7):
+ 1. Citation resolution: every citation goes through resolve_citation. A claim with a citation that
+    does not resolve, of the wrong kind (EVIDENCE must cite a CHUNK, SYNTHETIC a PANEL_STAT or
+    RESPONSE), or with no citation, is UNSUPPORTED.
+ 2. Number match: every number in a SYNTHETIC claim must be a value of the statistic it cites (and a
+    DELTA claim must state its effect); every number in an EVIDENCE claim must appear in the cited
+    passage. A mismatch is UNSUPPORTED. A SYNTHETIC claim that passes is SUPPORTED without an LLM:
+    its text comes from a fixed template over the statistic.
+ 3. The LLM judges entailment for the EVIDENCE and ASSUMPTION claims left. Cited passages reach it only
+    as escaped untrusted blocks, so a source cannot instruct the verifier. Its answer must give each
+    of those claims exactly one verdict (one repair otherwise). Nothing the LLM says can upgrade a
+    claim that failed steps 1-2. If no schema-valid answer comes back, every claim it was asked about
+    stays UNSUPPORTED (fail safe). If one does but still breaks a rule after the repair, only its
+    unambiguous verdicts are used: a claim left out or judged twice stays UNSUPPORTED.
+ 4. Contradictions must name two different known claims; gaps must name a known hypothesis that has
+    no supported evidence claim yet. Only then can a gap trigger the one replan.
 """
 from __future__ import annotations
 
@@ -15,9 +25,80 @@ from ...llm import InvalidOutput, Tier
 from ..runtime import Deps, step
 from ..state import ResearchState
 from ..validation import schema
+from ..verify import evidence_number_problems, synthetic_number_problems
 from ._llm import request
 
 MAX_EXTRA_QUERIES = 3
+CITED_CHARS = 1500  # per cited passage shown to the LLM, centred on the quote when there is one
+KINDS = {"EVIDENCE": {"CHUNK"}, "SYNTHETIC": {"PANEL_STAT", "RESPONSE"}, "ASSUMPTION": {"CHUNK", "PANEL_STAT", "RESPONSE"}}
+OK_SUPPORT = ("SUPPORTED", "PARTIAL")
+
+
+def _window(text: str, quote: str | None) -> str:
+    if len(text) <= CITED_CHARS:
+        return text
+    i = text.lower().find((quote or "").lower()) if quote else -1
+    start = max(0, min(len(text) - CITED_CHARS, i - CITED_CHARS // 3)) if i >= 0 else 0
+    return text[start:start + CITED_CHARS]
+
+
+async def check_citations(d: Deps, drafts: list[dict]) -> tuple[dict, dict, int]:
+    """Steps 1-2. Returns (verdicts decided here, passages per claim, citations checked)."""
+    decided: dict[str, dict] = {}
+    passages: dict[str, list[str]] = {}
+    n_cit = 0
+    for c in drafts:
+        texts, stats, problem = [], [], None
+        if c["type"] != "ASSUMPTION" and not c["citations"]:
+            problem = ("CITATION_RESOLUTION", "The claim cites nothing.")
+        for cit in c["citations"]:
+            n_cit += 1
+            if cit["target_kind"] not in KINDS[c["type"]]:
+                problem = problem or ("CITATION_RESOLUTION", f"A {c['type'].lower()} claim cannot cite a {cit['target_kind'].lower()}.")
+                continue
+            args = {k: cit[k] for k in ("target_kind", "target_id", "quote") if k in cit}
+            r = await d.tools.call("resolve_citation", args, d.scope, node="critic")
+            if not r["resolved"]:
+                why = "The quoted words are not in the cited passage." if r.get("reason") == "QUOTE_MISMATCH" else "Citation did not resolve."
+                problem = problem or ("QUOTE_MATCH" if r.get("reason") == "QUOTE_MISMATCH" else "CITATION_RESOLUTION", why)
+                continue
+            if r.get("stat"):
+                stats.append(r["stat"])
+            if r.get("text"):
+                texts.append(_window(r["text"], cit.get("quote")))
+        if problem is None and c["type"] == "SYNTHETIC":
+            bad = synthetic_number_problems(c["text"], stats) if stats else ["no statistic to check against"]
+            problem = ("NUMBER_MATCH", "Numbers do not match the panel statistics: " + "; ".join(bad)[:250]) if bad else None
+            if not bad:
+                decided[c["ref"]] = {"support": "SUPPORTED", "reason": "Every number matches the cited panel statistic.",
+                                     "check": "NUMBER_MATCH"}
+        elif problem is None and c["type"] == "EVIDENCE":
+            missing = evidence_number_problems(c["text"], texts)
+            if missing:
+                problem = ("NUMBER_MATCH", "Not in the cited passage: " + ", ".join(f"{x:g}" for x in missing[:6]))
+        if problem:
+            decided[c["ref"]] = {"support": "UNSUPPORTED", "reason": problem[1][:300], "check": problem[0]}
+        passages[c["ref"]] = texts
+    return decided, passages, n_cit
+
+
+def critique_errors(data: dict, asked: set[str], known: set[str], hypotheses: set[str]) -> list[str]:
+    """Semantic rules for the LLM's answer (repaired once by the gateway)."""
+    out = []
+    refs = [v["claim_ref"] for v in data["claims"] if v["claim_ref"] in asked]
+    missing = sorted(asked - set(refs))
+    dup = sorted({r for r in refs if refs.count(r) > 1})
+    if missing:
+        out.append(f"give a verdict for every claim marked judge=true; missing {missing[:8]}")
+    if dup:
+        out.append(f"give exactly one verdict per claim; repeated {dup[:8]}")
+    for x in data["contradictions"]:
+        if x["claim_a_ref"] == x["claim_b_ref"] or not {x["claim_a_ref"], x["claim_b_ref"]} <= known:
+            out.append(f"contradiction {x['claim_a_ref']}/{x['claim_b_ref']} must name two different listed claims")
+    for g in data["gaps"]:
+        if g["hypothesis_id"] not in hypotheses:
+            out.append(f"gap names unknown hypothesis {g['hypothesis_id']}")
+    return out
 
 
 async def critic(state: ResearchState, runtime: Runtime[Deps]) -> dict:
@@ -26,57 +107,72 @@ async def critic(state: ResearchState, runtime: Runtime[Deps]) -> dict:
     pass_no = state.get("replans_used", 0)
     key = f"critic:{pass_no}"
     drafts = (state.get("evidence") or []) + (state.get("synthetic_claims") or [])
+    hyp_ids = {h["id"] for h in state["plan"]["hypotheses"]}
 
     async def run():
-        resolved: dict[str, dict] = {}
-        failed: set[str] = set()
-        n_cit = 0
         await d.emit("tool.called", "critic", {"tool": "resolve_citation", "call_id": "batch",
                                                "args_summary": f"Citations of {len(drafts)} claims."}, f"{key}:rc:called")
-        for c in drafts:
-            texts = []
-            for cit in c["citations"]:
-                n_cit += 1
-                args = {k: cit[k] for k in ("target_kind", "target_id", "quote") if k in cit}
-                r = await d.tools.call("resolve_citation", args, d.scope, node="critic")
-                if not r["resolved"]:
-                    failed.add(c["ref"])
-                texts.append(r.get("text") or (str(r["stat"]["value"]) if r.get("stat") else ""))
-            if c["type"] != "ASSUMPTION" and not c["citations"]:
-                failed.add(c["ref"])
-            resolved[c["ref"]] = {"ref": c["ref"], "type": c["type"], "text": c["text"], "cited": texts,
-                                  "deterministic": "UNSUPPORTED" if c["ref"] in failed else "OK"}
+        decided, passages, n_cit = await check_citations(d, drafts)
+        failed = sum(v["support"] == "UNSUPPORTED" for v in decided.values())
+        unresolved = sum(v["check"] in ("CITATION_RESOLUTION", "QUOTE_MATCH") for v in decided.values())
         await d.emit("tool.completed", "critic", {
             "tool": "resolve_citation", "call_id": "batch", "duration_ms": 0, "ok": True,
-            "result_summary": f"{n_cit - len(failed)} of {n_cit} citations resolved."}, f"{key}:rc:completed")
+            "result_summary": f"{n_cit} citations checked; {failed} claim(s) failed the citation or number check."},
+            f"{key}:rc:completed")
 
-        verdicts = {c["ref"]: {"support": "UNSUPPORTED", "reason": "Citation did not resolve.",
-                               "check": "CITATION_RESOLUTION"} for c in drafts if c["ref"] in failed}
-        gaps, contradictions = [], []
-        if drafts:
+        verdicts = dict(decided)
+        asked = {c["ref"] for c in drafts if c["ref"] not in decided}
+        known = {c["ref"] for c in drafts}
+        gaps, contradictions, llm_ok = [], [], True
+        if asked:
+            claims_in, blocks = [], []
+            for c in drafts:
+                ids = [f"{c['ref']}.{i + 1}" for i in range(len(passages[c["ref"]]))]
+                blocks += [{"id": i, "text": t} for i, t in zip(ids, passages[c["ref"]])]
+                claims_in.append({"ref": c["ref"], "type": c["type"], "text": c["text"], "judge": c["ref"] in asked,
+                                  "cited_passages": ids, **({"hypothesis_id": c["hypothesis_id"]} if c.get("hypothesis_id") else {})})
             req = request("critic", Tier.REASONING, {"lang": state["lang"], "hypotheses": state["plan"]["hypotheses"],
-                                                     "claims": list(resolved.values()), "replans_used": pass_no},
-                          schema=schema("critique"), step_key=key, cache=True)
+                                                     "claims": claims_in, "replans_used": pass_no},
+                          schema=schema("critique"), step_key=key, cache=True, untrusted=blocks, max_output_tokens=4096)
+            last: list[dict] = []  # the last schema-valid answer, kept even if its rules still fail
+
+            def check(x):
+                last[:] = [x]
+                return critique_errors(x, asked, known, hyp_ids)
+
             try:
-                crit = (await d.gateway.generate(req, d.llm_ctx)).data
-                known = {c["ref"] for c in drafts}
-                for v in crit["claims"]:
-                    if v["claim_ref"] in known and v["claim_ref"] not in failed:
-                        verdicts[v["claim_ref"]] = {"support": v["support"], "reason": v["reason"],
-                                                    "check": v.get("check", "ENTAILMENT")}
-                gaps = crit["gaps"]
-                contradictions = [x for x in crit["contradictions"]
-                                  if x["claim_a_ref"] in known and x["claim_b_ref"] in known]
+                crit = (await d.gateway.generate(req, d.llm_ctx, check=check)).data
             except InvalidOutput:
-                pass  # fail safe: everything not judged stays UNSUPPORTED below
-        for c in drafts:
-            verdicts.setdefault(c["ref"], {"support": "UNSUPPORTED", "reason": "Not verified.", "check": "ENTAILMENT"})
+                crit = last[0] if last else None  # rules still broken after the repair: keep what is unambiguous
+            if crit is None:
+                llm_ok = False  # fail safe: every claim it was asked about stays UNSUPPORTED below
+            else:
+                refs = [v["claim_ref"] for v in crit["claims"]]
+                for v in crit["claims"]:
+                    r = v["claim_ref"]
+                    if r in asked and r not in verdicts and refs.count(r) == 1:
+                        verdicts[r] = {"support": v["support"], "reason": v["reason"], "check": "ENTAILMENT"}
+                seen = set()
+                for x in crit["contradictions"]:
+                    pair = frozenset((x["claim_a_ref"], x["claim_b_ref"]))
+                    if len(pair) == 2 and pair <= known and pair not in seen:
+                        seen.add(pair)
+                        contradictions.append(x)
+                gaps = crit["gaps"]
+        for r in asked:
+            verdicts.setdefault(r, {"support": "UNSUPPORTED", "check": "ENTAILMENT",
+                                    "reason": "Not verified." if llm_ok else "The verifier's answer was unusable."})
+        covered = {c.get("hypothesis_id") for c in drafts
+                   if c["type"] == "EVIDENCE" and verdicts[c["ref"]]["support"] in OK_SUPPORT}
+        gaps = [g for g in gaps if g["hypothesis_id"] in hyp_ids and g["hypothesis_id"] not in covered]
         return {"critique": {"claims": verdicts, "contradictions": contradictions, "gaps": gaps,
-                             "unresolved": len(failed)}}
+                             "unresolved": unresolved, "verifier_ok": llm_ok}}
 
     def summary(o):
         n = _counts(o["critique"])
-        return f"Verified {len(o['critique']['claims'])} claims: {n['supported']} supported, {n['partial']} partial, {n['unsupported']} unsupported."
+        text = (f"Verified {len(o['critique']['claims'])} claims: {n['supported']} supported, {n['partial']} partial, "
+                f"{n['unsupported']} unsupported, {n['contradicted']} contradicted.")
+        return text if o["critique"].get("verifier_ok", True) else text + " The verifier's answer was unusable, so unchecked claims count as unsupported."
 
     out = await step(d, "critic", key, run, summary)
     n = _counts(out["critique"])
