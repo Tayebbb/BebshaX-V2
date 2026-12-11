@@ -25,10 +25,16 @@ from ...llm import InvalidOutput, Tier
 from ..runtime import Deps, step
 from ..state import ResearchState
 from ..validation import schema
+from ..policy import normalize
 from ..verify import evidence_number_problems, synthetic_number_problems
+from .evidence import MAX_DECISIONS
 from ._llm import request
 
 MAX_EXTRA_QUERIES = 3
+# What one extra round can cost: search decisions + extraction, then the critic and the synthesizer, each
+# with one repair. The round runs only if all of it fits, so it can never be what exhausts the budget.
+REPLAN_CALLS = (MAX_DECISIONS + 1) + 2 + 2
+REPLAN_TOKENS = REPLAN_CALLS * 4000
 CITED_CHARS = 1500  # per cited passage shown to the LLM, centred on the quote when there is one
 KINDS = {"EVIDENCE": {"CHUNK"}, "SYNTHETIC": {"PANEL_STAT", "RESPONSE"}, "ASSUMPTION": {"CHUNK", "PANEL_STAT", "RESPONSE"}}
 OK_SUPPORT = ("SUPPORTED", "PARTIAL")
@@ -165,23 +171,59 @@ async def critic(state: ResearchState, runtime: Runtime[Deps]) -> dict:
         covered = {c.get("hypothesis_id") for c in drafts
                    if c["type"] == "EVIDENCE" and verdicts[c["ref"]]["support"] in OK_SUPPORT}
         gaps = [g for g in gaps if g["hypothesis_id"] in hyp_ids and g["hypothesis_id"] not in covered]
-        return {"critique": {"claims": verdicts, "contradictions": contradictions, "gaps": gaps,
-                             "unresolved": unresolved, "verifier_ok": llm_ok}}
+        crit = {"claims": verdicts, "contradictions": contradictions, "gaps": gaps,
+                "unresolved": unresolved, "verifier_ok": llm_ok}
+        return {"critique": crit, "replan": plan_replan(state, crit, d)}
 
     def summary(o):
         n = _counts(o["critique"])
         text = (f"Verified {len(o['critique']['claims'])} claims: {n['supported']} supported, {n['partial']} partial, "
                 f"{n['unsupported']} unsupported, {n['contradicted']} contradicted.")
-        return text if o["critique"].get("verifier_ok", True) else text + " The verifier's answer was unusable, so unchecked claims count as unsupported."
+        if not o["critique"].get("verifier_ok", True):
+            text += " The verifier's answer was unusable, so unchecked claims count as unsupported."
+        r = o.get("replan") or {}
+        if r.get("queries"):
+            text += f" One extra research round for {len(o['critique']['gaps'])} gap(s)."
+        elif r.get("skipped"):
+            text += " No extra research round: " + _NO_REPLAN[r["skipped"]] + "."
+        return text
 
     out = await step(d, "critic", key, run, summary)
     n = _counts(out["critique"])
     await d.emit("critic.summary", "critic", {**n, "gaps": len(out["critique"]["gaps"]),
                                               "unresolved_citations": out["critique"]["unresolved"]}, f"{key}:summary")
     await d.emit_budget(key)
+    r = out.get("replan") or {}
+    return {"critique": out["critique"], "want_replan": bool(r.get("queries")),
+            "extra_queries": r.get("queries") or []}
+
+
+_NO_REPLAN = {"ALREADY_USED": "the one extra round was already used", "NO_NEW_QUERIES": "every suggested search was already run",
+              "BUDGET": "not enough budget left"}
+
+
+def plan_replan(state: ResearchState, crit: dict, d: Deps) -> dict:
+    """AI-11: decided inside the Critic's step, so a resumed run makes the same decision. At most one
+    extra round per run; only with at least one search not already run (compared case- and
+    space-insensitively); only if the whole round fits the remaining calls and tokens."""
+    if not crit["gaps"]:
+        return {"queries": [], "skipped": None}
+    if state.get("replans_used", 0) >= 1:
+        return {"queries": [], "skipped": "ALREADY_USED"}
+    seen = {normalize(q) for q in (state.get("searched") or []) + list(state["plan"].get("evidence_queries") or [])}
+    queries = []
+    for g in crit["gaps"]:
+        q = " ".join((g.get("suggested_query") or g["missing"]).split())[:300]
+        if q and normalize(q) not in seen:
+            seen.add(normalize(q))
+            queries.append(q)
+    queries = queries[:MAX_EXTRA_QUERIES]
+    if not queries:
+        return {"queries": [], "skipped": "NO_NEW_QUERIES"}
     b = d.llm_ctx.budget
-    want = bool(out["critique"]["gaps"]) and pass_no == 0 and b.max_calls - b.used_calls >= 4
-    return {**out, "want_replan": want}
+    if b.max_calls - b.used_calls < REPLAN_CALLS or b.max_tokens - b.used_tokens < REPLAN_TOKENS:
+        return {"queries": [], "skipped": "BUDGET"}
+    return {"queries": queries, "skipped": None}
 
 
 def _counts(crit: dict) -> dict:
@@ -194,18 +236,14 @@ def after_critic(state: ResearchState) -> str:
 
 
 async def replan(state: ResearchState, runtime: Runtime[Deps]) -> dict:
-    """Function, not LLM: turns Critic gaps into at most 3 extra evidence queries. Max once per run."""
+    """Function, not LLM: the queries were chosen in the Critic's step (plan_replan). Runs at most once."""
     d = runtime.context
+    qs = state["extra_queries"]
 
     async def run():
-        qs = []
-        for g in state["critique"]["gaps"]:
-            q = (g.get("suggested_query") or g["missing"]).strip()
-            if q and q not in qs and q not in state["plan"]["evidence_queries"]:
-                qs.append(q[:300])
-        return {"extra_queries": qs[:MAX_EXTRA_QUERIES]}
+        return {"extra_queries": qs}
 
-    out = await step(d, "replan", "replan", run, lambda o: f"Searching {len(o['extra_queries'])} more queries for gaps.")
+    await step(d, "replan", "replan", run, lambda o: f"Searching {len(o['extra_queries'])} more queries for gaps.")
     await d.emit("replan.started", "replan", {"reason": f"{len(state['critique']['gaps'])} coverage gap(s) found.",
-                                              "added_queries": len(out["extra_queries"])}, "replan.started")
-    return {"extra_queries": out["extra_queries"], "replans_used": 1}
+                                              "added_queries": len(qs)}, "replan.started")
+    return {"extra_queries": qs, "replans_used": 1}
