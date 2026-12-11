@@ -36,7 +36,8 @@ class FakeLLM:
     all_invalid: bool = False            # every persona breaks the answer rules (E3)
     out_of_role_persona: str | None = None  # answers "as an AI" first, then fixes it after the repair note
     wrong_age_persona: str | None = None    # keeps stating an age that contradicts its card
-    persona_seeds: list = field(default_factory=list)  # (persona_id, scenario, seed) seen, for S2 tests
+    persona_seeds: list = field(default_factory=list)
+    critic_reply: object = None             # dict, or callable(inputs) -> dict: force the verifier's answer  # (persona_id, scenario, seed) seen, for S2 tests
 
     def provider(self) -> FakeProvider:
         return FakeProvider(name="fake", responses={
@@ -136,17 +137,25 @@ class FakeLLM:
         return {"answers": answers}
 
     def critic(self, req) -> dict:
+        """Stand-in entailment: the share of the claim's content words found in its cited passages."""
         inp = read_inputs(req)
+        if self.critic_reply is not None:
+            return self.critic_reply(inp) if callable(self.critic_reply) else self.critic_reply
+        passages = {i: html.unescape(t).casefold() for i, t in _BLOCK.findall(req.messages[0]["content"])}
         out = []
-        for i, c in enumerate(inp["claims"]):
-            if c["deterministic"] == "UNSUPPORTED":
-                s, r = "UNSUPPORTED", "Citation did not resolve."
-            elif c["type"] == "ASSUMPTION":
-                s, r = "UNSUPPORTED", "Assumption without evidence."
-            elif i == 1:
-                s, r = "PARTIAL", "The source supports a narrower statement."
+        for c in inp["claims"]:
+            if not c.get("judge"):
+                continue
+            body = re.sub(r"^[^:]{1,160}?(states?|অনুযায়ী)\s*:\s*", "", c["text"]).casefold()
+            words = [w for w in re.findall(r"\w{4,}", body)]
+            cited = " ".join(passages.get(i, "") for i in c["cited_passages"])
+            share = sum(w in cited for w in words) / len(words) if words and cited else 0.0
+            if c["type"] == "ASSUMPTION" or share < 0.4:
+                s, r = "UNSUPPORTED", "The cited passage does not say this."
+            elif share < 0.8:
+                s, r = "PARTIAL", "The passage supports part of the claim."
             else:
-                s, r = "SUPPORTED", "The cited text entails the claim."
+                s, r = "SUPPORTED", "The cited passage states this."
             out.append({"claim_ref": c["ref"], "support": s, "reason": r, "check": "ENTAILMENT"})
         gaps = []
         if self.gaps_on_first_pass and inp.get("replans_used", 0) == 0 and inp["hypotheses"]:
