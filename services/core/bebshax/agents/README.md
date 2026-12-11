@@ -1,4 +1,4 @@
-# agents/ — research workflow (AI-03 walking skeleton)
+# agents/ — research workflow (AI-03 walking skeleton, AI-04 guard and planner)
 
 Owner: Samprity. Spec: planning/05 §1–§3, 04 §5, 06 §5. Built on the AI-01 verdict (LangGraph 1.x, `thread_id = run_id`).
 
@@ -19,7 +19,8 @@ guard → planner → await_approval (interrupt)
 | `state.py` | Graph state: ids, counters and small objects only |
 | `nodes/` | One module per node group |
 | `prompts/*.md` | Versioned prompts (`id: planner@1`); the id lands on every `model_call` |
-| `validation.py` | Schema loading plus the cross-field rules from `contracts/README.md` |
+| `policy.py` | BR-7 keyword prefilter (English + Bangla, HARD/SOFT terms, negation) and the fixed refusal texts |
+| `validation.py` | Schema loading; contract rules imported from `contracts/validate.py` (one copy); planner quality rules |
 | `ports.py` | Interfaces to other people's modules, with in-memory stand-ins for tests |
 | `fake_llm.py` | Deterministic FAKE answers for the five LLM roles |
 | `../tools/registry.py` | Typed tool registry: schema-checked in/out, scope injection, timeouts, tool events |
@@ -37,13 +38,26 @@ guard → planner → await_approval (interrupt)
 - **Budget:** the robustness sweep is skipped with a `robustness.skipped` event when it would not fit. Running out mid-run ends `BUDGET_EXCEEDED` with partial data kept.
 - **Bounded replan:** at most once, with ≤ 3 extra queries.
 
+## Guard and planner (AI-04)
+
+- **BR-7 in two layers.** The keyword prefilter refuses unambiguous studies (HARD terms such as "clinical efficacy", "election", "12-year-olds", "loan approval", "ঋণযোগ্যতা") with no model call, and no model can overrule it. Ambiguous ones (SOFT terms such as "children", "vote", "skin", "loan") go to the `fast` classifier (`policy_classifier@1`, schema `policy_verdict`). Example: in tutoring, children are the users but parents answer, so the study is allowed. A HARD term the founder rules out ("we make no credit decisions", "চিকিৎসা নয়") also goes to the classifier instead of being refused.
+- **Fails closed.** If the classifier gives no valid answer after one repair, or the provider is down, the run stops (`FAILED_LLM_OUTPUT` / `FAILED_PROVIDER`) and never continues unchecked. A provider safety block on the study counts as a refusal.
+- **Users see fixed refusal text** per category (`policy.REFUSAL`), never the model's reason.
+- **Bangla text** is NFKC-normalized (so both encodings of য় match), and Bangla digits are mapped to ASCII. Matching uses the `regex` library, because the stdlib `re` splits Bangla words at vowel signs.
+- **Study text cannot break delimiters.** `<`, `>` and `&` in the JSON inputs are written as `\u` escapes.
+- **Planner:** `planner@2`. The gateway checks the schema, the contract rules and the quality rules: every hypothesis tested by a question, at least one LIKERT/CHOICE question, real paraphrases, no leading wording (English and Bangla), at least one evidence query, and no out-of-scope wording. A failure goes back to the model with the exact rule it broke, at most twice.
+- **Estimate** is computed server-side and counts only variants that can run (ALT_MODEL waits for AI-09).
+- **Approval:** the run waits at `interrupt()`, and a worker restart does not approve it. An edited plan must be version `current + 1`, so a stale editor is rejected. It must pass the schema and contract rules, and it is screened against BR-7 again (once per version, idempotent), because an edit can add an out-of-scope question.
+- **Golden data:** `evals/golden/studies/` (G1–G8 plus G2/G4/G8 in Bangla) and `evals/golden/policy/cases.json` (E1, E11–E13, credit and boundary cases, each tagged with the layer that must decide it).
+- **Acceptance run:** `python evals/ai04/run_ai04.py --mode LIVE` runs guard and planner against the real models and writes `evals/reports/<date>-<sha>-ai04-live.md` plus the plans for the human rubric. FAKE mode only checks the wiring.
+
 ## Tests
 
 ```
 cd services/core && python -m pytest tests/unit -q
 ```
 
-18 skeleton tests (70 with the gateway), all offline with FAKE models. They cover the happy path (24 × 2 Bangla panel, sweep, 1 invalid response, 1 citation withheld), crash/resume, a resume by a new runner, policy refusal, validation failure, cancel at approval and while running, budget exhaustion, insufficient data, bounded replan, budget-skipped sweep, edited and invalid plans, and source-injection escaping.
+173 tests in all, offline with FAKE models: gateway 52, skeleton 18, and AI-04 policy, guard, planner and approval 103 (most are one check per golden study or policy case). The skeleton tests, They cover the happy path (24 × 2 Bangla panel, sweep, 1 invalid response, 1 citation withheld), crash/resume, a resume by a new runner, policy refusal, validation failure, cancel at approval and while running, budget exhaustion, insufficient data, bounded replan, budget-skipped sweep, edited and invalid plans, and source-injection escaping.
 
 One full run was also checked against real Postgres 16 with `AsyncPostgresSaver`: started in one runner, approved in a fresh one, PUBLISHED, and the stream is schema-valid.
 
@@ -63,7 +77,7 @@ AI-03's acceptance says "on staging". That needs Sazid's staging and job runner;
 
 ## Next (my tasks)
 
-- AI-04: BR-7 classifier for ambiguous cases, a real planner prompt, plan editing with versions.
+- AI-04 (remaining): run `run_ai04.py --mode LIVE` once a Gemini key and model ids exist; score the plans with the rubric.
 - AI-05: the model chooses its own searches (≤ 6).
 - AI-06: real persona prompt and semaphore tuning.
 - AI-07: exact SYNTHETIC number check, contradictions.
