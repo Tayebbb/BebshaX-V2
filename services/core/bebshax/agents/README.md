@@ -1,4 +1,4 @@
-# agents/ — research workflow (AI-03 walking skeleton, AI-04 guard and planner, AI-05 evidence analyst, AI-06 persona panel)
+# agents/ — research workflow (AI-03 walking skeleton, AI-04 guard and planner, AI-05 evidence analyst, AI-06 persona panel, AI-07 fact checker)
 
 Owner: Samprity. Spec: planning/05 §1–§3, 04 §5, 06 §5. Built on the AI-01 verdict (LangGraph 1.x, `thread_id = run_id`).
 
@@ -72,13 +72,35 @@ guard → planner → await_approval (interrupt)
 - **Concurrency:** LangGraph's `max_concurrency` (8) bounds the fan-out. The gateway also caps calls in flight (`asyncio.Semaphore`) and requests per minute (`aiolimiter`) for each provider, shared by every run in the worker: `BEBSHAX_<GEMINI|SECONDARY|OLLAMA>_MAX_CONCURRENT` and `_RPM`. Set the RPM to the free-tier quota once C-00 records it.
 - Persona calls time out after 45 s and allow at most 1024 output tokens.
 
+## Fact checker (AI-07)
+
+Code checks run first, and nothing the AI says can overrule them (`agents/verify.py`, `nodes/critic.py`):
+
+1. **Citations:** every citation goes through `resolve_citation`. A claim is UNSUPPORTED if a citation is missing, doesn't resolve, quotes words that aren't in the passage, or is the wrong kind (evidence must cite a passage; a panel claim must cite a panel statistic or response).
+2. **Numbers (S7):**
+   - Every number in a panel claim must be a value of the statistic it cites, and the claim must state the effect. A panel claim that passes is SUPPORTED with no AI call, because its wording is a fixed template.
+   - Every number in an evidence claim must appear in the cited passage (Bangla digits and thousands separators handled; a number in the source title is ignored).
+   - A changed figure is the most common fabrication, so this check is strict on purpose: a false "unsupported" only withholds a claim.
+3. **The AI judges the rest** (evidence and assumption claims) in one reasoning-tier call:
+   - Passages reach it only as escaped untrusted blocks, so a source cannot instruct the checker.
+   - It must give each claim exactly one verdict; one repair is allowed.
+   - If no usable answer comes back, every claim it was asked about is UNSUPPORTED (fail safe).
+   - If an answer still breaks a rule after the repair, only its unambiguous verdicts are kept: a claim it left out or judged twice stays UNSUPPORTED.
+4. **Contradictions** must name two different known claims; reversed duplicate pairs are dropped.
+5. **Gaps** must name a known hypothesis that has no supported evidence claim yet. Only then can a gap trigger the one replan.
+
+**Seeded-fabrication check:** `python evals/ai07/run_ai07.py --mode LIVE` runs the checker on `evals/golden/fabrications/G4.json`. The set has 20 fabricated claims (changed or invented numbers, swapped places, reversed findings, invented causes, overgeneralisations, wrong or missing citations, an invented quote, altered panel figures) and 15 true ones.
+- Gates: the code checks catch every fabrication they own (12 of 20, in every mode), and LIVE recall on all 20 is at least 0.9 (08 §3).
+- Reported, not gated: how many true claims are kept. Its threshold and the agreement with human labels are set in EV-02.
+- In FAKE mode the AI judge is a word-overlap stand-in, so meaning reversals get through. Only a LIVE run measures that layer.
+
 ## Tests
 
 ```
 cd services/core && python -m pytest tests/unit -q
 ```
 
-208 tests in all, offline with FAKE models: gateway 52, skeleton 18, AI-04 policy, guard, planner and approval 103 (most are one check per golden study or policy case), AI-05 evidence analyst 15, and AI-06 persona panel 20. The skeleton tests cover the happy path (24 × 2 Bangla panel, sweep, 1 invalid response, 1 citation withheld), crash/resume, a resume by a new runner, policy refusal, validation failure, cancel at approval and while running, budget exhaustion, insufficient data, bounded replan, budget-skipped sweep, edited and invalid plans, and source-injection escaping.
+225 tests in all, offline with FAKE models: gateway 52, skeleton 18, AI-04 policy, guard, planner and approval 103 (most are one check per golden study or policy case), AI-05 evidence analyst 15, AI-06 persona panel 20, and AI-07 fact checker 17. The skeleton tests cover the happy path (24 × 2 Bangla panel, sweep, 1 invalid response, 1 citation withheld), crash/resume, a resume by a new runner, policy refusal, validation failure, cancel at approval and while running, budget exhaustion, insufficient data, bounded replan, budget-skipped sweep, edited and invalid plans, and source-injection escaping.
 
 One full run was also checked against real Postgres 16 with `AsyncPostgresSaver`: started in one runner, approved in a fresh one, PUBLISHED, and the stream is schema-valid.
 
@@ -101,6 +123,6 @@ AI-03's acceptance says "on staging". That needs Sazid's staging and job runner;
 - AI-04 (remaining): run `run_ai04.py --mode LIVE` once a Gemini key and model ids exist; score the plans with the rubric.
 - AI-05 (remaining): run `run_ai05.py --mode LIVE` once a Gemini key exists; switch to Pantha's `search_evidence` (BE-06) when it lands.
 - AI-06 (remaining): switch to Pantha's `select_personas` (ML-02) when it lands; set the provider RPM limits from C-00's quota numbers.
-- AI-07: exact SYNTHETIC number check, contradictions.
+- AI-07 (remaining): run `run_ai07.py --mode LIVE` once a Gemini key exists; the human-agreement check (κ ≥ 0.6) comes with EV-02.
 - AI-08: synthesizer prompt and Bangla output check.
 - AI-09: ALT_MODEL variant.
