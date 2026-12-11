@@ -22,6 +22,9 @@ _NUM = re.compile(r"(?<![\w.])([+\-−]?)(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?(?!
 # (a year, an issue), which the cited passage need not repeat.
 _PREFIX = re.compile(r"^[^:\n]{1,160}?(?:states?|reports?|says|notes?|অনুযায়ী|মতে)\s*:\s*", re.I)
 TOLERANCE = 0.005  # templates print two decimals
+# The stats template quotes scenario labels (“A: 1,200 taka per month”). Numbers inside a label are the
+# user's words, not statistics, so they are not checked.
+_QUOTED_LABEL = re.compile(r"“[^”]{0,200}”")
 
 
 def numbers(text: str, signed: bool = False) -> list[float]:
@@ -81,7 +84,7 @@ def synthetic_number_problems(claim_text: str, stats: list[dict]) -> list[str]:
         a, r = _stat_numbers(s)
         allowed += a
         required += r
-    said = numbers(claim_text, signed=True)
+    said = numbers(_QUOTED_LABEL.sub(" ", claim_text), signed=True)
     out = [f"{x:g} is not in the cited statistic" for x in said
            if not any(_close(x, a) for a in allowed)]
     out += [f"the claim does not state the cited effect {r:+.2f}" for r in required

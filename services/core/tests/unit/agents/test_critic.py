@@ -206,3 +206,13 @@ def test_seeded_fabrication_set_deterministic_layer():
     numbers, gates = score(rows, Mode.FAKE)
     assert all(gates.values()), gates
     assert all(r["support"] == "SUPPORTED" for r in rows if r["id"] in ("T14", "T15"))
+
+
+def test_numbers_inside_a_quoted_scenario_name_are_not_statistics():
+    """Found by the AI-08 golden run: G1's scenarios are "1,200 taka per month" and "1,800 taka per month"."""
+    text = TEMPLATE["en"].format(a="A: 1,200 taka per month", b="B: 14-day trial", d=0.417, lo=-0.105, hi=0.938, n=24, q="q1")
+    assert synthetic_number_problems(text, [DELTA]) == []
+    bad = TEMPLATE["en"].format(a="A: 1,200 taka per month", b="B", d=0.5, lo=-0.105, hi=0.938, n=24, q="q1")
+    assert synthetic_number_problems(bad, [DELTA])
+    bn = TEMPLATE["bn"].format(a="ক: মাসে ১,২০০ টাকা", b="খ", d=0.417, lo=-0.105, hi=0.938, n=24, q="q1")
+    assert synthetic_number_problems(bn, [DELTA]) == []
