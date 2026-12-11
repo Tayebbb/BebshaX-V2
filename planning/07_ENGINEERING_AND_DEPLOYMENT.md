@@ -11,7 +11,7 @@ bebshax-v2/
     events.schema.json       # Samprity
     agent/*.schema.json      # Samprity
     fixtures/                # Samprity (golden event streams, sample briefs)
-  apps/web/                  # Tayeb — React 19 + Vite (ADR-011)
+  apps/web/                  # Tayeb — React 19 + Vite, frontend cleanup/performance (ADR-011)
     src/{routes,features,components,lib/api,mocks}/
   services/core/             # Python 3.12, one package, two entrypoints (api, worker)
     bebshax/

@@ -315,5 +315,5 @@ LLM-backed nodes are capped at **5 roles**: Planner, Evidence Analyst, Persona R
 | R3 | LangGraph checkpointer or interrupt semantics differ from expectations (e.g., node re-execution on resume) | AI-01 spike; pin versions; idempotency through `run_steps` keys; asyncio fallback |
 | R4 | Synthetic outputs mistaken for market evidence | BR-1 labelling, S1–S7 safeguards, UI badges, report disclaimer |
 | R5 | No Bangladesh persona data; the Bengali-speaking India proxy may misrepresent Dhaka consumers | ADR-013 proxy label on every panel and brief; no population-fidelity claims; the validation plan always recommends real local interviews |
-| R6 | 16 days is too short for the original 431 h of P0+P1 work | Re-scoped in 09 §1 to ≈ 404 h (P0 ≈ 367 h): interviews and web search moved to unscheduled stretch, ops trimmed, cut order in 09 §6, daily burn-down (A-2), feature freeze on 22 Dec |
+| R6 | 16 days is too short for the original 431 h of P0+P1 work | Re-scoped in 09 §1 to ≈ 410 h (P0 ≈ 367 h, P1 ≈ 43 h), including Tayeb's FE-13 frontend cleanup/performance pass: interviews and web search moved to unscheduled stretch, ops trimmed, cut order in 09 §6, daily burn-down (A-2), feature freeze on 22 Dec |
 | R7 | Venue network or power failure on 26 Dec | Local Ollama tier + local Postgres on the demo laptop (07 §5) + labelled REPLAY; video as last resort |

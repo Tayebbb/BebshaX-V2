@@ -59,11 +59,12 @@ Abbreviations:
 | ML-05 | P1 | `compute_robustness`: STABLE/FRAGILE/INCONCLUSIVE per 05 S4 | Pantha | ML-04 | 4 | Planted-case unit tests from 08 §3 pass on fixed data | Samprity |
 | ML-07 | P1 | Retrieval eval (08 §3 retrieval row): 40 labelled query→chunk pairs (incl. Bangla), recall@8 for FTS vs hybrid vs hybrid + contextual chunk headers (ADR-005) | Pantha | BE-06 | 4 | Report with paired bootstrap CI; headers enabled only if the CI excludes 0 | Samprity |
 
-### Samprity: agents, model gateway, AI quality (≈ 101 h)
+### Samprity: agents, model gateway, AI quality, submission video (≈ 107 h)
 
 | ID | Pri | Deliverable | Owner | Deps | Effort | Acceptance criteria | Rev |
 |---|---|---|---|---|---|---|---|
 | C-02 | P0 | `events.schema.json`, `agent/*.schema.json` (ResearchPlan, PanelResponse, ClaimDraft, Critique, BriefDraft), tool I/O signatures, golden event fixtures | Samprity | C-00 | 8 | Fixtures validate; Tayeb can render a full run from fixtures; Pantha approves tool signatures | Pantha |
+| SUB-02 | P0 | Submission video ≤ 181 s on YouTube by **14 Dec** (08 §7): problem, Dhaka story, what runs today vs design, honest captions ("design — in development", "prototype (mock data)") | Samprity | C-02, FE-01 | 6 | Duration ≤ 3:01; every on-screen feature runs or is captioned; Sazid signs off before upload (BR-16) | Sazid |
 | AI-01 | P0 | LangGraph 1.x spike (ADR-001): `StateGraph` with `Send` fan-out over 24 items + reducer, `interrupt()`/`Command(resume=…)` across a worker restart with `PostgresSaver` (`thread_id` = `run_id`), no duplicated side effects on node re-execution | Samprity | C-00 | 4 | Pass/fail memo; if fail → thin custom asyncio state machine (ADR-001 fallback) | Sazid |
 | AI-02 | P0 | `llm/` gateway: tiers, Gemini + one secondary via LiteLLM + Ollama (LOCAL), retries, circuit breaker, budgets, cache, `model_call` recording, FAKE fixtures | Samprity | AI-01 | 10 | Failover sets degraded; budget exceeded raises; every call recorded; 8 failure kinds mapped | Pantha |
 | AI-03 | P0 | Walking skeleton: full graph in FAKE mode (all nodes stubbed per C-02), step_key idempotency via `run_step`, cancel checks, events emitted | Samprity | AI-01, AI-02, C-02, BE-01 | 8 | FAKE run reaches PUBLISHED on staging and streams all node events | Sazid |
@@ -79,11 +80,10 @@ Abbreviations:
 | EV-03 | P1 | Ablation B0 vs Full (A1 / Full−Critic only if time) per 08 §5 | Samprity | EV-02 | 4 | Report with paired CIs; decision rule applied | Pantha |
 | DM-03 | P0 | Method & results page + public prompt library: architecture, method, limitations, measured results only, dataset attribution, legacy-reuse disclosure; feeds SUB-01 updates | Samprity | EV-02 | 3 | Every number links to an eval report + SHA | Sazid |
 
-### Tayeb: frontend, UX, video, business validation (≈ 91 h)
+### Tayeb: frontend, UX, business validation (≈ 91 h)
 
 | ID | Pri | Deliverable | Owner | Deps | Effort | Acceptance criteria | Rev |
 |---|---|---|---|---|---|---|---|
-| SUB-02 | P0 | Submission video ≤ 181 s on YouTube by **14 Dec** (08 §7): problem, Dhaka story, what runs today vs design, honest captions ("design — in development", "prototype (mock data)") | Tayeb | C-02, FE-01 | 6 | Duration ≤ 3:01; every on-screen feature runs or is captioned; Sazid signs off before upload (BR-16) | Sazid |
 | BIZ-01 | P0 | Business validation: 5–8 real conversations with Bangladeshi founders/SME owners (consented, notes anonymised), pricing hypothesis, 03 §9 content, pitch slides for business + NRB criteria | Tayeb | C-00 | 6 | Conversation log with dates and roles (no fabricated quotes); pitch numbers trace to sources or are labelled hypotheses | Pantha |
 | FE-01 | P0 | `apps/web` shell: Vite/React/TS, TanStack Router/Query, Tailwind/shadcn tokens, openapi-fetch client, MSW from C-01/C-02 fixtures | Tayeb | C-01, C-02, INF-01 | 8 | App runs fully on mocks; typed client from generated types | Sazid |
 | FE-02 | P0 | Firebase sign-in, auth guard, workspace switcher (personal/DEMO read-only) | Tayeb | FE-01 | 4 | Unauthed redirect; DEMO hides mutate actions | Pantha |
@@ -97,14 +97,15 @@ Abbreviations:
 | FE-10 | P1 | Robustness view: verdict per finding, variant comparison, diversity warning | Tayeb | FE-06 | 6 | Renders STABLE/FRAGILE/INCONCLUSIVE fixtures; warning when flagged | Samprity |
 | FE-11 | P0 | Frontend tests: vitest units, MSW integration, XSS-safe markdown test | Tayeb | FE-07 | 4 | Pass in CI | Sazid |
 | DM-02 | P0 | Demo polish: copy, empty-state onboarding, About page (method, limitations, attribution, providers) | Tayeb | FE-07, FE-12 | 4 | About content reviewed against BR-1/BR-14/BR-15 | Samprity |
+| FE-13 | P1 | Frontend repository cleanup, measured bundle/loading optimization, and performance check in `apps/web/**` | Tayeb | FE-07, FE-11 | 6 | Remove dead/duplicate code and unnecessary client weight; record before/after production bundle and core-route loading metrics at desktop and 360 px; no test, accessibility, or responsive regressions | Sazid |
 
-**Totals.** Sazid 104 h, Pantha 108 h, Samprity 101 h, Tayeb 91 h, overall **≈ 404 h**: P0 ≈ 367 h and P1 ≈ 37 h.
+**Totals.** Sazid 104 h, Pantha 108 h, Samprity 107 h, Tayeb 91 h, overall **≈ 410 h**: P0 ≈ 367 h and P1 ≈ 43 h.
 - Work has to fit between 10 and 25 Dec, and that window includes the 14 Dec submission.
 - P1 starts only after the M2 gate.
 - If tracked burn-down shows the available hours falling short, apply §6 cuts from the top (A-2, R6).
 - Pantha still carries the critical path through data and evidence.
-- Samprity's late tasks (EV-03, DM-03) are small.
-- Tayeb's slack absorbs the video and business work.
+- Samprity's late tasks (EV-03, DM-03) are small; SUB-02 is an early hard-deadline task.
+- Tayeb's added 6 h is for FE-13; confirm availability in the daily burn-down.
 
 **Stretch (P1, unscheduled; scheduled only if M3 closes before 22 Dec).** The owners are fixed now so nothing is orphaned:
 
@@ -162,8 +163,8 @@ Abbreviations:
 | **M0 Contracts & foundation** | 10–11 Dec | C-00, C-01, C-02, INF-01, INF-02, INF-04, AI-01; ML-01 starts | Contracts merged; spike verdict; `make up` works; Day-0 answers recorded |
 | **M1 Finalist submission** | **14 Dec 23:59** (hard) | SUB-01, SUB-02 plus whatever runs: FE-01 on mocks, the FAKE skeleton if ready | Form submitted; video ≤ 181 s; every claim marked implemented or planned (BR-16) |
 | **M2 Walking skeleton → P0 live** | ~18 Dec | BE-01..07, INF-03, INF-05..08, AI-02..08, ML-02, ML-04, ML-06, FE-02..07, FE-12 | Bangla demo study runs LIVE end-to-end on staging; E2E green; G1–G8 produce briefs |
-| **M3 P0 complete + P1 core** | ~21 Dec | ML-03, ML-05, ML-07, AI-09, AI-11, AI-13, FE-08, FE-10, INF-09, EV-01, EV-04, EV-06, EV-07, BIZ-01 | E1–E18 pass; REPLAY works; security suite 0 failures; robustness verdicts in demo study |
-| **Feature freeze** | **22 Dec** | EV-02, EV-03, EV-05, INF-10, INF-11, FE-11, DM-02, DM-03 | Fixes only from here; 08 gates evaluated (pass or documented cut) |
+| **M3 P0 complete + P1 core** | ~21 Dec | ML-03, ML-05, ML-07, AI-09, AI-11, AI-13, FE-08, FE-10, FE-13, INF-09, EV-01, EV-04, EV-06, EV-07, BIZ-01 | E1–E18 pass; REPLAY works; security suite 0 failures; robustness verdicts in demo study |
+| **Feature freeze** | **22 Dec** | EV-02, EV-03, EV-05, INF-10, INF-11, FE-11, FE-13, DM-02, DM-03 | Fixes only from here; 08 gates evaluated (pass or documented cut) |
 | **M4 Rehearsal** | 23–25 Dec | DM-01 | ≥ 20 rehearsals with ≥ 95% success; laptop fallback drilled |
 | **Congress Day** | **26 Dec** | Live demo + pitch | — |
 
@@ -188,6 +189,7 @@ flowchart LR
   ML01 --> ML06[ML-06 bn_in_proxy pack] --> AI06
   FE01 --> FE12[FE-12 Bangla i18n]
   INF04 & INF09 --> INF11[INF-11 venue laptop] --> DM01
+  FE07[FE-07 states/a11y] & FE11[FE-11 frontend tests] --> FE13[FE-13 web cleanup/performance]
   AI03 --> AI04[AI-04 planner] & AI05[AI-05 evidence analyst] & AI06
   BE06 --> AI05
   C02 --> ML04[ML-04 stats]
@@ -213,9 +215,9 @@ flowchart LR
 
 ## 5. Parallel streams & integration checkpoints
 
-- **Stream A (Tayeb):** first SUB-02 (video by 14 Dec), with FE-01 on mocks in parallel. Then FE-02 → FE-07 + FE-12 on MSW mocks from contracts, switching the base URL to staging at IC-2. BIZ-01 conversations are spread across 12–21 Dec.
+- **Stream A (Tayeb):** FE-01 on mocks, then FE-02 → FE-07 + FE-12 on MSW mocks from contracts, switching the base URL to staging at IC-2. BIZ-01 conversations are spread across 12–21 Dec.
 - **Stream B (Pantha):** data → API → evidence → ML. Persona ML (ML-01, ML-06, ML-02, ML-03) runs in parallel with the APIs.
-- **Stream C (Samprity):** spike → gateway → skeleton → nodes, using FAKE fixtures for Pantha's tools until they land; MCP (AI-13) after M2.
+- **Stream C (Samprity):** C-02 → SUB-02 (with FE-01 screens from Tayeb) → spike → gateway → skeleton → nodes, using FAKE fixtures for Pantha's tools until they land; MCP (AI-13) after M2.
 - **Stream D (Sazid):** first C-00 and the repo/CI/env (unblocks everyone), with SUB-01 due 14 Dec. Then jobs, staging/prod, E2E, eval harness, security and the venue fallback.
 
 | Checkpoint | When | What is verified | Owner |
@@ -257,7 +259,7 @@ The stretch tasks (interviews AI-10/BE-08/FE-09, and web search AI-12) are alrea
 | ID | Assumption / decision | Resolved by |
 |---|---|---|
 | A-1 | **Verified:** the target is the CloudCamp Bangladesh International AI Builders Congress. The rules, rubric, dates and submission fields are in 02 §1. Still unknown: shortlist status, demo slot length, venue network, Prompt Challenge details | C-00 |
-| A-2 | Team availability is unknown. Plan load is ≈ 404 h (P0 ≈ 367 h) for 10–25 Dec. Track a daily burn-down; if the projection misses the 22 Dec freeze, apply §6 cuts from the top (R6) | Team at kickoff, daily |
+| A-2 | Team availability is unknown. Plan load is ≈ 410 h (P0 ≈ 367 h) for 10–25 Dec. Track a daily burn-down; if the projection misses the 22 Dec freeze, apply §6 cuts from the top (R6) | Team at kickoff, daily |
 | A-3 | Teams retain their IP (V). No prior-work restriction was found in the published rules (I); confirm at C-00. The new repository discloses legacy reuse in SUB-01 provenance; legacy code is used for knowledge only | C-00 |
 | A-4 | Gemini free/credit tiers suffice for ≥ 20 rehearsal runs plus evals; otherwise use smaller panels, Ollama (LOCAL) for CI evals, and FAKE for CI | C-00, EV-05 |
 | A-5 | No Bangladesh persona dataset exists (V). The Bengali-speaking India pack is an acceptable proxy only with a visible proxy label (BR-15, R5); the USA pack remains a secondary comparison | Team at M0 |

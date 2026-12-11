@@ -58,12 +58,12 @@ A read-only **MCP server** exposes our tools. The React SPA runs on Firebase Hos
 - **Frontend:** React 19 + Vite + TypeScript + TanStack + Tailwind/shadcn + React Flow + MSW, with Bangla i18n.
 - **Platform:** Firebase Auth/Hosting, Cloud Run, OpenTelemetry.
 
-## Who owns what (≈ 404 h total, 09 §1)
+## Who owns what (≈ 410 h total, 09 §1)
 
 | Person | Owns | Tasks |
 |---|---|---|
-| **Tayeb** | Entire web app, Bangla i18n, run, plan, brief, evidence and robustness views; **submission video**; business validation conversations | SUB-02, BIZ-01, FE-01…08/10/11/12, DM-02 (~91 h) |
-| **Samprity** | LangGraph workflow and LLM nodes, model gateway, MCP server, event/agent schemas, AI evals and ablation, method page | C-02, AI-01…09/11/13, EV-02/03, DM-03 (~101 h) |
+| **Tayeb** | Entire web app, Bangla i18n, run, plan, brief, evidence and robustness views; frontend cleanup, optimization and performance check; business validation conversations | BIZ-01, FE-01…08/10/11/12/13, DM-02 (~91 h) |
+| **Samprity** | LangGraph workflow and LLM nodes, model gateway, MCP server, event/agent schemas, AI evals and ablation, method page, **submission video** | C-02, SUB-02, AI-01…09/11/13, EV-02/03, DM-03 (~107 h) |
 | **Pantha** | OpenAPI, database, auth/IDOR, run state machine and SSE, evidence store and retrieval eval, both persona packs, selector eval, statistics and robustness, publish gate | C-01, BE-01…07, ML-01…07 (~108 h) |
 | **Sazid** | Day-0 confirmation, **submission dossier**, repo/CI/env, job queue, staging/prod, observability, E2E/eval harness, edge suite, REPLAY, chaos/security, **venue fallback laptop**, rehearsals | C-00, SUB-01, INF-01…11, EV-01/04–07, DM-01 (~104 h) |
 
@@ -80,7 +80,8 @@ Pantha owns `openapi.yaml`, Samprity the event/agent schemas; Tayeb builds on ge
 | Sazid | **C-00:** confirm shortlist status, track, demo slot length, venue network and Prompt Challenge with organizers. Then repo, CI, `make up`. Start the SUB-01 dossier. |
 | Pantha | C-01 OpenAPI → BE-01 schema; ML-01/ML-06 persona packs in parallel |
 | Samprity | C-02 schemas and fixtures; AI-01 LangGraph spike (≤ 4 h, go/no-go); AI-02 gateway |
-| Tayeb | FE-01 on mocks; script and record the SUB-02 video; book founder conversations |
+| Tayeb | FE-01 on mocks; book founder conversations |
+| Samprity | C-02, then script and record the SUB-02 video using FE-01 screens provided by Tayeb |
 
 ## Milestones (09 §3)
 
@@ -101,7 +102,7 @@ If time runs short, cut in the order given in 09 §6. **Never cut** the verifier
 ## Biggest risks (02 §7)
 
 1. Synthetic results presented as real demand → disqualification risk: labels, intervals, claims review (BR-16).
-2. 16 days for ~404 h: daily burn-down, cut order, freeze on 22 Dec.
+2. 16 days for ~410 h: daily burn-down, cut order, freeze on 22 Dec.
 3. Venue network or provider outage: Ollama laptop and badged REPLAY.
 4. Proxy personas misread as Bangladeshi: a visible proxy banner.
 5. Unknown Gemini quotas: budgets, caching, LOCAL evals.

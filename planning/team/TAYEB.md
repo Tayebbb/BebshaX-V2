@@ -1,9 +1,9 @@
-# Tayeb — Frontend, UX, Visualization, Video & Business Validation
+# Tayeb — Frontend, UX, Visualization & Business Validation
 
-**You own:** `apps/web/**` (including `src/i18n/`), the accessibility gates, demo polish, the submission video and `docs/business/`.
-**Tasks (09 §1):** SUB-02, BIZ-01, FE-01…FE-08, FE-10, FE-11, FE-12, DM-02. That is about 91 h. FE-09 (persona interview chat) is an unscheduled stretch task.
+**You own:** `apps/web/**` (including `src/i18n/`), the accessibility gates, frontend cleanup and performance checks, demo polish and `docs/business/`.
+**Tasks (09 §1):** BIZ-01, FE-01…FE-08, FE-10…FE-13, DM-02. That is about 91 h. FE-09 (persona interview chat) is an unscheduled stretch task.
 
-**Fixed dates:** **14 Dec 23:59 BD** video (≤ 181 s on YouTube) for the submission; 22 Dec freeze; 26 Dec Congress Day.
+**Fixed dates:** **14 Dec 23:59 BD** Samprity's video (≤ 181 s on YouTube) for the submission; 22 Dec freeze; 26 Dec Congress Day.
 
 ## What you build
 
@@ -19,7 +19,7 @@ The product surface judges will see (04 §3), in this order:
 9. P1: list-only evidence explorer, robustness view (F2).
 
 Alongside, and first in time:
-- **SUB-02 video by 14 Dec** (08 §7). Show only what runs. Caption designs as "design — in development" and mock-data screens as "prototype (mock data)". Sazid signs off before upload.
+- Provide FE-01 screens to Samprity for **SUB-02** by 14 Dec (08 §7). The video must show only what runs; designs are captioned "design — in development" and mock-data screens "prototype (mock data)". Sazid signs off before upload.
 - **BIZ-01:** 5–8 real conversations with Bangladeshi founders/SME owners (consented, anonymised notes, no invented quotes), pricing hypothesis, 03 §9 content and pitch slides. Pantha reviews.
 
 ## Inputs (contracts, read-only for you)
@@ -47,11 +47,12 @@ You are a **required reviewer** on every contract PR (ADR-012). Push back if a c
 ## Outputs and acceptance
 
 Acceptance criteria are per task in 09 §1. The key gates are:
-- **14 Dec:** the video is uploaded and every shown feature runs or is captioned (BR-16).
+- **14 Dec:** Samprity's video is uploaded and every shown feature runs or is captioned (BR-16); provide FE-01 mock screens as needed.
 - The app runs entirely on mocks by ~14 Dec.
 - **~16 Dec (IC-2):** the FAKE run renders against staging.
 - **~18 Dec (M2):** the Bangla study renders end to end with the proxy banner.
 - axe reports 0 serious or critical issues, and the layout works at 360 px in en and bn (NFR-6/7).
+- **By 21 Dec (M3):** FE-13 records before/after production bundle and core-route loading metrics, with cleanup/optimization confined to `apps/web/**`.
 
 ## Do not touch
 
@@ -69,5 +70,5 @@ Acceptance criteria are per task in 09 §1. The key gates are:
 ## First three tasks
 
 1. FE-01: build against the C-01/C-02 drafts. Start with the fixtures as soon as C-02 lands.
-2. SUB-02: video by 14 Dec, using FE-01 mock screens (captioned) and the architecture.
+2. FE-02 and FE-03 after FE-01; coordinate with Samprity to supply mock screens for SUB-02.
 3. FE-04 run view, then FE-06 brief view and FE-12 i18n.

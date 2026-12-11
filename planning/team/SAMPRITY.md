@@ -6,9 +6,9 @@
 - `services/core/bebshax/mcp/**`.
 - `evals/**`, except `evals/selector/` and `evals/retrieval/`.
 
-**Tasks (09 §1):** C-02, AI-01…AI-09, AI-11, AI-13, EV-02, EV-03, DM-03. That is about 101 h. AI-10 (interviews) and AI-12 (web search) are unscheduled stretch tasks: start them only if M3 closes before 22 Dec.
+**Tasks (09 §1):** C-02, SUB-02, AI-01…AI-09, AI-11, AI-13, EV-02, EV-03, DM-03. That is about 107 h. AI-10 (interviews) and AI-12 (web search) are unscheduled stretch tasks: start them only if M3 closes before 22 Dec.
 
-**Fixed dates:** 14 Dec 23:59 BD submission (you review SUB-01 AI claims); 22 Dec freeze; 26 Dec Congress Day.
+**Fixed dates:** 14 Dec 23:59 BD submission video and dossier (you own SUB-02 and review SUB-01 AI claims); 22 Dec freeze; 26 Dec Congress Day.
 
 ## What you build
 
@@ -30,6 +30,8 @@ You also build:
 - the read-only **MCP server** (AI-13, ADR-007): `search_evidence`, `get_brief`, `select_personas` over stdio + `/mcp`.
 
 Then you prove the system works with the AI evals and the ablation (08 §3, §5).
+
+You also own **SUB-02**, the ≤181-second submission video due 14 Dec. Coordinate with Tayeb for FE-01 mock screens; show only what runs, caption mock-data screens and designs honestly, and obtain Sazid's sign-off before upload.
 
 ## Inputs
 
@@ -60,7 +62,7 @@ Then you prove the system works with the AI evals and the ablation (08 §3, §5)
 ## Outputs and acceptance
 
 - **11 Dec (M0):** spike verdict (AI-01), C-02 merged.
-- **14 Dec (M1):** every AI claim in SUB-01 maps to code or is marked "planned" (BR-16).
+- **14 Dec (M1):** SUB-02 video is uploaded; every AI claim in SUB-01 maps to code or is marked "planned" (BR-16).
 - **~18 Dec (M2):** a LIVE Bangla run on the proxy pack; G1–G8 produce briefs; E10–E13 and E15 pass.
 - **22 Dec (freeze):** the eval report has N and CIs for every metric; the ablation decision rule is applied; MCP passes the EV-07 scoping test.
 - **DM-03:** the write-up contains only measured numbers, each with its commit SHA.
@@ -82,6 +84,6 @@ Then you prove the system works with the AI evals and the ablation (08 §3, §5)
 
 ## First three tasks
 
-1. C-02: event and agent schemas plus fixtures. This unblocks Tayeb.
-2. AI-01: LangGraph spike, ≤ 4 h: `Send` fan-out over 24 items, plus interrupt/resume across a worker restart with no duplicated side effects. If it fails, use the thin custom asyncio state machine (ADR-001 fallback).
-3. AI-02: gateway.
+1. C-02: event and agent schemas plus fixtures. This unblocks Tayeb and SUB-02.
+2. SUB-02: script and record the ≤181-second video by 14 Dec, using FE-01 mock screens provided by Tayeb; Sazid signs off before upload.
+3. AI-01: LangGraph spike, ≤ 4 h: `Send` fan-out over 24 items, plus interrupt/resume across a worker restart with no duplicated side effects. If it fails, use the thin custom asyncio state machine (ADR-001 fallback). Then AI-02: gateway.

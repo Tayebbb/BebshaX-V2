@@ -34,8 +34,8 @@ We are rebuilding BebshaX from scratch for the **CloudCamp International AI Buil
 |---|---|---|
 | **Sazid** | Repo, CI, environments, deployment, E2E and eval harness, security, venue fallback laptop, **submission form** | **C-00**: confirm with the organizers our shortlist status, track, demo slot length, venue Wi-Fi and power, and whether edits are allowed after 14 Dec. Then INF-01/02/04 (repo, CI, `make up`). Start the SUB-01 dossier. |
 | **Pantha** | OpenAPI, database, auth, run state machine and SSE, evidence store, persona packs, statistics and robustness, publish gate | **C-01** `openapi.yaml`, then **BE-01** schema. Start ML-01/ML-06 persona packs in parallel. *You carry the critical path.* |
-| **Samprity** | LangGraph workflow, 5 LLM roles, model gateway, MCP server, event/agent schemas, AI evals | **C-02** event/agent schemas and fixtures, then **AI-01** LangGraph spike (≤ 4 h; outcome is go or no-go), then **AI-02** gateway |
-| **Tayeb** | The entire web app, Bangla i18n, all views, **submission video**, founder conversations | **FE-01** on MSW mocks. Script and record the **SUB-02** video. Book 3–5 founder conversations (BIZ-01). |
+| **Samprity** | LangGraph workflow, 5 LLM roles, model gateway, MCP server, event/agent schemas, AI evals, **submission video** | **C-02** event/agent schemas and fixtures, then script and record **SUB-02** with FE-01 screens from Tayeb; continue with **AI-01** LangGraph spike (≤ 4 h; outcome is go or no-go), then **AI-02** gateway |
+| **Tayeb** | The entire web app, Bangla i18n, all views, frontend cleanup/performance check, founder conversations | **FE-01** on MSW mocks and provide mock screens to Samprity for the video. Book 3–5 founder conversations (BIZ-01); complete FE-13 after the core frontend is in place. |
 
 **Rules:** one owner per task; the reviewer is listed in 09. Everyone writes tests for their own work, and Sazid verifies across the system.
 
@@ -76,7 +76,7 @@ Full rationale: ADR-001…014 in [02](02_RESEARCH_AND_DECISIONS.md).
 | A-8 | Are we a shortlisted finalist with edit access until 14 Dec? | The submission tasks become moot; the plan becomes a post-hackathon build. |
 | A-3 | Is reusing prior or legacy work allowed? | Disclose the legacy reuse in the form anyway. |
 | A-7 | Do we have a real NRB (non-resident Bangladeshi) advisor? | Without one, claim no NRB points. |
-| A-2 | How many hours can each person actually work? | The plan needs about 404 h. Post daily availability; if the burn-down slips, apply the cut order in 09 §6. |
+| A-2 | How many hours can each person actually work? | The plan needs about 410 h. Post daily availability; if the burn-down slips, apply the cut order in 09 §6. |
 
 ## Daily rhythm
 

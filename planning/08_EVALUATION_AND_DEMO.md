@@ -122,6 +122,7 @@ This uses the same 8 golden studies, the same sources and the same model tier, w
 | E2E | Sazid (harness), feature owners (scenarios) | Playwright: sign-in → study → plan approve → live run (FAKE) → brief → claim → source span; REPLAY badge; cancel; reconnect | Pass on staging every merge |
 | Resume/chaos (EV-06) | Sazid | Kill worker mid-panel → completes with no duplicate `model_call` for completed `step_key`s; provider 429/timeout injection; DB restart | 100% expected terminal state |
 | Load/latency (EV-05) | Sazid | 3 concurrent demo-size runs (FAKE with injected latency + 3 LIVE); API 50 RPS read endpoints | NFR-1 targets; p95 API read ≤ 300 ms; queue age < 2 min |
+| Frontend cleanup/performance (FE-13) | Tayeb | Audit `apps/web/**` for dead/duplicate code and unnecessary client weight; measure production bundle and core-route loading at desktop and 360 px before/after targeted optimizations | Record before/after bundle and route metrics; no frontend test, accessibility, or responsive regressions |
 | Security (EV-07) | Sazid | IDOR matrix (every endpoint × foreign workspace), auth token tamper/expiry, SSRF suite, XSS in rendered brief, rate limits, gitleaks, dependency audit, E15–E16 | 0 failures |
 | Accessibility | Tayeb | axe-core on core screens; keyboard path through run + brief | 0 serious/critical violations |
 
@@ -144,7 +145,7 @@ Nadia writes the study **in Bangla** and selects the **"Bengali-speaking India (
 
 **3:00 cut:** drop the MCP moment and the ablation chart (keep one slide sentence), and shorten the live run by starting it before the slot (it is still live; the elapsed time is shown).
 
-### Submission video (≤ 181 s, YouTube, required field; SUB-02, Tayeb; due 14 Dec 23:59 BD)
+### Submission video (≤ 181 s, YouTube, required field; SUB-02, Samprity; due 14 Dec 23:59 BD)
 
 - **Content:** problem and users, solution, demo or walkthrough, AI approach (models, tools, RAG, data, workflow), impact, KPIs and next steps. These are the official preliminary checklist items (02 §1.3).
 - **By 14 Dec only parts of P0 will exist.** The video shows **only what runs**: real screens of whatever is working. For the rest it shows the architecture and planned features, **captioned "design — in development"**.

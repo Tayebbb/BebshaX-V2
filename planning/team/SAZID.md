@@ -51,7 +51,7 @@
 
 ## Partners
 
-You work with everyone. Pantha reviews most of your infrastructure work, and Samprity reviews the eval harness, observability, REPLAY, the venue laptop and the SUB-01 AI claims. Tayeb supplies the video (SUB-02) for the dossier.
+You work with everyone. Pantha reviews most of your infrastructure work, and Samprity reviews the eval harness, observability, REPLAY, the venue laptop and the SUB-01 AI claims. Samprity owns the video (SUB-02), with FE-01 mock screens supplied by Tayeb; you sign off before upload.
 
 ## First three tasks
 
