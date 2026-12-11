@@ -1,4 +1,4 @@
-# agents/ — research workflow (AI-03 walking skeleton, AI-04 guard and planner, AI-05 evidence analyst, AI-06 persona panel, AI-07 fact checker)
+# agents/ — research workflow (AI-03 walking skeleton, AI-04 guard and planner, AI-05 evidence analyst, AI-06 persona panel, AI-07 fact checker, AI-08 brief writer)
 
 Owner: Samprity. Spec: planning/05 §1–§3, 04 §5, 06 §5. Built on the AI-01 verdict (LangGraph 1.x, `thread_id = run_id`).
 
@@ -94,13 +94,34 @@ Code checks run first, and nothing the AI says can overrule them (`agents/verify
 - Reported, not gated: how many true claims are kept. Its threshold and the agreement with human labels are set in EV-02.
 - In FAKE mode the AI judge is a word-overlap stand-in, so meaning reversals get through. Only a LIVE run measures that layer.
 
+## Brief writer (AI-08)
+
+The AI drafts the brief from verified claims only; it never sees source text. Code rules in `agents/brief.py` then check the draft. The AI gets one repair, and anything still wrong is fixed by code, so a bad draft is corrected rather than published or failed:
+
+- **Claim IDs:** only existing claim IDs, one section per key, and empty sections are omitted.
+- **BR-3:** unsupported or contradicted claims are never findings. Every one of them appears in Assumptions (or in Contradictions, which is filled from the fact checker's pairs).
+- **Sections:** Evidence holds evidence claims; Panel and Robustness hold panel claims (E4).
+- **Section text** may not add a number its claims don't contain, and may not use market-share, proven-demand or willingness-to-pay wording (BR-4, English and Bangla). Text that breaks this is removed and the claims stay.
+- **Validation plan:** every partial, unsupported, contradicted or fragile claim gets a real-world test, most uncertain first, at most 10. Missing tests come from a fixed catalog in the study language. Test descriptions may name sample sizes.
+- **Bangla:** a Bangla brief must be at least 90% Bengali script, counted by script character (Bangla vowel signs aren't `isalpha()`), ignoring IDs and digits.
+- **No usable draft:** if no schema-valid draft comes back at all, the run ends `FAILED_LLM_OUTPUT` (E10).
+- **Labels:** SIMULATION and proxy-region labels are never in the draft; the UI and export add them from the i18n catalog (ADR-013).
+
+**Acceptance run:** `python evals/ai08/run_ai08.py --mode LIVE --only G4,G4-bn` runs whole studies to a published brief. The gates:
+- the run publishes;
+- the final brief passes every rule;
+- Bangla studies are at least 90% Bangla;
+- the run isn't degraded.
+
+In FAKE mode all 11 golden studies pass. This run found a fact-checker bug: numbers inside a quoted scenario name ("1,200 taka per month") were checked as statistics, which threw away G1's and G6's panel findings. That's fixed and tested.
+
 ## Tests
 
 ```
 cd services/core && python -m pytest tests/unit -q
 ```
 
-225 tests in all, offline with FAKE models: gateway 52, skeleton 18, AI-04 policy, guard, planner and approval 103 (most are one check per golden study or policy case), AI-05 evidence analyst 15, AI-06 persona panel 20, and AI-07 fact checker 17. The skeleton tests cover the happy path (24 × 2 Bangla panel, sweep, 1 invalid response, 1 citation withheld), crash/resume, a resume by a new runner, policy refusal, validation failure, cancel at approval and while running, budget exhaustion, insufficient data, bounded replan, budget-skipped sweep, edited and invalid plans, and source-injection escaping.
+243 tests in all, offline with FAKE models: gateway 52, skeleton 18, AI-04 policy, guard, planner and approval 103 (most are one check per golden study or policy case), AI-05 evidence analyst 15, AI-06 persona panel 20, AI-07 fact checker 18, and AI-08 brief writer 17. The skeleton tests cover the happy path (24 × 2 Bangla panel, sweep, 1 invalid response, 1 citation withheld), crash/resume, a resume by a new runner, policy refusal, validation failure, cancel at approval and while running, budget exhaustion, insufficient data, bounded replan, budget-skipped sweep, edited and invalid plans, and source-injection escaping.
 
 One full run was also checked against real Postgres 16 with `AsyncPostgresSaver`: started in one runner, approved in a fresh one, PUBLISHED, and the stream is schema-valid.
 
@@ -124,5 +145,5 @@ AI-03's acceptance says "on staging". That needs Sazid's staging and job runner;
 - AI-05 (remaining): run `run_ai05.py --mode LIVE` once a Gemini key exists; switch to Pantha's `search_evidence` (BE-06) when it lands.
 - AI-06 (remaining): switch to Pantha's `select_personas` (ML-02) when it lands; set the provider RPM limits from C-00's quota numbers.
 - AI-07 (remaining): run `run_ai07.py --mode LIVE` once a Gemini key exists; the human-agreement check (κ ≥ 0.6) comes with EV-02.
-- AI-08: synthesizer prompt and Bangla output check.
+- AI-08 (remaining): run `run_ai08.py --mode LIVE` once a Gemini key exists; hook up Pantha's PublishGate (BE-07) when it lands.
 - AI-09: ALT_MODEL variant.
