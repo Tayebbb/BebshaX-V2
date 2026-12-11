@@ -39,6 +39,14 @@ tags:
     description: URL and multipart file Source ingestion, listing, deletion, and Source Chunk retrieval.
   - name: Runs
     description: Run lifecycle execution, Research Plan approval, cancellation, terminal replay, and resumable SSE event streaming.
+  - name: Briefs
+    description: Published immutable decision Brief JSON and Markdown exports.
+  - name: Claims
+    description: Atomic Claims extracted or synthesized during a Run and their resolved Citations.
+  - name: Panel
+    description: Selected Panel Members, aggregated Panel Stats, robustness verdicts, and structured Panel Responses.
+  - name: Interviews
+    description: P1 stretch simulated follow-up Interviews and SYNTHETIC Interview Turns with Panel Members.
   - name: Metadata
     description: Service version, model tier configuration, dataset attribution, and disclaimers.
   - name: Health
@@ -1240,6 +1248,485 @@ paths:
         "404":
           $ref: "#/components/responses/NotFoundError"
 
+  /v1/runs/{id}/brief:
+    parameters:
+      - $ref: "#/components/parameters/RunPathParam"
+    get:
+      operationId: getRunBrief
+      summary: Get published Brief JSON
+      description: |
+        Returns the immutable, citation-verified Brief published when the Run reaches `PUBLISHED`.
+        Reuses C-02 `BriefDraft` `sections` and `validation_plan` structures augmented with
+        `claim_counts`, `withheld_claims_count`, mandatory simulation `disclaimer`, CC-BY-4.0
+        dataset `attribution`, and `published_at`.
+        Returns `404 NOT_FOUND` if the Run does not exist, belongs to another Workspace, or has not published a Brief.
+      tags:
+        - Briefs
+      responses:
+        "200":
+          description: Published immutable Brief JSON.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Brief"
+              example:
+                id: brf_01JH8K2M4N6P8Q0R2S4T6V8W0F
+                run_id: run_01JH8K2M4N6P8Q0R2S4T6V8W0E
+                study_id: std_01JH8K2M4N6P8Q0R2S4T6V8W0A
+                sections:
+                  - key: SUMMARY
+                    claim_ids:
+                      - clm_01JH8K2M4N6P8Q0R2S4T6V8W0G
+                      - clm_01JH8K2M4N6P8Q0R2S4T6V8W1G
+                    text: Both primary sources and the synthetic panel indicate that hygiene trust is a primary barrier while the 450 BDT tier outperforms 600 BDT on purchase intent.
+                  - key: EVIDENCE
+                    claim_ids:
+                      - clm_01JH8K2M4N6P8Q0R2S4T6V8W0G
+                  - key: PANEL
+                    claim_ids:
+                      - clm_01JH8K2M4N6P8Q0R2S4T6V8W1G
+                  - key: ASSUMPTIONS
+                    claim_ids:
+                      - clm_01JH8K2M4N6P8Q0R2S4T6V8W2G
+                validation_plan:
+                  - claim_id: clm_01JH8K2M4N6P8Q0R2S4T6V8W1G
+                    test_type: LANDING_PAGE_AB
+                    description: Run a 7-day landing-page A/B test comparing 450 BDT and 600 BDT weekly meal-kit offers among working parents.
+                  - claim_id: clm_01JH8K2M4N6P8Q0R2S4T6V8W2G
+                    test_type: CUSTOMER_INTERVIEWS
+                    description: Interview 10 dual-income parents about kitchen hygiene verification signals before launch.
+                claim_counts:
+                  EVIDENCE: 1
+                  SYNTHETIC: 1
+                  ASSUMPTION: 1
+                withheld_claims_count: 1
+                disclaimer: "Simulation — not real customers. Synthetic panel outputs do not measure real market demand."
+                attribution: "Persona cards derived from NVIDIA Nemotron-Personas-USA (rev 5b4cd35a), CC-BY-4.0, modified into BebshaX persona cards with field-level provenance."
+                published_at: "2026-12-11T10:04:15Z"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/runs/{id}/brief.md:
+    parameters:
+      - $ref: "#/components/parameters/RunPathParam"
+    get:
+      operationId: getRunBriefMarkdown
+      summary: Export published Brief as Markdown
+      description: |
+        Exports the immutable published Brief as a `text/markdown` document containing mandatory
+        simulation disclosures, CC-BY-4.0 dataset attribution, section prose, claim references,
+        and the recommended real-world validation plan.
+        Returns `404 NOT_FOUND` if the Run does not exist, belongs to another Workspace, or has not published a Brief.
+      tags:
+        - Briefs
+      responses:
+        "200":
+          description: Published Brief rendered as Markdown (`text/markdown`).
+          content:
+            text/markdown:
+              schema:
+                type: string
+              example: |
+                # Meal-kit pricing — Decision Brief
+
+                > **Simulation — not real customers.** Synthetic panel outputs do not measure real market demand.
+
+                ## Summary
+                Both primary sources and the synthetic panel indicate that hygiene trust is a primary barrier while the 450 BDT tier outperforms 600 BDT on purchase intent (`clm_01JH8K2M4N6P8Q0R2S4T6V8W0G`, `clm_01JH8K2M4N6P8Q0R2S4T6V8W1G`).
+
+                ## Validation Plan
+                - **LANDING_PAGE_AB** (`clm_01JH8K2M4N6P8Q0R2S4T6V8W1G`): Run a 7-day landing-page A/B test comparing 450 BDT and 600 BDT weekly meal-kit offers among working parents.
+
+                ---
+                *Attribution: Persona cards derived from NVIDIA Nemotron-Personas-USA (rev 5b4cd35a), CC-BY-4.0, modified into BebshaX persona cards with field-level provenance.*
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/runs/{id}/claims:
+    parameters:
+      - $ref: "#/components/parameters/RunPathParam"
+    get:
+      operationId: listRunClaims
+      summary: List Claims for a Run
+      description: |
+        Returns a cursor-paginated list of atomic `Claim` records produced for the Run, ordered
+        `(created_at desc, id desc)`. Supports optional filtering by `section`, `type`, and `support`.
+      tags:
+        - Claims
+      parameters:
+        - $ref: "#/components/parameters/LimitParam"
+        - $ref: "#/components/parameters/CursorParam"
+        - $ref: "#/components/parameters/ClaimSectionFilterParam"
+        - $ref: "#/components/parameters/ClaimTypeFilterParam"
+        - $ref: "#/components/parameters/ClaimSupportFilterParam"
+      responses:
+        "200":
+          description: Cursor-paginated list of Claims.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClaimPage"
+              example:
+                items:
+                  - id: clm_01JH8K2M4N6P8Q0R2S4T6V8W0G
+                    run_id: run_01JH8K2M4N6P8Q0R2S4T6V8W0E
+                    type: EVIDENCE
+                    section: EVIDENCE
+                    hypothesis_id: h2
+                    text: Primary survey evidence indicates working parents cite meal preparation hygiene as their top concern.
+                    support: SUPPORTED
+                    robustness: null
+                    node: evidence_analyst
+                    created_at: "2026-12-11T10:01:12Z"
+                  - id: clm_01JH8K2M4N6P8Q0R2S4T6V8W1G
+                    run_id: run_01JH8K2M4N6P8Q0R2S4T6V8W0E
+                    type: SYNTHETIC
+                    section: PANEL
+                    hypothesis_id: h1
+                    text: In the simulated panel, mean purchase interest for Scenario A (450 BDT) exceeds Scenario B (600 BDT) by 0.6 Likert points (95% CI 0.2 to 1.0, N = 24).
+                    support: SUPPORTED
+                    robustness: STABLE
+                    node: synthesizer
+                    created_at: "2026-12-11T10:03:40Z"
+                next_cursor: null
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/claims/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ClaimPathParam"
+    get:
+      operationId: getClaim
+      summary: Get Claim detail with resolved Citations
+      description: |
+        Returns a single `Claim` together with its `ResolvedCitation[]` array resolving each
+        citation target (`CHUNK`, `PANEL_STAT`, or `RESPONSE`) within the Run's Workspace.
+      tags:
+        - Claims
+      responses:
+        "200":
+          description: Claim detail with resolved Citations.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClaimDetail"
+              example:
+                id: clm_01JH8K2M4N6P8Q0R2S4T6V8W0G
+                run_id: run_01JH8K2M4N6P8Q0R2S4T6V8W0E
+                type: EVIDENCE
+                section: EVIDENCE
+                hypothesis_id: h2
+                text: Primary survey evidence indicates working parents cite meal preparation hygiene as their top concern.
+                support: SUPPORTED
+                robustness: null
+                node: evidence_analyst
+                created_at: "2026-12-11T10:01:12Z"
+                citations:
+                  - id: cit_01JH8K2M4N6P8Q0R2S4T6V8W0H
+                    target_kind: CHUNK
+                    target_id: chk_01JH8K2M4N6P8Q0R2S4T6V8W0D
+                    quote: hygiene was the most cited complaint among tiffin customers
+                    resolved: true
+                    source_id: src_01JH8K2M4N6P8Q0R2S4T6V8W0C
+                    source_title: Dhaka Meal Delivery Market Report 2026
+                    char_start: 1024
+                    char_end: 1122
+                    chunk_text: Working parents in metro areas reported that hygiene was the most cited complaint among tiffin customers ahead of price.
+                    stat: null
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/runs/{id}/panel:
+    parameters:
+      - $ref: "#/components/parameters/RunPathParam"
+    get:
+      operationId: listRunPanel
+      summary: List selected Panel Members for a Run
+      description: |
+        Returns a cursor-paginated list of `PanelMember` records selected from the study's pinned
+        `PersonaPack` for the Run, including rank, MMR score, immutable `PersonaCard` snapshot with
+        field-level `Provenance`, and `selection_meta`.
+      tags:
+        - Panel
+      parameters:
+        - $ref: "#/components/parameters/LimitParam"
+        - $ref: "#/components/parameters/CursorParam"
+      responses:
+        "200":
+          description: Cursor-paginated list of selected Panel Members.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PanelMemberPage"
+              example:
+                items:
+                  - run_id: run_01JH8K2M4N6P8Q0R2S4T6V8W0E
+                    persona_id: per_01JH8K2M4N6P8Q0R2S4T6V8W0J
+                    pack_id: usa@1
+                    rank: 1
+                    score: 0.84
+                    card:
+                      persona_id: per_01JH8K2M4N6P8Q0R2S4T6V8W0J
+                      pack_id: usa@1
+                      region_label: United States
+                      fields:
+                        age:
+                          value: 34
+                          provenance: OBSERVED
+                        age_band:
+                          value: 25-34
+                          provenance: INFERRED
+                        occupation:
+                          value: Registered nurse
+                          provenance: OBSERVED
+                        persona_text:
+                          value: Works rotating hospital shifts and coordinates weekday family dinners.
+                          provenance: SYNTHETIC
+                    selection_meta:
+                      pack_id: usa@1
+                      manifest_hash: sha256:4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a
+                      candidates_after_filter: 312
+                      mmr_lambda: 0.7
+                next_cursor: null
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/runs/{id}/panel/stats:
+    parameters:
+      - $ref: "#/components/parameters/RunPathParam"
+    get:
+      operationId: getRunPanelStats
+      summary: Get aggregated Panel Stats and robustness verdicts
+      description: |
+        Returns aggregated panel statistics (`DIST`, `CI`, `DELTA`, `DIVERSITY`) and cross-variant
+        robustness verdicts (`STABLE`, `FRAGILE`, `INCONCLUSIVE`) for the Run, composing C-02
+        `compute_stats_out` and `compute_robustness_out`.
+      tags:
+        - Panel
+      responses:
+        "200":
+          description: Aggregated Panel Stats and robustness verdicts.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PanelStats"
+              example:
+                run_id: run_01JH8K2M4N6P8Q0R2S4T6V8W0E
+                seed: 42
+                n_valid: 47
+                n_invalid: 1
+                stats:
+                  - stat_id: st_01JH8K2M4N6P8Q0R2S4T6V8W0M
+                    question_id: q1
+                    scenario_id: null
+                    variant: BASE
+                    kind: DELTA
+                    n: 24
+                    value:
+                      a: scn_01JH8K2M4N6P8Q0R2S4T6V8W0B
+                      b: scn_01JH8K2M4N6P8Q0R2S4T6V8W1B
+                      mean: 0.6
+                      lo: 0.2
+                      hi: 1.0
+                      level: 0.95
+                robustness_verdicts:
+                  - question_id: q1
+                    verdict: STABLE
+                    base_delta_stat_id: st_01JH8K2M4N6P8Q0R2S4T6V8W0M
+                    variants_checked:
+                      - PARAPHRASE
+                      - REORDER
+                    flipped_in: []
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/runs/{id}/panel/responses:
+    parameters:
+      - $ref: "#/components/parameters/RunPathParam"
+    get:
+      operationId: listRunPanelResponses
+      summary: List structured Panel Responses for a Run
+      description: |
+        Returns a cursor-paginated list of structured `PanelResponseItem` records collected during
+        panel execution, optionally filtered by `persona_id`, `scenario_id`, and robustness `variant`.
+        Reuses C-02 `PanelResponse.answers`.
+      tags:
+        - Panel
+      parameters:
+        - $ref: "#/components/parameters/LimitParam"
+        - $ref: "#/components/parameters/CursorParam"
+        - $ref: "#/components/parameters/PersonaIdFilterParam"
+        - $ref: "#/components/parameters/ScenarioIdFilterParam"
+        - $ref: "#/components/parameters/VariantFilterParam"
+      responses:
+        "200":
+          description: Cursor-paginated list of Panel Responses.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PanelResponsePage"
+              example:
+                items:
+                  - id: rsp_01JH8K2M4N6P8Q0R2S4T6V8W0K
+                    run_id: run_01JH8K2M4N6P8Q0R2S4T6V8W0E
+                    persona_id: per_01JH8K2M4N6P8Q0R2S4T6V8W0J
+                    scenario_id: scn_01JH8K2M4N6P8Q0R2S4T6V8W0B
+                    variant: BASE
+                    valid: true
+                    answers:
+                      - question_id: q1
+                        likert: 4
+                        rationale_short: Price fits my weekly household budget and saves weekday prep time.
+                      - question_id: q2
+                        choice: "A: 450"
+                      - question_id: q3
+                        text: Kitchen hygiene certification and consistent delivery timing before 7 PM.
+                    created_at: "2026-12-11T10:02:15Z"
+                next_cursor: null
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/runs/{id}/personas/{pid}/interviews:
+    parameters:
+      - $ref: "#/components/parameters/RunPathParam"
+      - $ref: "#/components/parameters/PersonaPathParam"
+    post:
+      operationId: createPersonaInterview
+      summary: "[P1 Stretch] Start a simulated Interview with a Panel Member"
+      description: |
+        P1 stretch endpoint (`BE-08`). Initiates a follow-up simulated Interview with a single
+        `PanelMember` selected for a `PUBLISHED` Run and returns the created `Interview` with its
+        opening `SYNTHETIC` response turn.
+        Returns `409 INVALID_STATE` if the Run is not in `PUBLISHED` status, `403 READ_ONLY_WORKSPACE`
+        for `DEMO` Workspaces, and `422 VALIDATION_FAILED` when `probe` is outside `5..500` characters.
+      tags:
+        - Interviews
+      requestBody:
+        required: true
+        description: Opening interview probe directed to the selected Panel Member.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InterviewCreate"
+            example:
+              probe: What food safety guarantees would convince your household to subscribe to the 450 BDT weekly meal-kit?
+      responses:
+        "201":
+          description: Created simulated Interview with initial `SYNTHETIC` turn.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Interview"
+              example:
+                id: int_01JH8K2M4N6P8Q0R2S4T6V8W0N
+                run_id: run_01JH8K2M4N6P8Q0R2S4T6V8W0E
+                persona_id: per_01JH8K2M4N6P8Q0R2S4T6V8W0J
+                probe: What food safety guarantees would convince your household to subscribe to the 450 BDT weekly meal-kit?
+                turns:
+                  - id: trn_01JH8K2M4N6P8Q0R2S4T6V8W0P
+                    interview_id: int_01JH8K2M4N6P8Q0R2S4T6V8W0N
+                    ordinal: 1
+                    role: PERSONA
+                    label: SYNTHETIC
+                    text: Tamper-evident packaging seals and clear prep timestamps would address most of my hesitation around prepared family meals.
+                    drift_flag: false
+                    created_at: "2026-12-11T10:15:02Z"
+                created_at: "2026-12-11T10:15:00Z"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/ReadOnlyWorkspaceError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+        "409":
+          $ref: "#/components/responses/ConflictError"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntityError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/interviews/{iid}/turns:
+    parameters:
+      - $ref: "#/components/parameters/InterviewPathParam"
+    post:
+      operationId: createInterviewTurn
+      summary: "[P1 Stretch] Ask a follow-up Interview question"
+      description: |
+        P1 stretch endpoint (`BE-08`). Submits a follow-up question to an existing simulated
+        Interview and synchronously returns the Panel Member's `SYNTHETIC` `InterviewTurn` reply.
+        Returns `403 READ_ONLY_WORKSPACE` in `DEMO` Workspaces, `409 INVALID_STATE` if the parent Run
+        is not `PUBLISHED` or the turn cap is reached, `422 VALIDATION_FAILED` for invalid `text`
+        (`1..1000` characters), and `429 RATE_LIMITED` with `Retry-After` when rate limits are exceeded.
+      tags:
+        - Interviews
+      requestBody:
+        required: true
+        description: Follow-up user question for the simulated Interview.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InterviewTurnCreate"
+            example:
+              text: Would daily kitchen temperature logs in the app make the 600 BDT tier worth considering?
+      responses:
+        "200":
+          description: Generated `SYNTHETIC` Interview Turn from the simulated Panel Member.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InterviewTurn"
+              example:
+                id: trn_01JH8K2M4N6P8Q0R2S4T6V8W1P
+                interview_id: int_01JH8K2M4N6P8Q0R2S4T6V8W0N
+                ordinal: 2
+                role: PERSONA
+                label: SYNTHETIC
+                text: Temperature logs build trust, though at 600 BDT I would still compare against cooking twice a week at home.
+                drift_flag: false
+                created_at: "2026-12-11T10:15:30Z"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/ReadOnlyWorkspaceError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+        "409":
+          $ref: "#/components/responses/ConflictError"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntityError"
+        "429":
+          $ref: "#/components/responses/RateLimitedError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
   /v1/about:
     get:
       operationId: getAbout
@@ -1387,6 +1874,69 @@ components:
       description: Type-prefixed Run identifier (`run_...`).
       schema:
         $ref: "#/components/schemas/RunId"
+    ClaimPathParam:
+      name: id
+      in: path
+      required: true
+      description: Type-prefixed Claim identifier (`clm_...`).
+      schema:
+        $ref: "#/components/schemas/ClaimId"
+    PersonaPathParam:
+      name: pid
+      in: path
+      required: true
+      description: Type-prefixed Persona identifier (`per_...`).
+      schema:
+        $ref: "#/components/schemas/PersonaId"
+    InterviewPathParam:
+      name: iid
+      in: path
+      required: true
+      description: Type-prefixed Interview identifier (`int_...`).
+      schema:
+        $ref: "#/components/schemas/InterviewId"
+    ClaimSectionFilterParam:
+      name: section
+      in: query
+      required: false
+      description: Optional filter restricting Claims to a single Brief section key.
+      schema:
+        $ref: "#/components/schemas/BriefSectionKey"
+    ClaimTypeFilterParam:
+      name: type
+      in: query
+      required: false
+      description: Optional filter restricting Claims by provenance kind (`EVIDENCE`, `SYNTHETIC`, or `ASSUMPTION`).
+      schema:
+        $ref: "#/components/schemas/ClaimType"
+    ClaimSupportFilterParam:
+      name: support
+      in: query
+      required: false
+      description: Optional filter restricting Claims by Critic/Publish Gate support verdict.
+      schema:
+        $ref: "#/components/schemas/ClaimSupport"
+    PersonaIdFilterParam:
+      name: persona_id
+      in: query
+      required: false
+      description: Optional filter restricting Panel Responses to a single Persona (`per_...`).
+      schema:
+        $ref: "#/components/schemas/PersonaId"
+    ScenarioIdFilterParam:
+      name: scenario_id
+      in: query
+      required: false
+      description: Optional filter restricting Panel Responses to a single Scenario (`scn_...`).
+      schema:
+        $ref: "#/components/schemas/ScenarioId"
+    VariantFilterParam:
+      name: variant
+      in: query
+      required: false
+      description: Optional filter restricting Panel Responses to a single robustness `Variant`.
+      schema:
+        $ref: "#/components/schemas/PromptVariant"
     LastEventIdHeader:
       name: Last-Event-ID
       in: header
@@ -2381,6 +2931,474 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/RunSummary"
+
+    # -------------------------------------------------------------------------
+    # Briefs, Claims & Resolved Citations
+    # -------------------------------------------------------------------------
+    BriefSectionKey:
+      type: string
+      description: Canonical section key in a Brief (`BriefDraft` / `ClaimDraft`).
+      enum:
+        - SUMMARY
+        - EVIDENCE
+        - PANEL
+        - ROBUSTNESS
+        - CONTRADICTIONS
+        - ASSUMPTIONS
+        - VALIDATION_PLAN
+        - LIMITATIONS
+    ClaimType:
+      type: string
+      description: Epistemic origin of a Claim (`EVIDENCE`, `SYNTHETIC`, or `ASSUMPTION`).
+      enum:
+        - EVIDENCE
+        - SYNTHETIC
+        - ASSUMPTION
+    ClaimSupport:
+      type: string
+      description: Verification support verdict assigned by the deterministic resolver and Critic.
+      enum:
+        - SUPPORTED
+        - PARTIAL
+        - UNSUPPORTED
+        - CONTRADICTED
+    RobustnessVerdict:
+      type: string
+      description: Cross-variant stability verdict for synthetic Claims (`STABLE`, `FRAGILE`, or `INCONCLUSIVE`).
+      enum:
+        - STABLE
+        - FRAGILE
+        - INCONCLUSIVE
+    CitationTargetKind:
+      type: string
+      description: Referenced target entity type for a Citation (`CHUNK`, `PANEL_STAT`, or `RESPONSE`).
+      enum:
+        - CHUNK
+        - PANEL_STAT
+        - RESPONSE
+    PromptVariant:
+      $ref: "./agent/tools.schema.json#/$defs/variant"
+    PanelStat:
+      $ref: "./agent/tools.schema.json#/$defs/panel_stat"
+    PersonaCard:
+      $ref: "./agent/tools.schema.json#/$defs/persona_card"
+    Brief:
+      type: object
+      description: Immutable, citation-verified decision Brief published at the end of a successful Run.
+      required:
+        - id
+        - run_id
+        - study_id
+        - sections
+        - validation_plan
+        - claim_counts
+        - withheld_claims_count
+        - disclaimer
+        - attribution
+        - published_at
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/BriefId"
+        run_id:
+          $ref: "#/components/schemas/RunId"
+        study_id:
+          $ref: "#/components/schemas/StudyId"
+        sections:
+          $ref: "./agent/brief_draft.schema.json#/properties/sections"
+        validation_plan:
+          $ref: "./agent/brief_draft.schema.json#/properties/validation_plan"
+        claim_counts:
+          $ref: "./events.schema.json#/$defs/p_brief_published/properties/claim_counts"
+        withheld_claims_count:
+          type: integer
+          minimum: 0
+          description: Number of draft claims withheld or downgraded to assumptions by the Publish Gate.
+        disclaimer:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: Mandatory simulation disclosure shown on all published Brief views and exports.
+        attribution:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: Required CC-BY-4.0 Persona Pack attribution notice.
+        published_at:
+          type: string
+          format: date-time
+    Claim:
+      type: object
+      description: Atomic assertion produced during a Run with verification support and optional robustness verdict.
+      required:
+        - id
+        - run_id
+        - type
+        - section
+        - text
+        - support
+        - robustness
+        - node
+        - created_at
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/ClaimId"
+        run_id:
+          $ref: "#/components/schemas/RunId"
+        type:
+          $ref: "#/components/schemas/ClaimType"
+        section:
+          $ref: "#/components/schemas/BriefSectionKey"
+        hypothesis_id:
+          type:
+            - string
+            - "null"
+          pattern: "^h[0-9]{1,2}$"
+        text:
+          type: string
+          minLength: 5
+          maxLength: 600
+        support:
+          $ref: "#/components/schemas/ClaimSupport"
+        robustness:
+          anyOf:
+            - $ref: "#/components/schemas/RobustnessVerdict"
+            - type: "null"
+        node:
+          $ref: "#/components/schemas/NodeName"
+        created_at:
+          type: string
+          format: date-time
+    ClaimPage:
+      description: Cursor-paginated page of Claims.
+      allOf:
+        - $ref: "#/components/schemas/CursorPage"
+        - type: object
+          required:
+            - items
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/Claim"
+    ResolvedCitation:
+      type: object
+      description: Citation link resolved to its underlying Source Chunk, Panel Stat, or Panel Response target.
+      required:
+        - id
+        - target_kind
+        - target_id
+        - resolved
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/CitationId"
+        target_kind:
+          $ref: "#/components/schemas/CitationTargetKind"
+        target_id:
+          type: string
+          minLength: 1
+          maxLength: 64
+        quote:
+          type:
+            - string
+            - "null"
+          maxLength: 300
+        resolved:
+          type: boolean
+        source_id:
+          anyOf:
+            - $ref: "#/components/schemas/SourceId"
+            - type: "null"
+        source_title:
+          type:
+            - string
+            - "null"
+          maxLength: 300
+        char_start:
+          type:
+            - integer
+            - "null"
+          minimum: 0
+        char_end:
+          type:
+            - integer
+            - "null"
+          minimum: 0
+        chunk_text:
+          type:
+            - string
+            - "null"
+          maxLength: 4000
+        stat:
+          anyOf:
+            - $ref: "#/components/schemas/PanelStat"
+            - type: "null"
+    ClaimDetail:
+      type: object
+      description: Claim representation augmented with its resolved Citation records.
+      required:
+        - id
+        - run_id
+        - type
+        - section
+        - text
+        - support
+        - robustness
+        - node
+        - created_at
+        - citations
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/ClaimId"
+        run_id:
+          $ref: "#/components/schemas/RunId"
+        type:
+          $ref: "#/components/schemas/ClaimType"
+        section:
+          $ref: "#/components/schemas/BriefSectionKey"
+        hypothesis_id:
+          type:
+            - string
+            - "null"
+          pattern: "^h[0-9]{1,2}$"
+        text:
+          type: string
+          minLength: 5
+          maxLength: 600
+        support:
+          $ref: "#/components/schemas/ClaimSupport"
+        robustness:
+          anyOf:
+            - $ref: "#/components/schemas/RobustnessVerdict"
+            - type: "null"
+        node:
+          $ref: "#/components/schemas/NodeName"
+        created_at:
+          type: string
+          format: date-time
+        citations:
+          type: array
+          items:
+            $ref: "#/components/schemas/ResolvedCitation"
+
+    # -------------------------------------------------------------------------
+    # Panel Members, Stats & Responses
+    # -------------------------------------------------------------------------
+    PanelMember:
+      type: object
+      description: Selected persona record for a Run carrying an immutable `PersonaCard` snapshot and selection metadata.
+      required:
+        - run_id
+        - persona_id
+        - pack_id
+        - rank
+        - score
+        - card
+        - selection_meta
+      additionalProperties: false
+      properties:
+        run_id:
+          $ref: "#/components/schemas/RunId"
+        persona_id:
+          $ref: "#/components/schemas/PersonaId"
+        pack_id:
+          type: string
+          minLength: 1
+          maxLength: 64
+        rank:
+          type: integer
+          minimum: 1
+        score:
+          type: number
+        card:
+          $ref: "#/components/schemas/PersonaCard"
+        selection_meta:
+          $ref: "./agent/tools.schema.json#/$defs/select_personas_out/properties/selection_meta"
+    PanelMemberPage:
+      description: Cursor-paginated page of selected Panel Members.
+      allOf:
+        - $ref: "#/components/schemas/CursorPage"
+        - type: object
+          required:
+            - items
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/PanelMember"
+    PanelStats:
+      type: object
+      description: Aggregated panel statistics and cross-variant robustness verdicts composing C-02 `compute_stats_out` and `compute_robustness_out`.
+      required:
+        - run_id
+        - seed
+        - n_valid
+        - n_invalid
+        - stats
+        - robustness_verdicts
+      additionalProperties: false
+      properties:
+        run_id:
+          $ref: "#/components/schemas/RunId"
+        seed:
+          type: integer
+        n_valid:
+          type: integer
+          minimum: 0
+        n_invalid:
+          type: integer
+          minimum: 0
+        stats:
+          $ref: "./agent/tools.schema.json#/$defs/compute_stats_out/properties/stats"
+        robustness_verdicts:
+          $ref: "./agent/tools.schema.json#/$defs/compute_robustness_out/properties/verdicts"
+    PanelResponseItem:
+      type: object
+      description: Structured response from a single Panel Member under one Scenario and robustness Variant.
+      required:
+        - id
+        - run_id
+        - persona_id
+        - scenario_id
+        - variant
+        - valid
+        - answers
+        - created_at
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/PanelResponseId"
+        run_id:
+          $ref: "#/components/schemas/RunId"
+        persona_id:
+          $ref: "#/components/schemas/PersonaId"
+        scenario_id:
+          $ref: "#/components/schemas/ScenarioId"
+        variant:
+          $ref: "#/components/schemas/PromptVariant"
+        valid:
+          type: boolean
+        answers:
+          $ref: "./agent/panel_response.schema.json#/properties/answers"
+        created_at:
+          type: string
+          format: date-time
+    PanelResponsePage:
+      description: Cursor-paginated page of Panel Responses.
+      allOf:
+        - $ref: "#/components/schemas/CursorPage"
+        - type: object
+          required:
+            - items
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/PanelResponseItem"
+
+    # -------------------------------------------------------------------------
+    # P1 Stretch: Simulated Interviews & Turns
+    # -------------------------------------------------------------------------
+    InterviewTurnRole:
+      type: string
+      description: Speaker role in a simulated Interview Turn (`USER` or `PERSONA`).
+      enum:
+        - USER
+        - PERSONA
+    InterviewTurnLabel:
+      type: string
+      description: Mandatory synthetic provenance label on simulated Interview Turns.
+      enum:
+        - SYNTHETIC
+    InterviewTurn:
+      type: object
+      description: Single simulated turn within a Panel Member Interview.
+      required:
+        - id
+        - interview_id
+        - ordinal
+        - role
+        - label
+        - text
+        - drift_flag
+        - created_at
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/InterviewTurnId"
+        interview_id:
+          $ref: "#/components/schemas/InterviewId"
+        ordinal:
+          type: integer
+          minimum: 1
+        role:
+          $ref: "#/components/schemas/InterviewTurnRole"
+        label:
+          $ref: "#/components/schemas/InterviewTurnLabel"
+        text:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        drift_flag:
+          type: boolean
+          description: True when persona consistency checks detected drift from the underlying Persona Card.
+        created_at:
+          type: string
+          format: date-time
+    Interview:
+      type: object
+      description: Simulated follow-up Interview with a Panel Member from a `PUBLISHED` Run.
+      required:
+        - id
+        - run_id
+        - persona_id
+        - probe
+        - turns
+        - created_at
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/InterviewId"
+        run_id:
+          $ref: "#/components/schemas/RunId"
+        persona_id:
+          $ref: "#/components/schemas/PersonaId"
+        probe:
+          type: string
+          minLength: 5
+          maxLength: 500
+        turns:
+          type: array
+          items:
+            $ref: "#/components/schemas/InterviewTurn"
+        created_at:
+          type: string
+          format: date-time
+    InterviewCreate:
+      type: object
+      description: Request payload for initiating a simulated Interview with a Panel Member.
+      required:
+        - probe
+      additionalProperties: false
+      properties:
+        probe:
+          type: string
+          minLength: 5
+          maxLength: 500
+    InterviewTurnCreate:
+      type: object
+      description: Request payload for submitting a follow-up question in an Interview.
+      required:
+        - text
+      additionalProperties: false
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 1000
 
     # -------------------------------------------------------------------------
     # Service Metadata & Attribution
