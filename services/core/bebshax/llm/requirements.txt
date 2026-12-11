@@ -1,5 +1,11 @@
-# llm/ (AI-02). Merge into the project's pyproject when INF-01 lands. Versions as tested.
+# llm/ and agents/. Merge into the project's pyproject when INF-01 lands. Versions as tested.
 jsonschema>=4.18
+tenacity>=9.0          # retries with backoff (gateway)
+pybreaker>=1.4         # per-provider circuit breakers (gateway)
+cachetools>=5.3        # in-memory TTL prompt cache (dev/tests)
+python-frontmatter>=1.1  # versioned prompt files
+langgraph>=1.0,<2      # research workflow (ADR-001)
+langgraph-checkpoint-postgres>=3.0
 httpx>=0.27            # Ollama adapter
 google-genai>=1.0      # Gemini adapter (lazy import; not needed for FAKE)
 litellm                # secondary adapter (lazy import; pin once C-00 picks the provider)

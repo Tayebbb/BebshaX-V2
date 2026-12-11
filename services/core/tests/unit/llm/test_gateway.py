@@ -170,7 +170,7 @@ def test_one_repair_then_success():
     assert res.data == GOOD and res.repairs == 1
     assert [r.status for r in gw.recorder.records] == ["invalid_output", "ok"]
     repair_msgs = p.calls[1][1].messages
-    assert repair_msgs[-1]["role"] == "user" and "did not match" in repair_msgs[-1]["content"]
+    assert repair_msgs[-1]["role"] == "user" and "not valid for this task" in repair_msgs[-1]["content"]
 
 
 def test_invalid_after_allowed_repairs_raises_and_never_coerces():
@@ -270,9 +270,7 @@ def test_degraded_answers_are_not_cached():
 # ---------- circuit breaker ----------
 
 def test_breaker_opens_after_five_failures_then_half_opens_after_60s():
-    clk = Clock()
     gw, p, s = make(breaker=BreakerPolicy(failure_threshold=5, open_seconds=60))
-    gw.breakers.clock = clk
     p.fail_next(*[K.SERVER] * 5)
     c = ctx()
     run(gw.generate(req(), c))  # 3 failures, failover
@@ -281,7 +279,7 @@ def test_breaker_opens_after_five_failures_then_half_opens_after_60s():
     before = len(p.calls)
     run(gw.generate(req(), c))
     assert len(p.calls) == before  # primary skipped while open
-    clk.t += 61
+    gw.breakers.age_open_state("gemini", 61)
     res = run(gw.generate(req(), c))
     assert res.provider == "gemini" and not gw.breakers.is_open("gemini")
 

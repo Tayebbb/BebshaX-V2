@@ -3,15 +3,17 @@
 Only deterministic calls (temperature 0) may be cached; persona sampling never is (S2).
 Key = hash(model, prompt_id@version, system, messages, schema, seed). Only results from the
 PRIMARY route are stored, so a degraded answer never leaks into a later healthy run.
-The in-memory store is for tests and dev; production uses a Postgres-backed store (same protocol).
+InMemoryCache wraps cachetools.TTLCache (dev, tests, single worker); production uses a
+Postgres-backed store implementing the same protocol.
 """
 from __future__ import annotations
 
 import hashlib
 import json
 import time
-from dataclasses import dataclass, field
-from typing import Protocol
+from typing import Callable, Protocol
+
+from cachetools import TTLCache
 
 from .types import ModelRequest, ProviderResult
 
@@ -30,21 +32,12 @@ class Cache(Protocol):
     async def put(self, key: str, value: ProviderResult) -> None: ...
 
 
-@dataclass
 class InMemoryCache:
-    ttl_s: float = 7 * 24 * 3600
-    clock: callable = field(default=time.time, repr=False)
-    _d: dict[str, tuple[float, ProviderResult]] = field(default_factory=dict, repr=False)
+    def __init__(self, ttl_s: float = 7 * 24 * 3600, maxsize: int = 10_000, clock: Callable[[], float] = time.monotonic):
+        self._c: TTLCache = TTLCache(maxsize=maxsize, ttl=ttl_s, timer=clock)
 
     async def get(self, key: str) -> ProviderResult | None:
-        hit = self._d.get(key)
-        if not hit:
-            return None
-        stored_at, value = hit
-        if self.clock() - stored_at > self.ttl_s:
-            del self._d[key]
-            return None
-        return value
+        return self._c.get(key)
 
     async def put(self, key: str, value: ProviderResult) -> None:
-        self._d[key] = (self.clock(), value)
+        self._c[key] = value

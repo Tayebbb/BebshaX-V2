@@ -23,15 +23,16 @@ from dataclasses import dataclass, field
 from typing import Any, Awaitable, Callable
 
 from jsonschema import Draft202012Validator
+from tenacity import AsyncRetrying, RetryCallState, retry_if_exception, stop_after_attempt
 
-from .breaker import CircuitBreakers
+from .breaker import CircuitBreakers, CircuitOpen
 from .budget import estimate_tokens
 from .cache import Cache, InMemoryCache, cache_key
 from .config import GatewayConfig, Route
 from .providers.base import Provider, messages_text_len
 from .recorder import CallRecorder, InMemoryRecorder
 from .types import (
-    BREAKER_COUNTS, FAILOVER_ON, RETRYABLE, CallRecord, EmbedResult, FailureKind, InvalidOutput, Mode,
+    FAILOVER_ON, RETRYABLE, CallRecord, EmbedResult, FailureKind, InvalidOutput, Mode,
     ModelRequest, ModelResult, ProviderError, ProviderResult, ProviderUnavailable, ReplayModeError, RunContext, Tier,
 )
 
@@ -64,7 +65,10 @@ class Gateway:
 
     # ---------------- public API ----------------
 
-    async def generate(self, req: ModelRequest, ctx: RunContext, max_repairs: int = 1) -> ModelResult:
+    async def generate(self, req: ModelRequest, ctx: RunContext, max_repairs: int = 1,
+                       check: Callable[[Any], list[str]] | None = None) -> ModelResult:
+        """`check` adds the cross-field rules a JSON Schema cannot express. A non-empty result
+        counts as invalid output and gets the same repair re-prompt as a schema error."""
         routes = self._routes(req.tier, ctx)
         self._check_cache_rules(req)
 
@@ -73,7 +77,7 @@ class Gateway:
             hit = await self.cache.get(key)
             if hit is not None:
                 await self._record(ctx, req.prompt_id, req.step_key, routes[0], hit, 0, "ok", None, cache_hit=True)
-                return self._result(req, hit, self._parse(req, hit.text), routes[0], 0, cache_hit=True, ctx=ctx)
+                return self._result(req, hit, self._parse(req, hit.text, check), routes[0], 0, cache_hit=True, ctx=ctx)
 
         current, repairs = req, 0
         while True:
@@ -83,7 +87,7 @@ class Gateway:
                 lambda p, model, r=current: p.generate(model, r))
             pr: ProviderResult = served.result
             try:
-                data = self._parse(current, pr.text)
+                data = self._parse(current, pr.text, check)
             except _BadOutput as bad:
                 await self._record(ctx, current.prompt_id, current.step_key, served.route, pr, served.latency_ms,
                                    "invalid_output", FailureKind.INVALID_OUTPUT, failover=served.is_failover)
@@ -129,56 +133,66 @@ class Gateway:
 
     async def _with_failover(self, ctx: RunContext, routes: list[Route], prompt_id: str, step_key: str | None,
                              est_tokens: int, call: Callable[[Provider, str], Awaitable[Any]]) -> _Served:
-        first_failure: FailureKind | None = None
-        last: ProviderError | None = None
+        failures: list[ProviderError] = []
         for idx, route in enumerate(routes):
             if idx > 0 and not ctx.allow_failover:
                 break
             provider = self.providers[route.provider]
-            for attempt in range(self.config.retry.max_attempts):
-                if not self.breakers.allow(route.provider):
-                    last = ProviderError(FailureKind.SERVER, f"circuit open for {route.provider}")
-                    first_failure = first_failure or FailureKind.SERVER
-                    break
-                reservation = await ctx.budget.reserve(est_tokens)  # may raise BudgetExceeded
-                t0 = self.clock()
-                try:
-                    result = await call(provider, route.model)
-                except ProviderError as err:
-                    ms = int((self.clock() - t0) * 1000)
-                    await ctx.budget.settle(reservation, 0)  # a failed call still counts as a call
-                    await self._record(ctx, prompt_id, step_key, route, ProviderResult("", 0, 0), ms,
-                                       "error", err.kind, failover=idx > 0)
-                    if err.kind in BREAKER_COUNTS:
-                        self.breakers.failure(route.provider)
-                    else:
-                        self.breakers.success(route.provider)  # provider is up; the request was the problem
-                    first_failure = first_failure or err.kind
-                    last = err
-                    if err.kind not in FAILOVER_ON:
-                        raise err  # SAFETY_BLOCK / CONTEXT_LENGTH / INVALID_OUTPUT: another provider will not help
-                    if err.kind not in RETRYABLE:
-                        break  # QUOTA / AUTH: go to the next route
-                    if attempt + 1 < self.config.retry.max_attempts:
-                        await self.sleep(self._backoff(attempt, err.retry_after_s))
-                    continue
-                except BaseException:
-                    await ctx.budget.settle(reservation, 0, counted=False)
-                    raise
-                ms = int((self.clock() - t0) * 1000)
-                self.breakers.success(route.provider)
-                await ctx.budget.settle(reservation, _tokens(result))
-                if idx > 0:
-                    await self._mark_degraded(ctx, routes[0].provider, route.provider, first_failure or FailureKind.SERVER)
-                return _Served(result, route, ms, idx > 0)
-        kind = last.kind if last else FailureKind.SERVER
-        raise ProviderUnavailable(kind, f"{prompt_id}: no provider available ({last})")
+            retrying = AsyncRetrying(
+                stop=stop_after_attempt(self.config.retry.max_attempts),
+                retry=retry_if_exception(lambda e: isinstance(e, ProviderError) and e.kind in RETRYABLE),
+                wait=self._backoff, sleep=self.sleep, reraise=True)
+            try:
+                async for attempt in retrying:
+                    with attempt:
+                        result, ms = await self._attempt(ctx, route, provider, idx, prompt_id, step_key,
+                                                         est_tokens, call, failures)
+            except CircuitOpen:
+                failures.append(ProviderError(FailureKind.SERVER, f"circuit open for {route.provider}"))
+                continue
+            except ProviderError as err:
+                if err.kind not in FAILOVER_ON:
+                    raise  # SAFETY_BLOCK / CONTEXT_LENGTH / INVALID_OUTPUT: another provider will not help
+                continue  # retries used up, or QUOTA / AUTH: go to the next route
+            if idx > 0:
+                await self._mark_degraded(ctx, routes[0].provider, route.provider, failures[0].kind)
+            return _Served(result, route, ms, idx > 0)
+        last = failures[-1] if failures else None
+        raise ProviderUnavailable(last.kind if last else FailureKind.SERVER,
+                                  f"{prompt_id}: no provider available ({last})")
 
-    def _backoff(self, attempt: int, retry_after_s: float | None) -> float:
-        if retry_after_s is not None:
-            return min(retry_after_s, self.config.retry.max_delay_s)
-        base = min(self.config.retry.max_delay_s, self.config.retry.base_delay_s * (2 ** attempt))
-        return base * (0.5 + 0.5 * self.rand())  # jitter
+    async def _attempt(self, ctx: RunContext, route: Route, provider: Provider, idx: int, prompt_id: str,
+                       step_key: str | None, est_tokens: int, call: Callable[[Provider, str], Awaitable[Any]],
+                       failures: list[ProviderError]) -> tuple[Any, int]:
+        """One provider call inside the provider's circuit breaker, with a budget reservation."""
+        reservation = await ctx.budget.reserve(est_tokens)  # may raise BudgetExceeded
+        t0 = self.clock()
+        try:
+            with self.breakers.calling(route.provider):
+                result = await call(provider, route.model)
+        except CircuitOpen:
+            await ctx.budget.settle(reservation, 0, counted=False)  # nothing was sent
+            raise
+        except ProviderError as err:
+            await ctx.budget.settle(reservation, 0)  # a failed call still counts as a call
+            await self._record(ctx, prompt_id, step_key, route, ProviderResult("", 0, 0),
+                               int((self.clock() - t0) * 1000), "error", err.kind, failover=idx > 0)
+            failures.append(err)
+            raise
+        except BaseException:
+            await ctx.budget.settle(reservation, 0, counted=False)
+            raise
+        await ctx.budget.settle(reservation, _tokens(result))
+        return result, int((self.clock() - t0) * 1000)
+
+    def _backoff(self, retry_state: RetryCallState) -> float:
+        """tenacity wait: the provider's Retry-After if it sent one, else capped exponential with jitter."""
+        err = retry_state.outcome.exception() if retry_state.outcome else None
+        if isinstance(err, ProviderError) and err.retry_after_s is not None:
+            return min(err.retry_after_s, self.config.retry.max_delay_s)
+        n = retry_state.attempt_number - 1
+        base = min(self.config.retry.max_delay_s, self.config.retry.base_delay_s * (2 ** n))
+        return base * (0.5 + 0.5 * self.rand())  # "equal jitter": never less than half the base delay
 
     async def _mark_degraded(self, ctx: RunContext, frm: str, to: str, reason: FailureKind) -> None:
         ctx.degraded = True
@@ -187,7 +201,7 @@ class Gateway:
         ctx._degraded_announced.add((frm, to))
         await ctx.on_event("model.degraded", {"from_provider": frm, "to_provider": to, "reason": reason.value})
 
-    def _parse(self, req: ModelRequest, text: str) -> Any:
+    def _parse(self, req: ModelRequest, text: str, check: Callable[[Any], list[str]] | None = None) -> Any:
         if req.schema is None:
             return text
         try:
@@ -199,6 +213,9 @@ class Gateway:
         if errs:
             e = errs[0]
             raise _BadOutput(f"{'/'.join(map(str, e.absolute_path)) or '<root>'}: {e.message[:200]}")
+        problems = check(data) if check else []
+        if problems:
+            raise _BadOutput("; ".join(p[:200] for p in problems[:5]))
         return data
 
     def _validator(self, schema: dict) -> Draft202012Validator:
@@ -240,7 +257,7 @@ def _repair_request(req: ModelRequest, bad_text: str, error: str) -> ModelReques
     from dataclasses import replace
     msgs = req.messages + (
         {"role": "assistant", "content": bad_text[:4000]},
-        {"role": "user", "content": "Your previous reply did not match the required JSON schema: "
+        {"role": "user", "content": "Your previous reply was not valid for this task: "
                                     f"{error}. Reply again with only the corrected JSON, nothing else."},
     )
     return replace(req, messages=msgs, cache=False)
