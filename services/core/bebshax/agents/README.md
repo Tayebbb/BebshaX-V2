@@ -1,4 +1,4 @@
-# agents/ — research workflow (AI-03 walking skeleton, AI-04 guard and planner, AI-05 evidence analyst, AI-06 persona panel, AI-07 fact checker, AI-08 brief writer)
+# agents/ — research workflow (AI-03 walking skeleton, AI-04 guard and planner, AI-05 evidence analyst, AI-06 persona panel, AI-07 fact checker, AI-08 brief writer, AI-09 robustness sweep)
 
 Owner: Samprity. Spec: planning/05 §1–§3, 04 §5, 06 §5. Built on the AI-01 verdict (LangGraph 1.x, `thread_id = run_id`).
 
@@ -46,7 +46,7 @@ guard → planner → await_approval (interrupt)
 - **Bangla text** is NFKC-normalized (so both encodings of য় match), and Bangla digits are mapped to ASCII. Matching uses the `regex` library, because the stdlib `re` splits Bangla words at vowel signs.
 - **Study text cannot break delimiters.** `<`, `>` and `&` in the JSON inputs are written as `\u` escapes.
 - **Planner:** `planner@2`. The gateway checks the schema, the contract rules and the quality rules: every hypothesis tested by a question, at least one LIKERT/CHOICE question, real paraphrases, no leading wording (English and Bangla), at least one evidence query, and no out-of-scope wording. A failure goes back to the model with the exact rule it broke, at most twice.
-- **Estimate** is computed server-side and counts only variants that can run (ALT_MODEL waits for AI-09).
+- **Estimate** is computed server-side and counts every sweep variant in the plan (paraphrase, reorder, alt model).
 - **Approval:** the run waits at `interrupt()`, and a worker restart does not approve it. An edited plan must be version `current + 1`, so a stale editor is rejected. It must pass the schema and contract rules, and it is screened against BR-7 again (once per version, idempotent), because an edit can add an out-of-scope question.
 - **Golden data:** `evals/golden/studies/` (G1–G8 plus G2/G4/G8 in Bangla) and `evals/golden/policy/cases.json` (E1, E11–E13, credit and boundary cases, each tagged with the layer that must decide it).
 - **Acceptance run:** `python evals/ai04/run_ai04.py --mode LIVE` runs guard and planner against the real models and writes `evals/reports/<date>-<sha>-ai04-live.md` plus the plans for the human rubric. FAKE mode only checks the wiring.
@@ -115,13 +115,27 @@ The AI drafts the brief from verified claims only; it never sees source text. Co
 
 In FAKE mode all 11 golden studies pass. This run found a fact-checker bug: numbers inside a quoted scenario name ("1,200 taka per month") were checked as statistics, which threw away G1's and G6's panel findings. That's fixed and tested.
 
+## Robustness sweep (AI-09)
+
+The panel is asked again under variants, and `compute_robustness` (Pantha, ML-05) compares each one with the base answers (S4). A finding is STABLE if its direction holds everywhere, and FRAGILE if it flips under any variant. A fragile finding is labelled in the brief and always gets a real-world test.
+
+- **Paraphrase:** the planner's reworded question (written once, at plan time).
+- **Reorder:** the answer options in reverse order.
+- **Alt model:** the base questions answered by the reasoning-tier model instead of the fast one, to catch findings that are an artefact of one model. It runs only if that tier really is a different model; otherwise it's dropped with the reason "no second model configured".
+
+**Budget:** variants are picked in that order while the remaining calls and tokens cover them. Tokens are estimated from the average per call so far, doubled for the bigger model, and room is kept for the fact checker and the brief writer.
+- A tight budget runs the variants that fit, and the step summary names the ones that didn't and why.
+- If none fit, the step sends `robustness.skipped` with reason BUDGET; a sweep turned off in the plan sends DISABLED_IN_PLAN. A skip is never silent.
+
+**Crash-safe:** each variant answer is its own step, so a crash mid-sweep pays for no answer twice (tested against a run without a crash).
+
 ## Tests
 
 ```
 cd services/core && python -m pytest tests/unit -q
 ```
 
-243 tests in all, offline with FAKE models: gateway 52, skeleton 18, AI-04 policy, guard, planner and approval 103 (most are one check per golden study or policy case), AI-05 evidence analyst 15, AI-06 persona panel 20, AI-07 fact checker 18, and AI-08 brief writer 17. The skeleton tests cover the happy path (24 × 2 Bangla panel, sweep, 1 invalid response, 1 citation withheld), crash/resume, a resume by a new runner, policy refusal, validation failure, cancel at approval and while running, budget exhaustion, insufficient data, bounded replan, budget-skipped sweep, edited and invalid plans, and source-injection escaping.
+250 tests in all, offline with FAKE models: gateway 52, skeleton 18, AI-04 policy, guard, planner and approval 103 (most are one check per golden study or policy case), AI-05 evidence analyst 15, AI-06 persona panel 20, AI-07 fact checker 18, AI-08 brief writer 17, and AI-09 robustness sweep 7. The skeleton tests cover the happy path (24 × 2 Bangla panel, sweep, 1 invalid response, 1 citation withheld), crash/resume, a resume by a new runner, policy refusal, validation failure, cancel at approval and while running, budget exhaustion, insufficient data, bounded replan, budget-skipped sweep, edited and invalid plans, and source-injection escaping.
 
 One full run was also checked against real Postgres 16 with `AsyncPostgresSaver`: started in one runner, approved in a fresh one, PUBLISHED, and the stream is schema-valid.
 
@@ -146,4 +160,4 @@ AI-03's acceptance says "on staging". That needs Sazid's staging and job runner;
 - AI-06 (remaining): switch to Pantha's `select_personas` (ML-02) when it lands; set the provider RPM limits from C-00's quota numbers.
 - AI-07 (remaining): run `run_ai07.py --mode LIVE` once a Gemini key exists; the human-agreement check (κ ≥ 0.6) comes with EV-02.
 - AI-08 (remaining): run `run_ai08.py --mode LIVE` once a Gemini key exists; hook up Pantha's PublishGate (BE-07) when it lands.
-- AI-09: ALT_MODEL variant.
+- AI-09 (remaining): switch to Pantha's `compute_robustness` (ML-05) when it lands; set the reasoning-tier model so the alt-model variant has a real second model in LIVE.
