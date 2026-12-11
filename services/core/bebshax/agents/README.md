@@ -1,4 +1,4 @@
-# agents/ — research workflow (AI-03 walking skeleton, AI-04 guard and planner, AI-05 evidence analyst, AI-06 persona panel, AI-07 fact checker, AI-08 brief writer, AI-09 robustness sweep)
+# agents/ — research workflow (AI-03 walking skeleton, AI-04 guard and planner, AI-05 evidence analyst, AI-06 persona panel, AI-07 fact checker, AI-08 brief writer, AI-09 robustness sweep, AI-11 extra research round)
 
 Owner: Samprity. Spec: planning/05 §1–§3, 04 §5, 06 §5. Built on the AI-01 verdict (LangGraph 1.x, `thread_id = run_id`).
 
@@ -129,13 +129,23 @@ The panel is asked again under variants, and `compute_robustness` (Pantha, ML-05
 
 **Crash-safe:** each variant answer is its own step, so a crash mid-sweep pays for no answer twice (tested against a run without a crash).
 
+## Extra research round (AI-11)
+
+When the fact checker finds a hypothesis with no supported evidence, the run may do one more evidence round for it, then check again.
+
+- **At most once per run.** The second check can report gaps too, but it says "already used" and the run goes on to the brief, so the loop always ends.
+- **Only new searches.** Gap queries are compared, ignoring case and spacing, with every query already searched and every planned query. If nothing new is left, there's no round ("every suggested search was already run").
+- **Only if the whole round fits the budget:** search decisions plus extraction, then the fact checker and brief writer, each with one repair (`REPLAN_CALLS`). The round can never be what runs the budget out; the brief is still written.
+- **Crash-safe decision:** the decision and its queries are made inside the fact checker's step, so a resumed run makes the same decision.
+- **Visible:** the round sends `replan.started`, and the fact checker's step summary says whether a round runs or why not.
+
 ## Tests
 
 ```
 cd services/core && python -m pytest tests/unit -q
 ```
 
-250 tests in all, offline with FAKE models: gateway 52, skeleton 18, AI-04 policy, guard, planner and approval 103 (most are one check per golden study or policy case), AI-05 evidence analyst 15, AI-06 persona panel 20, AI-07 fact checker 18, AI-08 brief writer 17, and AI-09 robustness sweep 7. The skeleton tests cover the happy path (24 × 2 Bangla panel, sweep, 1 invalid response, 1 citation withheld), crash/resume, a resume by a new runner, policy refusal, validation failure, cancel at approval and while running, budget exhaustion, insufficient data, bounded replan, budget-skipped sweep, edited and invalid plans, and source-injection escaping.
+256 tests in all, offline with FAKE models: gateway 52, skeleton 18, AI-04 policy, guard, planner and approval 103 (most are one check per golden study or policy case), AI-05 evidence analyst 15, AI-06 persona panel 20, AI-07 fact checker 18, AI-08 brief writer 17, AI-09 robustness sweep 7, and AI-11 extra research round 6. The skeleton tests cover the happy path (24 × 2 Bangla panel, sweep, 1 invalid response, 1 citation withheld), crash/resume, a resume by a new runner, policy refusal, validation failure, cancel at approval and while running, budget exhaustion, insufficient data, bounded replan, budget-skipped sweep, edited and invalid plans, and source-injection escaping.
 
 One full run was also checked against real Postgres 16 with `AsyncPostgresSaver`: started in one runner, approved in a fresh one, PUBLISHED, and the stream is schema-valid.
 
