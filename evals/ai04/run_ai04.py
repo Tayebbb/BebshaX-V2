@@ -145,6 +145,7 @@ async def main(mode: Mode) -> int:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--mode", choices=["FAKE", "LIVE", "LOCAL"], default="FAKE")
+    sys.stdout.reconfigure(encoding="utf-8")  # reports contain Bangla and symbols; Windows consoles default to cp1252
     if sys.platform == "win32":
         asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
     sys.exit(asyncio.run(main(Mode(ap.parse_args().mode))))

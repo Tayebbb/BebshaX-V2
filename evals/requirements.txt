@@ -1,0 +1,3 @@
+# evals/ harness (Samprity). The service requirements are in services/core/bebshax/llm/requirements.txt.
+rank-bm25>=0.2         # stand-in search over the golden sources (not the product's BE-06 search)
+python-frontmatter>=1.1
