@@ -1,0 +1,6 @@
+# AI-01 spike only. Versions as tested.
+langgraph==1.3.2
+langgraph-checkpoint-postgres==3.3.0
+psycopg[binary]==3.3.10
+psycopg-pool==3.3.4
+pgserver==0.1.4  # embedded Postgres 16 for machines without Docker; not needed if DATABASE_URL is set
