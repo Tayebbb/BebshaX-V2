@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bebshax.dev/contracts/agent/evidence_search.schema.json",
+  "title": "EvidenceSearchStep",
+  "description": "One decision of the Evidence Analyst's search loop (AI-05, 05 §2): run 1–3 more search_evidence queries, or finish. The server enforces the limits (≤ 6 searches and ≤ 3 decisions per pass, no repeated query). Semantic rule (contracts/README.md): SEARCH carries 1–3 queries, FINISH carries none.",
+  "type": "object",
+  "required": ["action", "queries", "reason"],
+  "additionalProperties": false,
+  "properties": {
+    "action": { "enum": ["SEARCH", "FINISH"] },
+    "queries": {
+      "type": "array", "maxItems": 3, "uniqueItems": true,
+      "items": { "type": "string", "minLength": 3, "maxLength": 300 }
+    },
+    "reason": { "type": "string", "minLength": 3, "maxLength": 200, "description": "Short user-facing note shown in the run timeline. Not chain-of-thought." }
+  }
+}

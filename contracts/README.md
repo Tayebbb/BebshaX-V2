@@ -11,6 +11,7 @@ Spec: planning/06 §5–§7, 05 §1–§3.
 | `agent/claim_draft.schema.json` | One draft claim (Evidence Analyst / panel claims) |
 | `agent/critique.schema.json` | Critic/Verifier output |
 | `agent/brief_draft.schema.json` | Synthesizer output (before the PublishGate) |
+| `agent/evidence_search.schema.json` | One step of the Evidence Analyst's search loop: search 1–3 more queries, or finish |
 | `agent/policy_verdict.schema.json` | Guard classifier output for studies the BR-7 keyword filter marks ambiguous |
 | `agent/tools.schema.json` | `<tool>_in` / `<tool>_out` for `search_evidence`, `select_personas`, `compute_stats`, `compute_robustness`, `resolve_citation` |
 | `fixtures/*.events.jsonl` | Golden event streams (see below) |
@@ -49,6 +50,7 @@ All fixture data is **hand-authored**. None of it is a measured result. Any scre
 - ClaimDraft: unique refs; EVIDENCE needs a CHUNK citation (else dropped); SYNTHETIC needs a PANEL_STAT or RESPONSE citation (S7).
 - Critique: every `claim_ref` exists and appears once; contradiction refs exist. The deterministic citation result cannot be upgraded by the LLM.
 - BriefDraft: every claim id exists in the run (checked against the DB, not in `validate.py`).
+- EvidenceSearchStep: SEARCH ⇔ 1–3 queries, FINISH ⇔ none, no repeats case-insensitively. The server also enforces ≤ 6 searches and ≤ 3 decisions per pass and skips queries already run.
 - PolicyVerdict: `ALLOW` ⇔ `category = NONE`. Kept out of the JSON Schema because provider structured-output modes do not reliably support `if/then`; a violation triggers the one repair.
 - Event streams: gapless `seq` from 1, `id = run_id:seq`, constant `run_id`/`mode`, non-decreasing `ts`, status transitions chain (`from` = previous `to`), ends with a terminal event matching the final status.
 

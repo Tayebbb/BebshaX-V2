@@ -1,0 +1,1 @@
+{ "action": "FINISH", "queries": ["one more search"], "reason": "Contradictory step used to test the semantic rule." }

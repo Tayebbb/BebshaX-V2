@@ -89,6 +89,17 @@ def policy_rules(verdict) -> list[str]:
     return []
 
 
+def search_step_rules(step) -> list[str]:
+    n = len(step["queries"])
+    if step["action"] == "SEARCH" and not 1 <= n <= 3:
+        return ["SEARCH needs 1 to 3 queries"]
+    if step["action"] == "FINISH" and n:
+        return ["FINISH must not carry queries"]
+    if len({q.strip().casefold() for q in step["queries"]}) != n:
+        return ["queries repeat (case-insensitive)"]
+    return []
+
+
 def response_rules(resp, plan) -> list[str]:
     out = []
     qs = {q["id"]: q for q in plan["questions"]}
@@ -216,6 +227,12 @@ def main() -> int:
         semantic("critique.json", critique_rules(crit, drafts), False)
 
     schema_check(validator("agent/brief_draft.schema.json"), load(agent / "brief_draft.bn.json"), "brief_draft.bn.json")
+
+    es = validator("agent/evidence_search.schema.json")
+    for path in sorted(agent.glob("evidence_search.*.json")):
+        v = load(path)
+        if schema_check(es, v, path.name):
+            semantic(path.name, search_step_rules(v), ".invalid_" in path.name)
 
     pv = validator("agent/policy_verdict.schema.json")
     for path in sorted(agent.glob("policy_verdict.*.json")):
