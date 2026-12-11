@@ -160,7 +160,8 @@ async def evidence_analyst(state: ResearchState, runtime: Runtime[Deps]) -> Comm
     async def run():
         found = await search_loop(d, state, key, suggestions, limit)
         chunks = found["chunks"]
-        base = {"searches": len(found["searches"]), "fallback": found["fallback"]}
+        base = {"searches": len(found["searches"]), "fallback": found["fallback"],
+                "queries": [x["query"] for x in found["searches"]]}
         if not chunks:
             return {**base, "evidence": existing, "sources": [], "dropped": 0, "uncited": 0, "attributed": 0}
         best = sorted(chunks.values(), key=lambda c: -c.get("score", 0))[:MAX_PASSAGES]
@@ -186,7 +187,9 @@ async def evidence_analyst(state: ResearchState, runtime: Runtime[Deps]) -> Comm
                   "source_ids": out["sources"]}, f"{key}:extracted")
     await d.emit_budget(key)
     # First pass joins the panel branch; after a replan it goes straight back to the Critic.
-    return Command(update={"evidence": out["evidence"]}, goto="critic" if pass_no else "evidence_done")
+    searched = list(state.get("searched") or []) + out.get("queries", [])
+    return Command(update={"evidence": out["evidence"], "searched": searched},
+                   goto="critic" if pass_no else "evidence_done")
 
 
 async def evidence_done(state: ResearchState) -> dict:

@@ -27,4 +27,5 @@ class ResearchState(TypedDict, total=False):
     replans_used: int
     want_replan: bool
     extra_queries: list[str]
+    searched: list[str]       # every evidence query already run (AI-11 dedupe)
     brief: dict               # {brief_id, claim_counts, withheld_claims}
