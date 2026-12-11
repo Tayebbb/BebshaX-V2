@@ -194,7 +194,7 @@ def test_bounded_replan_runs_once_and_terminates():
 
 
 def test_robustness_is_skipped_with_an_event_when_budget_is_short():
-    h = Harness(max_calls=110)
+    h = Harness(max_calls=90)
     assert go(h).status == "PUBLISHED"
     h.assert_stream_valid()
     skip = next(e for e in h.events if e["type"] == "robustness.skipped")["payload"]
