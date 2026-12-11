@@ -115,6 +115,12 @@ Abbreviations:
 | BE-08 | P1 | Interview API (06 §4) with rate limit, published-runs-only rule | Pantha | BE-04, C-01 | 4 | Interview on unpublished run → 409; turn rate limit enforced | Tayeb |
 | FE-09 | P1 | Persona card (field provenance) + interview chat | Tayeb | FE-06, BE-08 | 8 | SYNTHETIC label on every turn; drift flag shown | Pantha |
 | AI-12 | P1 | Web search tool → stored sources (provider fixed at C-00) | Samprity | BE-06, C-00 | 5 | Results stored with URL + retrieval time; respects SSRF fetcher | Pantha |
+| AX-INF-00 | P1 | Confirm hackathon scoring categories, eligible tools and post-deadline edit rules with organizers; record in the evidence ledger (10 §11) | Sazid | C-00 | 1 | Dated source/contact recorded | Samprity |
+| AX-BE-06 | P2 | Deterministic simulation-quality flags: duplicate/near-duplicate, invalid rate, attribute conflict, homogeneity (10 §5) | Pantha | ML-04, ML-05 | 2 | Planted duplicates/conflicts flagged; normal fixtures unchanged; no population-validity claim | Samprity |
+| AX-FE-03 | P2 | Show simulation-quality warnings on the brief view (10 §5); no evidence-method UI | Tayeb | AX-BE-06, FE-06 | 2 | Warnings localized en/bn and never imply real-population validity | Samprity |
+| AX-AI-04 | P2 | Cross-model controlled robustness comparison using one extra approved model family; report only (10 §5) | Samprity | AI-02, AI-09, EV-02 | 4 | Fresh calls, budget accounting, per-provider logs; degraded runs excluded | Sazid |
+
+Items marked AX- come from 10 §11 (approved subset of the proposed extension, 9 h total). The rest of 10 stays unscheduled.
 
 **P2 backlog (unowned until scheduled).** FR-20 PDF export, FR-23 sharing, FR-25 other persona packs, evidence graph view, schemathesis fuzzing, Langfuse.
 

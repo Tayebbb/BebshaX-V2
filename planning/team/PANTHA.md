@@ -9,6 +9,8 @@
 
 **Fixed dates:** 14 Dec 23:59 BD submission; 22 Dec freeze; 26 Dec Congress Day.
 
+**Added (10 §11):** AX-BE-06, 2 h, deterministic simulation-quality flags (P2, cut first if the critical path slips).
+
 ## What you build
 
 - **Data:** the REST API and the data model (06 §2, §4) with workspace-scoped authorization (404 on foreign resources), the run state machine and idempotency (04 §5), and SSE (ADR-010).

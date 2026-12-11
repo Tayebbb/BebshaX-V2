@@ -10,6 +10,8 @@
 
 **Fixed dates (02 §1.1):** **14 Dec 23:59 BD** finalist submission (hard); 22 Dec freeze; 23–25 Dec rehearsals; **26 Dec** Congress Day at DIU Ashulia.
 
+**Added (10 §11):** AX-INF-00, 1 h, confirm scoring categories and eligible tools with organizers alongside C-00; keep the evidence ledger.
+
 ## What you build
 
 | When | What |

@@ -5,6 +5,8 @@
 
 **Fixed dates:** **14 Dec 23:59 BD** Samprity's video (≤ 181 s on YouTube) for the submission; 22 Dec freeze; 26 Dec Congress Day.
 
+**Added (10 §11):** AX-FE-03, 2 h, simulation-quality warnings on the brief view (P2, after AX-BE-06 and FE-06).
+
 ## What you build
 
 The product surface judges will see (04 §3), in this order:

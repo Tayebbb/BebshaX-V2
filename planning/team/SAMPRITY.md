@@ -10,6 +10,8 @@
 
 **Fixed dates:** 14 Dec 23:59 BD submission video and dossier (you own SUB-02 and review SUB-01 AI claims); 22 Dec freeze; 26 Dec Congress Day.
 
+**Added (10 §11):** AX-AI-04, 4 h, cross-model robustness comparison report (P2, only after AI-09 and EV-02 pass; cut first if M2 slips).
+
 ## What you build
 
 The LangGraph 1.x `StateGraph` (ADR-001; 05 §2–§3), checkpointed by `PostgresSaver` with `thread_id` = `run_id`. HITL uses `interrupt()` + `Command(resume=…)`; fan-out uses `Send`. Nodes:

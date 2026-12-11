@@ -226,6 +226,18 @@ The technology-form opportunities previously discussed are **conditional**, not 
 
 Maintain an evidence ledger with rubric field, eligibility source, owner, implemented/planned/disabled status, commit SHA, test/report path and demo timestamp. No simulated performance presented as real. Do not claim confirmed customer targeting effectiveness, demand, revenue or business-model validation without real evidence.
 
+## 11. Recommended subset for the hackathon (proposal, 12 Dec)
+
+Only low-risk items that strengthen the core claim ("honest, verified, robust synthetic research") and fit before the 22 Dec freeze are scheduled in 09 §1 and the team files. Total 9 h.
+
+| ID | h | Why |
+|---|---:|---|
+| AX-INF-00 | 1 | Cheap; prevents claiming ineligible score items |
+| AX-BE-06 + AX-FE-03 | 2 + 2 | Visible, deterministic, reinforces BR-1/BR-4 honesty |
+| AX-AI-04 | 4 | Measured cross-model evidence strengthens robustness; cut first if M2 slips |
+
+Deferred (not scheduled): Neo4j explorer, Graph RAG, Delta/DuckDB lakehouse, extra MCP interfaces, extra ingestion, n8n watchlist, Grafana. Reason: 70+ h of new infrastructure on a critical path (Pantha) with core work still unbuilt; revisit only after M3. Status of the full document remains "Awaiting team approval".
+
 ### Incremental release checklist
 
 - [ ] Team approves architecture decisions and capacity.
