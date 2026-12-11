@@ -22,6 +22,7 @@ class ResearchState(TypedDict, total=False):
     responses: Annotated[list[dict], operator.add]  # fan-out refs {persona_id, scenario_id, variant, valid}
     stats_ready: bool
     robustness: list[dict]    # verdicts
+    sweep: dict               # {variants run, dropped {variant: reason}} (AI-09)
     critique: dict            # {claims: {ref: {support, reason, check}}, contradictions, gaps}
     replans_used: int
     want_replan: bool

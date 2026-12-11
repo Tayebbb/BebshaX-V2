@@ -117,7 +117,10 @@ async def respond(task: dict, runtime: Runtime[Deps]) -> Command:
         inputs = {"lang": task["lang"], "persona": task["persona"],
                   "scenario": {"label": task["scenario"]["label"], "description": task["scenario"]["description"]},
                   "questions": task["questions"]}
-        req = request("persona_respondent", Tier.FAST, inputs, schema=schema("panel_response"), step_key=key,
+        # ALT_MODEL (S4c): the same questions answered by the other model tier, to see whether a finding
+        # is an artefact of one model.
+        tier = Tier.REASONING if variant == "ALT_MODEL" else Tier.FAST
+        req = request("persona_respondent", tier, inputs, schema=schema("panel_response"), step_key=key,
                       temperature=0.9, seed=call_seed(task["seed"], pid, scn, variant), max_output_tokens=1024)
         req = replace(req, timeout_s=PERSONA_TIMEOUT_S)
         answers, valid = None, False
