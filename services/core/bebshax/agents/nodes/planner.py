@@ -23,7 +23,7 @@ from .evidence import MAX_DECISIONS
 from .guard import screen_or_refuse
 
 TOKENS_PER_CALL = 2500  # rough planning figure for the estimate shown before approval
-RUNNABLE_VARIANTS = {"PARAPHRASE", "REORDER"}  # ALT_MODEL arrives with AI-09
+RUNNABLE_VARIANTS = {"PARAPHRASE", "REORDER", "ALT_MODEL"}
 
 
 def estimate(plan: dict, n_scenarios: int) -> dict:

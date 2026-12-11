@@ -180,12 +180,12 @@ def test_planner_gets_two_repairs_then_fails():
     h.assert_stream_valid()
 
 
-def test_estimate_ignores_the_model_and_unsupported_variants():
+def test_estimate_ignores_the_model_and_counts_every_sweep_variant():
     h = Harness(llm=FakeLLM(plan_overrides={"estimate": {"calls": 1, "tokens": 1},
                                             "sensitivity": {"enabled": True, "variants": ["PARAPHRASE", "ALT_MODEL"]}}))
     run(h.runner.start(initial()))
     est = next(e for e in h.events if e["type"] == "plan.ready")["payload"]["estimate"]
-    assert est["calls"] == 1 + 4 + 1 + 1 + 48 * 2  # planner, evidence (3 decisions + extraction), critic, synthesizer, panel + PARAPHRASE only
+    assert est["calls"] == 1 + 4 + 1 + 1 + 48 * 3  # planner, evidence (3 decisions + extraction), critic, synthesizer, panel + 2 variants
 
 
 # ---------------- approval ----------------
