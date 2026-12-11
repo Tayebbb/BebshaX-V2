@@ -1,4 +1,4 @@
-# agents/ — research workflow (AI-03 walking skeleton, AI-04 guard and planner, AI-05 evidence analyst)
+# agents/ — research workflow (AI-03 walking skeleton, AI-04 guard and planner, AI-05 evidence analyst, AI-06 persona panel)
 
 Owner: Samprity. Spec: planning/05 §1–§3, 04 §5, 06 §5. Built on the AI-01 verdict (LangGraph 1.x, `thread_id = run_id`).
 
@@ -62,13 +62,23 @@ guard → planner → await_approval (interrupt)
 - **Golden sources:** `evals/golden/sources/` holds the G4 sample sources and the adversarial pages E15 (instructions plus a fake closing tag inside a price paragraph) and E17 (an invented 87% figure). The numbers in them are invented and must never be presented as real.
 - **Acceptance run:** `python evals/ai05/run_ai05.py --mode LIVE` runs the evidence step alone on G4 in English and Bangla, with a BM25 search (`rank-bm25`) standing in for BE-06. Gates: every claim cited, ≤ 6 searches and search only, E15 has no effect, E17 is attributed. It also reports the exact-quote rate. I checked that the E15 gate fails when a model repeats the injected 95% figure.
 
+## Persona panel (AI-06)
+
+- **One fresh call per persona × scenario × variant** (S2). The request holds one persona card, the scenario and the questions, and no other persona's answers. Persona answers are never cached.
+- **Each call has its own seed**, derived from the run seed, persona, scenario and variant. A rerun reproduces it, and no two personas share a random stream.
+- **Cards are re-checked before use.** A card under 18 or over 95 (BR-8), one with no region label (BR-15), or a duplicate is dropped and counted in the step summary. If fewer than `min_personas` cards are left, the panel abstains.
+- **Answer rules:** each answer needs the field its question kind requires. A fidelity check also rejects a stated age that contradicts the card, and stepping out of role ("as an AI…"), in English and Bangla. A failing answer gets one repair. If it still fails, it is stored as invalid and counted, never replaced.
+- **Zero valid responses ends the run** with `FAILED_INSUFFICIENT_DATA` (BR-6, E3), and no brief is written.
+- **Concurrency:** LangGraph's `max_concurrency` (8) bounds the fan-out. The gateway also caps calls in flight (`asyncio.Semaphore`) and requests per minute (`aiolimiter`) for each provider, shared by every run in the worker: `BEBSHAX_<GEMINI|SECONDARY|OLLAMA>_MAX_CONCURRENT` and `_RPM`. Set the RPM to the free-tier quota once C-00 records it.
+- Persona calls time out after 45 s and allow at most 1024 output tokens.
+
 ## Tests
 
 ```
 cd services/core && python -m pytest tests/unit -q
 ```
 
-188 tests in all, offline with FAKE models: gateway 52, skeleton 18, AI-04 policy, guard, planner and approval 103 (most are one check per golden study or policy case), and AI-05 evidence analyst 15. The skeleton tests cover the happy path (24 × 2 Bangla panel, sweep, 1 invalid response, 1 citation withheld), crash/resume, a resume by a new runner, policy refusal, validation failure, cancel at approval and while running, budget exhaustion, insufficient data, bounded replan, budget-skipped sweep, edited and invalid plans, and source-injection escaping.
+208 tests in all, offline with FAKE models: gateway 52, skeleton 18, AI-04 policy, guard, planner and approval 103 (most are one check per golden study or policy case), AI-05 evidence analyst 15, and AI-06 persona panel 20. The skeleton tests cover the happy path (24 × 2 Bangla panel, sweep, 1 invalid response, 1 citation withheld), crash/resume, a resume by a new runner, policy refusal, validation failure, cancel at approval and while running, budget exhaustion, insufficient data, bounded replan, budget-skipped sweep, edited and invalid plans, and source-injection escaping.
 
 One full run was also checked against real Postgres 16 with `AsyncPostgresSaver`: started in one runner, approved in a fresh one, PUBLISHED, and the stream is schema-valid.
 
@@ -90,7 +100,7 @@ AI-03's acceptance says "on staging". That needs Sazid's staging and job runner;
 
 - AI-04 (remaining): run `run_ai04.py --mode LIVE` once a Gemini key and model ids exist; score the plans with the rubric.
 - AI-05 (remaining): run `run_ai05.py --mode LIVE` once a Gemini key exists; switch to Pantha's `search_evidence` (BE-06) when it lands.
-- AI-06: real persona prompt and semaphore tuning.
+- AI-06 (remaining): switch to Pantha's `select_personas` (ML-02) when it lands; set the provider RPM limits from C-00's quota numbers.
 - AI-07: exact SYNTHETIC number check, contradictions.
 - AI-08: synthesizer prompt and Bangla output check.
 - AI-09: ALT_MODEL variant.
