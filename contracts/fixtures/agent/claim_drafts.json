@@ -1,0 +1,17 @@
+[
+  { "ref": "c1", "type": "EVIDENCE", "section": "EVIDENCE", "hypothesis_id": "h2",
+    "text": "উৎস অনুযায়ী, ঢাকার টিফিন গ্রাহকদের প্রধান অভিযোগ খাবারের পরিচ্ছন্নতা।",
+    "citations": [{ "target_kind": "CHUNK", "target_id": "chk_01JH7B04", "quote": "hygiene was the most cited complaint among tiffin customers" }] },
+  { "ref": "c2", "type": "EVIDENCE", "section": "EVIDENCE", "hypothesis_id": "h1",
+    "text": "উৎস অনুযায়ী, ঢাকায় অফিস লাঞ্চের সাধারণ দাম ১২০–১৮০ টাকা।",
+    "citations": [{ "target_kind": "CHUNK", "target_id": "chk_01JH7A02", "quote": "typical office lunch costs between 120 and 180 taka" }] },
+  { "ref": "c3", "type": "EVIDENCE", "section": "EVIDENCE", "hypothesis_id": "h3",
+    "text": "উৎস অনুযায়ী, প্রথম তিন মাসে মিল-সাবস্ক্রিপশন বাতিলের হার বেশি।",
+    "citations": [{ "target_kind": "CHUNK", "target_id": "chk_01JHGONE", "quote": "churn exceeds half within three months" }] },
+  { "ref": "c4", "type": "SYNTHETIC", "section": "PANEL", "hypothesis_id": "h1",
+    "text": "এই সিমুলেটেড প্যানেলে প্রতি-খাবার পেমেন্টে গড় আগ্রহ সাবস্ক্রিপশনের চেয়ে ০.৬ পয়েন্ট বেশি (৯৫% ব্যবধান ০.২–১.০, N = ২৩)।",
+    "citations": [{ "target_kind": "PANEL_STAT", "target_id": "st_01JHD1" }] },
+  { "ref": "c5", "type": "ASSUMPTION", "section": "ASSUMPTIONS", "hypothesis_id": "h3",
+    "text": "ধরে নেওয়া হয়েছে গ্রাহকরা বিকাশ বা নগদে পেমেন্ট করবেন।",
+    "citations": [] }
+]

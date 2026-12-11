@@ -1,0 +1,8 @@
+{
+  "answers": [
+    { "question_id": "q1", "choice": "খুব আগ্রহী" },
+    { "question_id": "q2", "choice": "সাপ্তাহিক প্ল্যান" },
+    { "question_id": "q3", "likert": 4 },
+    { "question_id": "q4", "text": "দাম বেশি মনে হয়।" }
+  ]
+}

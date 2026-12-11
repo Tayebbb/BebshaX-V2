@@ -1,0 +1,238 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bebshax.dev/contracts/events.schema.json",
+  "title": "RunEvent",
+  "description": "One event in a run's stream (06 §5). schema_version 1. Producers must emit events that validate. Consumers must ignore unknown `type` values (06 §7 rule 2), which is why `type` is a pattern, not an enum, and payloads are checked only for known types. Summaries are user-facing structured sentences, never chain-of-thought.",
+  "type": "object",
+  "required": ["schema_version", "id", "run_id", "seq", "ts", "mode", "type", "node", "payload"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "const": 1 },
+    "id": {
+      "type": "string",
+      "description": "`<run_id>:<seq>`. Also the SSE `id` field.",
+      "pattern": "^run_[0-9A-Za-z]+:[1-9][0-9]*$"
+    },
+    "run_id": { "$ref": "#/$defs/run_id" },
+    "seq": { "type": "integer", "minimum": 1, "description": "Gapless, assigned in the inserting transaction." },
+    "ts": { "type": "string", "format": "date-time" },
+    "mode": { "$ref": "#/$defs/mode" },
+    "type": { "type": "string", "pattern": "^[a-z_]+\\.[a-z_]+$" },
+    "node": {
+      "description": "Graph node that emitted the event, or null for run-level events.",
+      "anyOf": [{ "$ref": "#/$defs/node" }, { "type": "null" }]
+    },
+    "payload": { "type": "object" }
+  },
+  "allOf": [
+    { "if": { "properties": { "type": { "const": "run.status_changed" } } },
+      "then": { "properties": { "payload": { "$ref": "#/$defs/p_status_changed" } } } },
+    { "if": { "properties": { "type": { "const": "plan.ready" } } },
+      "then": { "properties": { "payload": { "$ref": "#/$defs/p_plan_ready" } } } },
+    { "if": { "properties": { "type": { "enum": ["node.started", "node.completed", "node.failed"] } } },
+      "then": { "properties": { "node": { "$ref": "#/$defs/node" }, "payload": { "$ref": "#/$defs/p_node" } } } },
+    { "if": { "properties": { "type": { "const": "node.failed" } } },
+      "then": { "properties": { "payload": { "required": ["error_code"] } } } },
+    { "if": { "properties": { "type": { "const": "tool.called" } } },
+      "then": { "properties": { "payload": { "$ref": "#/$defs/p_tool_called" } } } },
+    { "if": { "properties": { "type": { "const": "tool.completed" } } },
+      "then": { "properties": { "payload": { "$ref": "#/$defs/p_tool_completed" } } } },
+    { "if": { "properties": { "type": { "const": "panel.progress" } } },
+      "then": { "properties": { "payload": { "$ref": "#/$defs/p_panel_progress" } } } },
+    { "if": { "properties": { "type": { "const": "evidence.claims_extracted" } } },
+      "then": { "properties": { "payload": { "$ref": "#/$defs/p_claims_extracted" } } } },
+    { "if": { "properties": { "type": { "enum": ["stats.ready", "robustness.ready"] } } },
+      "then": { "properties": { "payload": { "$ref": "#/$defs/p_stats_ready" } } } },
+    { "if": { "properties": { "type": { "const": "robustness.skipped" } } },
+      "then": { "properties": { "payload": { "$ref": "#/$defs/p_robustness_skipped" } } } },
+    { "if": { "properties": { "type": { "const": "critic.summary" } } },
+      "then": { "properties": { "payload": { "$ref": "#/$defs/p_critic_summary" } } } },
+    { "if": { "properties": { "type": { "const": "replan.started" } } },
+      "then": { "properties": { "payload": { "$ref": "#/$defs/p_replan" } } } },
+    { "if": { "properties": { "type": { "const": "budget.updated" } } },
+      "then": { "properties": { "payload": { "$ref": "#/$defs/p_budget" } } } },
+    { "if": { "properties": { "type": { "const": "model.degraded" } } },
+      "then": { "properties": { "payload": { "$ref": "#/$defs/p_degraded" } } } },
+    { "if": { "properties": { "type": { "const": "brief.published" } } },
+      "then": { "properties": { "payload": { "$ref": "#/$defs/p_brief_published" } } } },
+    { "if": { "properties": { "type": { "enum": ["run.completed", "run.failed", "run.cancelled"] } } },
+      "then": { "properties": { "node": { "type": "null" }, "payload": { "$ref": "#/$defs/p_run_terminal" } } } },
+    { "if": { "properties": { "type": { "const": "run.failed" } } },
+      "then": { "properties": { "payload": { "required": ["failure"] } } } }
+  ],
+  "$defs": {
+    "run_id": { "type": "string", "pattern": "^run_[0-9A-Za-z]+$" },
+    "mode": { "enum": ["LIVE", "LOCAL", "FAKE", "REPLAY"] },
+    "node": {
+      "enum": ["guard", "planner", "await_approval", "evidence_analyst", "select_panel", "panel_fanout",
+               "stats", "robustness", "interviews", "critic", "replan", "synthesizer", "publish_gate"]
+    },
+    "run_status": {
+      "enum": ["PLANNING", "AWAITING_APPROVAL", "QUEUED", "RUNNING", "VERIFYING", "PUBLISHED", "CANCELLED",
+               "BUDGET_EXCEEDED", "FAILED_POLICY", "FAILED_VALIDATION", "FAILED_LLM_OUTPUT", "FAILED_PROVIDER",
+               "FAILED_INSUFFICIENT_DATA", "FAILED_INTERNAL"]
+    },
+    "error_code": {
+      "description": "Failure kinds: the run failure states plus the 8 gateway failure kinds (05 §8).",
+      "enum": ["POLICY_REFUSED", "VALIDATION_FAILED", "LLM_OUTPUT_INVALID", "PROVIDER_UNAVAILABLE",
+               "INSUFFICIENT_DATA", "BUDGET_EXCEEDED", "CANCELLED", "INTERNAL",
+               "RATE_LIMIT", "QUOTA", "TIMEOUT", "SERVER", "AUTH", "INVALID_OUTPUT", "SAFETY_BLOCK", "CONTEXT_LENGTH"]
+    },
+    "summary": { "type": "string", "maxLength": 240, "description": "User-facing structured sentence. Never chain-of-thought." },
+    "failure": {
+      "type": "object",
+      "required": ["code", "message"],
+      "additionalProperties": false,
+      "properties": {
+        "code": { "$ref": "#/$defs/error_code" },
+        "message": { "$ref": "#/$defs/summary" },
+        "node": { "$ref": "#/$defs/node" }
+      }
+    },
+    "count": { "type": "integer", "minimum": 0 },
+    "p_status_changed": {
+      "type": "object", "required": ["from", "to"], "additionalProperties": false,
+      "properties": {
+        "from": { "anyOf": [{ "$ref": "#/$defs/run_status" }, { "type": "null" }] },
+        "to": { "$ref": "#/$defs/run_status" },
+        "reason": { "$ref": "#/$defs/summary" }
+      }
+    },
+    "p_plan_ready": {
+      "type": "object", "required": ["plan_version", "estimate"], "additionalProperties": false,
+      "properties": {
+        "plan_version": { "type": "integer", "minimum": 1 },
+        "estimate": {
+          "type": "object", "required": ["calls", "tokens"], "additionalProperties": false,
+          "properties": { "calls": { "$ref": "#/$defs/count" }, "tokens": { "$ref": "#/$defs/count" } }
+        }
+      }
+    },
+    "p_node": {
+      "type": "object", "required": ["node"], "additionalProperties": false,
+      "properties": {
+        "node": { "$ref": "#/$defs/node" },
+        "step_key": { "type": "string", "maxLength": 200 },
+        "summary": { "$ref": "#/$defs/summary" },
+        "error_code": { "$ref": "#/$defs/error_code" }
+      }
+    },
+    "tool_name": { "enum": ["search_evidence", "select_personas", "compute_stats", "compute_robustness", "resolve_citation", "fetch_url"] },
+    "p_tool_called": {
+      "type": "object", "required": ["tool", "args_summary"], "additionalProperties": false,
+      "properties": {
+        "tool": { "$ref": "#/$defs/tool_name" },
+        "call_id": { "type": "string", "maxLength": 64 },
+        "args_summary": { "$ref": "#/$defs/summary" }
+      }
+    },
+    "p_tool_completed": {
+      "type": "object", "required": ["tool", "result_summary", "duration_ms"], "additionalProperties": false,
+      "properties": {
+        "tool": { "$ref": "#/$defs/tool_name" },
+        "call_id": { "type": "string", "maxLength": 64 },
+        "args_summary": { "$ref": "#/$defs/summary" },
+        "result_summary": { "$ref": "#/$defs/summary" },
+        "duration_ms": { "$ref": "#/$defs/count" },
+        "ok": { "type": "boolean" }
+      }
+    },
+    "p_panel_progress": {
+      "type": "object", "required": ["completed", "total", "invalid"], "additionalProperties": false,
+      "properties": {
+        "completed": { "$ref": "#/$defs/count" },
+        "total": { "type": "integer", "minimum": 1 },
+        "invalid": { "$ref": "#/$defs/count" },
+        "variant": { "enum": ["BASE", "PARAPHRASE", "REORDER", "ALT_MODEL"] }
+      }
+    },
+    "p_claims_extracted": {
+      "type": "object", "required": ["count", "source_ids"], "additionalProperties": false,
+      "properties": {
+        "count": { "$ref": "#/$defs/count" },
+        "dropped_uncited": { "$ref": "#/$defs/count" },
+        "source_ids": { "type": "array", "items": { "type": "string" }, "uniqueItems": true }
+      }
+    },
+    "p_stats_ready": {
+      "type": "object", "required": ["question_ids"], "additionalProperties": false,
+      "properties": {
+        "question_ids": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+        "verdict_counts": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "STABLE": { "$ref": "#/$defs/count" },
+            "FRAGILE": { "$ref": "#/$defs/count" },
+            "INCONCLUSIVE": { "$ref": "#/$defs/count" }
+          }
+        }
+      }
+    },
+    "p_robustness_skipped": {
+      "type": "object", "required": ["reason", "estimated_calls", "remaining_calls"], "additionalProperties": false,
+      "properties": {
+        "reason": { "enum": ["BUDGET", "DISABLED_IN_PLAN"] },
+        "estimated_calls": { "$ref": "#/$defs/count" },
+        "remaining_calls": { "$ref": "#/$defs/count" }
+      }
+    },
+    "p_critic_summary": {
+      "type": "object", "required": ["supported", "partial", "unsupported", "contradicted", "gaps"], "additionalProperties": false,
+      "properties": {
+        "supported": { "$ref": "#/$defs/count" },
+        "partial": { "$ref": "#/$defs/count" },
+        "unsupported": { "$ref": "#/$defs/count" },
+        "contradicted": { "$ref": "#/$defs/count" },
+        "gaps": { "$ref": "#/$defs/count" },
+        "unresolved_citations": { "$ref": "#/$defs/count" }
+      }
+    },
+    "p_replan": {
+      "type": "object", "required": ["reason", "added_queries"], "additionalProperties": false,
+      "properties": {
+        "reason": { "$ref": "#/$defs/summary" },
+        "added_queries": { "type": "integer", "minimum": 0, "maximum": 3 },
+        "added_questions": { "type": "integer", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "p_budget": {
+      "type": "object", "required": ["used_calls", "max_calls", "used_tokens", "max_tokens"], "additionalProperties": false,
+      "properties": {
+        "used_calls": { "$ref": "#/$defs/count" },
+        "max_calls": { "$ref": "#/$defs/count" },
+        "used_tokens": { "$ref": "#/$defs/count" },
+        "max_tokens": { "$ref": "#/$defs/count" }
+      }
+    },
+    "p_degraded": {
+      "type": "object", "required": ["from_provider", "to_provider", "reason"], "additionalProperties": false,
+      "properties": {
+        "from_provider": { "type": "string", "maxLength": 40 },
+        "to_provider": { "type": "string", "maxLength": 40 },
+        "reason": { "$ref": "#/$defs/error_code" }
+      }
+    },
+    "p_brief_published": {
+      "type": "object", "required": ["brief_id", "claim_counts"], "additionalProperties": false,
+      "properties": {
+        "brief_id": { "type": "string", "pattern": "^brf_[0-9A-Za-z]+$" },
+        "claim_counts": {
+          "type": "object", "required": ["EVIDENCE", "SYNTHETIC", "ASSUMPTION"], "additionalProperties": false,
+          "properties": {
+            "EVIDENCE": { "$ref": "#/$defs/count" },
+            "SYNTHETIC": { "$ref": "#/$defs/count" },
+            "ASSUMPTION": { "$ref": "#/$defs/count" }
+          }
+        },
+        "withheld_claims": { "$ref": "#/$defs/count", "description": "Claims the PublishGate refused or moved to assumptions." }
+      }
+    },
+    "p_run_terminal": {
+      "type": "object", "required": ["status"], "additionalProperties": false,
+      "properties": {
+        "status": { "$ref": "#/$defs/run_status" },
+        "failure": { "$ref": "#/$defs/failure" }
+      }
+    }
+  }
+}

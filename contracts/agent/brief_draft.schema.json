@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bebshax.dev/contracts/agent/brief_draft.schema.json",
+  "title": "BriefDraft",
+  "description": "Synthesizer output (06 §6), written in the study language. It may reference only claim ids that exist; unknown ids reject the draft. Safety labels (SIMULATION, proxy region, disclaimer) are NOT part of this object: the UI and export add them from the i18n catalog (ADR-013). The PublishGate turns this into the immutable Brief.",
+  "type": "object",
+  "required": ["sections", "validation_plan"],
+  "additionalProperties": false,
+  "properties": {
+    "sections": {
+      "type": "array", "minItems": 1, "maxItems": 8,
+      "items": {
+        "type": "object", "required": ["key", "claim_ids"], "additionalProperties": false,
+        "properties": {
+          "key": { "enum": ["SUMMARY", "EVIDENCE", "PANEL", "ROBUSTNESS", "CONTRADICTIONS", "ASSUMPTIONS", "VALIDATION_PLAN", "LIMITATIONS"] },
+          "claim_ids": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^clm_[0-9A-Za-z]+$" } },
+          "text": { "type": "string", "maxLength": 2000, "description": "Connecting prose. Must not introduce numbers or facts not in the referenced claims." }
+        }
+      }
+    },
+    "validation_plan": {
+      "type": "array", "maxItems": 10,
+      "items": {
+        "type": "object", "required": ["claim_id", "test_type", "description"], "additionalProperties": false,
+        "properties": {
+          "claim_id": { "type": "string", "pattern": "^clm_[0-9A-Za-z]+$" },
+          "test_type": { "enum": ["SURVEY", "LANDING_PAGE_AB", "CUSTOMER_INTERVIEWS", "PILOT", "OTHER"] },
+          "description": { "type": "string", "minLength": 10, "maxLength": 500 }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "sections": [
+    { "key": "SUMMARY", "claim_ids": ["clm_01JHC1", "clm_01JHC4"],
+      "text": "উৎস ও সিমুলেটেড প্যানেল দুটোই ইঙ্গিত দেয় যে পরিচ্ছন্নতার আস্থা একটি বড় বাধা, এবং প্যানেলে প্রতি-খাবার পেমেন্ট বেশি পছন্দের।" },
+    { "key": "EVIDENCE", "claim_ids": ["clm_01JHC1", "clm_01JHC2"] },
+    { "key": "PANEL", "claim_ids": ["clm_01JHC4"] },
+    { "key": "ASSUMPTIONS", "claim_ids": ["clm_01JHC3", "clm_01JHC5"] }
+  ],
+  "validation_plan": [
+    { "claim_id": "clm_01JHC4", "test_type": "LANDING_PAGE_AB",
+      "description": "দুটি ল্যান্ডিং পেজে (মাসিক বনাম প্রতি-খাবার) এক সপ্তাহ ধরে অফিস-এলাকায় বিজ্ঞাপন চালিয়ে সাইন-আপ তুলনা করুন।" },
+    { "claim_id": "clm_01JHC3", "test_type": "CUSTOMER_INTERVIEWS",
+      "description": "আগের সাবস্ক্রিপশন বাতিল করেছেন এমন ৫ জন গ্রাহকের সাক্ষাৎকার নিন।" },
+    { "claim_id": "clm_01JHC5", "test_type": "SURVEY",
+      "description": "৩০ জন সম্ভাব্য গ্রাহককে পছন্দের পেমেন্ট পদ্ধতি জিজ্ঞাসা করুন।" }
+  ]
+}

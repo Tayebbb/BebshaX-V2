@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bebshax.dev/contracts/agent/research_plan.schema.json",
+  "title": "ResearchPlan",
+  "description": "Planner output and the object the user edits and approves (06 §6, FR-04). Also the body of POST /v1/runs/{id}:approve. User-facing text is in the study language; ids, enums and Likert values are language-neutral. Cross-field rules that JSON Schema cannot express are listed in contracts/README.md and checked server-side.",
+  "type": "object",
+  "required": ["hypotheses", "panel_spec", "questions", "evidence_queries", "probes", "sensitivity", "estimate"],
+  "additionalProperties": false,
+  "properties": {
+    "hypotheses": {
+      "type": "array", "minItems": 1, "maxItems": 6,
+      "items": {
+        "type": "object", "required": ["id", "text"], "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^h[0-9]{1,2}$" },
+          "text": { "type": "string", "minLength": 5, "maxLength": 300 }
+        }
+      }
+    },
+    "panel_spec": {
+      "type": "object", "required": ["size", "facets", "min_personas"], "additionalProperties": false,
+      "properties": {
+        "size": { "type": "integer", "minimum": 8, "maximum": 60 },
+        "min_personas": { "type": "integer", "minimum": 4, "maximum": 60 },
+        "facets": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "region": { "type": "string", "maxLength": 80 },
+            "age_min": { "type": "integer", "minimum": 18, "maximum": 95 },
+            "age_max": { "type": "integer", "minimum": 18, "maximum": 95 },
+            "occupation_keywords": { "type": "array", "maxItems": 10, "uniqueItems": true, "items": { "type": "string", "minLength": 1, "maxLength": 60 } }
+          }
+        },
+        "query_text": { "type": "string", "maxLength": 500, "description": "Free-text segment description used for lexical persona scoring." }
+      }
+    },
+    "questions": {
+      "type": "array", "minItems": 1, "maxItems": 8,
+      "items": {
+        "type": "object", "required": ["id", "text", "kind", "paraphrase"], "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^q[0-9]{1,2}$" },
+          "hypothesis_id": { "type": "string", "pattern": "^h[0-9]{1,2}$" },
+          "text": { "type": "string", "minLength": 5, "maxLength": 400 },
+          "kind": { "enum": ["LIKERT5", "CHOICE", "OPEN"] },
+          "options": {
+            "type": "array", "minItems": 2, "maxItems": 6, "uniqueItems": true,
+            "items": { "type": "string", "minLength": 1, "maxLength": 120 },
+            "description": "Required for CHOICE, absent otherwise."
+          },
+          "paraphrase": { "type": "string", "minLength": 5, "maxLength": 400, "description": "Generated once at plan time; used by the PARAPHRASE variant (S4)." }
+        }
+      }
+    },
+    "evidence_queries": {
+      "type": "array", "maxItems": 8, "uniqueItems": true,
+      "items": { "type": "string", "minLength": 3, "maxLength": 300 }
+    },
+    "probes": {
+      "type": "array", "maxItems": 3,
+      "items": {
+        "type": "object", "required": ["id", "text"], "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^p[0-9]$" },
+          "hypothesis_id": { "type": "string", "pattern": "^h[0-9]{1,2}$" },
+          "text": { "type": "string", "minLength": 5, "maxLength": 300 }
+        }
+      }
+    },
+    "sensitivity": {
+      "type": "object", "required": ["enabled", "variants"], "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "variants": { "type": "array", "maxItems": 3, "uniqueItems": true, "items": { "enum": ["PARAPHRASE", "REORDER", "ALT_MODEL"] } }
+      }
+    },
+    "estimate": {
+      "type": "object", "required": ["calls", "tokens"], "additionalProperties": false,
+      "description": "Computed by the server from the plan, not trusted from the LLM.",
+      "properties": {
+        "calls": { "type": "integer", "minimum": 0 },
+        "tokens": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

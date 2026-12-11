@@ -1,0 +1,11 @@
+{
+  "claims": [
+    { "claim_ref": "c1", "support": "SUPPORTED", "reason": "Quote found verbatim in the cited chunk and entails the claim.", "check": "ENTAILMENT" },
+    { "claim_ref": "c2", "support": "PARTIAL", "reason": "Source gives the range for Gulshan only, not all of Dhaka.", "check": "ENTAILMENT" },
+    { "claim_ref": "c3", "support": "UNSUPPORTED", "reason": "Cited chunk does not exist in this study's evidence.", "check": "CITATION_RESOLUTION" },
+    { "claim_ref": "c4", "support": "SUPPORTED", "reason": "Mean delta and interval match the cited panel statistic exactly.", "check": "NUMBER_MATCH" },
+    { "claim_ref": "c5", "support": "UNSUPPORTED", "reason": "Assumption with no evidence; needs real-world validation.", "check": "ENTAILMENT" }
+  ],
+  "contradictions": [],
+  "gaps": []
+}

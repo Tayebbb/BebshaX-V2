@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bebshax.dev/contracts/agent/claim_draft.schema.json",
+  "title": "ClaimDraft",
+  "description": "One atomic draft claim (06 §6), emitted by the Evidence Analyst (EVIDENCE) or derived from panel stats (SYNTHETIC). `ref` is draft-local and is what the Critique refers to; the server assigns the real claim id. A draft EVIDENCE claim with no CHUNK citation is dropped before the Critic (AI-05). Citations are verified by resolve_citation; a dangling target makes the claim UNSUPPORTED (BR-2).",
+  "type": "object",
+  "required": ["ref", "type", "section", "text", "citations"],
+  "additionalProperties": false,
+  "properties": {
+    "ref": { "type": "string", "pattern": "^c[0-9]{1,3}$" },
+    "type": { "enum": ["EVIDENCE", "SYNTHETIC", "ASSUMPTION"] },
+    "section": { "enum": ["SUMMARY", "EVIDENCE", "PANEL", "ROBUSTNESS", "CONTRADICTIONS", "ASSUMPTIONS", "VALIDATION_PLAN", "LIMITATIONS"] },
+    "hypothesis_id": { "type": "string", "pattern": "^h[0-9]{1,2}$" },
+    "text": { "type": "string", "minLength": 5, "maxLength": 600 },
+    "citations": {
+      "type": "array", "maxItems": 6,
+      "items": {
+        "type": "object", "required": ["target_kind", "target_id"], "additionalProperties": false,
+        "properties": {
+          "target_kind": { "enum": ["CHUNK", "PANEL_STAT", "RESPONSE"] },
+          "target_id": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "quote": { "type": "string", "maxLength": 300, "description": "Exact span from the chunk; required for CHUNK targets by the verifier." }
+        }
+      }
+    }
+  }
+}

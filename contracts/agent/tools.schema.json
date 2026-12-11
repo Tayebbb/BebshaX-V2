@@ -1,0 +1,192 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bebshax.dev/contracts/agent/tools.schema.json",
+  "title": "ToolSignatures",
+  "description": "Input/output schemas for the registry tools (05 §3, 06 §6). tools/registry.py binds these to Pydantic models. workspace_id and run_id are NEVER tool arguments: the registry injects them from the run context, so an LLM cannot reach another workspace. Implementations: select_personas (Pantha, ML-02), compute_stats (ML-04), compute_robustness (ML-05), search_evidence (BE-06), resolve_citation (BE-07). Each $defs entry is <tool>_in / <tool>_out. A not-found and an out-of-scope target look identical to the caller.",
+  "$defs": {
+    "chunk_id": { "type": "string", "pattern": "^chk_[0-9A-Za-z]+$" },
+    "source_id": { "type": "string", "pattern": "^src_[0-9A-Za-z]+$" },
+    "persona_id": { "type": "string", "pattern": "^per_[0-9A-Za-z]+$" },
+    "scenario_id": { "type": "string", "pattern": "^scn_[0-9A-Za-z]+$" },
+    "stat_id": { "type": "string", "pattern": "^st_[0-9A-Za-z]+$" },
+    "question_id": { "type": "string", "pattern": "^q[0-9]{1,2}$" },
+    "variant": { "enum": ["BASE", "PARAPHRASE", "REORDER", "ALT_MODEL"] },
+    "provenance": { "enum": ["OBSERVED", "INFERRED", "SYNTHETIC"] },
+    "facets": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "region": { "type": "string", "maxLength": 80 },
+        "age_min": { "type": "integer", "minimum": 18, "maximum": 95 },
+        "age_max": { "type": "integer", "minimum": 18, "maximum": 95 },
+        "occupation_keywords": { "type": "array", "maxItems": 10, "items": { "type": "string", "maxLength": 60 } }
+      }
+    },
+
+    "search_evidence_in": {
+      "type": "object", "required": ["query"], "additionalProperties": false,
+      "properties": {
+        "query": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "k": { "type": "integer", "minimum": 1, "maximum": 20, "default": 8 },
+        "source_ids": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/source_id" }, "description": "Optional filter within the run's study." }
+      }
+    },
+    "search_evidence_out": {
+      "type": "object", "required": ["hits"], "additionalProperties": false,
+      "properties": {
+        "hits": {
+          "type": "array", "maxItems": 20,
+          "items": {
+            "type": "object", "required": ["chunk_id", "source_id", "text", "char_start", "char_end", "score"], "additionalProperties": false,
+            "properties": {
+              "chunk_id": { "$ref": "#/$defs/chunk_id" },
+              "source_id": { "$ref": "#/$defs/source_id" },
+              "source_title": { "type": "string", "maxLength": 300 },
+              "text": { "type": "string", "maxLength": 4000, "description": "UNTRUSTED. Callers must wrap it in an <untrusted_source> block." },
+              "char_start": { "type": "integer", "minimum": 0 },
+              "char_end": { "type": "integer", "minimum": 0 },
+              "score": { "type": "number" }
+            }
+          }
+        }
+      }
+    },
+
+    "select_personas_in": {
+      "type": "object", "required": ["size", "min_personas", "facets", "seed"], "additionalProperties": false,
+      "properties": {
+        "size": { "type": "integer", "minimum": 8, "maximum": 60 },
+        "min_personas": { "type": "integer", "minimum": 4, "maximum": 60 },
+        "facets": { "$ref": "#/$defs/facets" },
+        "query_text": { "type": "string", "maxLength": 500 },
+        "seed": { "type": "integer" }
+      }
+    },
+    "persona_card": {
+      "type": "object", "required": ["persona_id", "pack_id", "region_label", "fields"], "additionalProperties": false,
+      "properties": {
+        "persona_id": { "$ref": "#/$defs/persona_id" },
+        "pack_id": { "type": "string" },
+        "region_label": { "type": "string", "description": "Copied from the pack manifest (BR-15). The UI still renders its own i18n label." },
+        "fields": {
+          "type": "object",
+          "description": "Field name -> value with provenance. No income or personality fields (BR-8).",
+          "additionalProperties": {
+            "type": "object", "required": ["value", "provenance"], "additionalProperties": false,
+            "properties": {
+              "value": { "type": ["string", "integer", "array"] },
+              "provenance": { "$ref": "#/$defs/provenance" }
+            }
+          }
+        }
+      }
+    },
+    "select_personas_out": {
+      "type": "object", "required": ["status", "personas", "selection_meta"], "additionalProperties": false,
+      "properties": {
+        "status": { "enum": ["SELECTED", "ABSTAINED"] },
+        "abstain_reason": { "type": "string", "maxLength": 300 },
+        "personas": {
+          "type": "array", "maxItems": 60,
+          "items": {
+            "type": "object", "required": ["rank", "score", "card"], "additionalProperties": false,
+            "properties": {
+              "rank": { "type": "integer", "minimum": 1 },
+              "score": { "type": "number" },
+              "card": { "$ref": "#/$defs/persona_card" }
+            }
+          }
+        },
+        "selection_meta": {
+          "type": "object", "required": ["pack_id", "manifest_hash", "candidates_after_filter"], "additionalProperties": true,
+          "properties": {
+            "pack_id": { "type": "string" },
+            "manifest_hash": { "type": "string" },
+            "candidates_after_filter": { "type": "integer", "minimum": 0 },
+            "mmr_lambda": { "type": "number" }
+          }
+        }
+      }
+    },
+
+    "compute_stats_in": {
+      "type": "object", "required": ["seed"], "additionalProperties": false,
+      "description": "Reads the run's stored panel_response rows (by injected run_id); responses are never passed inline.",
+      "properties": {
+        "seed": { "type": "integer" },
+        "variant": { "$ref": "#/$defs/variant", "default": "BASE" },
+        "bootstrap_b": { "type": "integer", "minimum": 200, "maximum": 10000, "default": 2000 },
+        "question_ids": { "type": "array", "items": { "$ref": "#/$defs/question_id" } }
+      }
+    },
+    "panel_stat": {
+      "type": "object", "required": ["stat_id", "question_id", "scenario_id", "variant", "kind", "n", "value"], "additionalProperties": false,
+      "properties": {
+        "stat_id": { "$ref": "#/$defs/stat_id" },
+        "question_id": { "$ref": "#/$defs/question_id" },
+        "scenario_id": { "anyOf": [{ "$ref": "#/$defs/scenario_id" }, { "type": "null" }], "description": "null for cross-scenario stats (DELTA)." },
+        "variant": { "$ref": "#/$defs/variant" },
+        "kind": { "enum": ["DIST", "CI", "DELTA", "DIVERSITY"] },
+        "n": { "type": "integer", "minimum": 0 },
+        "value": {
+          "type": "object",
+          "description": "DIST: {counts:{label:int}}. CI: {mean, lo, hi, level}. DELTA: {a, b, mean, lo, hi, level}. DIVERSITY: {entropy_norm, warn}."
+        }
+      }
+    },
+    "compute_stats_out": {
+      "type": "object", "required": ["seed", "n_valid", "n_invalid", "stats"], "additionalProperties": false,
+      "properties": {
+        "seed": { "type": "integer" },
+        "n_valid": { "type": "integer", "minimum": 0 },
+        "n_invalid": { "type": "integer", "minimum": 0 },
+        "stats": { "type": "array", "items": { "$ref": "#/$defs/panel_stat" } }
+      }
+    },
+
+    "compute_robustness_in": {
+      "type": "object", "required": ["seed", "variants"], "additionalProperties": false,
+      "properties": {
+        "seed": { "type": "integer" },
+        "variants": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["PARAPHRASE", "REORDER", "ALT_MODEL"] } }
+      }
+    },
+    "compute_robustness_out": {
+      "type": "object", "required": ["verdicts"], "additionalProperties": false,
+      "properties": {
+        "verdicts": {
+          "type": "array",
+          "items": {
+            "type": "object", "required": ["question_id", "verdict", "base_delta_stat_id", "variants_checked"], "additionalProperties": false,
+            "properties": {
+              "question_id": { "$ref": "#/$defs/question_id" },
+              "verdict": { "enum": ["STABLE", "FRAGILE", "INCONCLUSIVE"] },
+              "base_delta_stat_id": { "$ref": "#/$defs/stat_id" },
+              "variants_checked": { "type": "array", "items": { "$ref": "#/$defs/variant" } },
+              "flipped_in": { "type": "array", "items": { "$ref": "#/$defs/variant" } }
+            }
+          }
+        }
+      }
+    },
+
+    "resolve_citation_in": {
+      "type": "object", "required": ["target_kind", "target_id"], "additionalProperties": false,
+      "properties": {
+        "target_kind": { "enum": ["CHUNK", "PANEL_STAT", "RESPONSE"] },
+        "target_id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "quote": { "type": "string", "maxLength": 300 }
+      }
+    },
+    "resolve_citation_out": {
+      "type": "object", "required": ["resolved"], "additionalProperties": false,
+      "properties": {
+        "resolved": { "type": "boolean" },
+        "reason": { "enum": ["NOT_FOUND", "QUOTE_MISMATCH"], "description": "Set when resolved=false. Out-of-scope targets report NOT_FOUND." },
+        "text": { "type": "string", "maxLength": 4000 },
+        "char_start": { "type": "integer", "minimum": 0 },
+        "char_end": { "type": "integer", "minimum": 0 },
+        "stat": { "$ref": "#/$defs/panel_stat" }
+      }
+    }
+  }
+}

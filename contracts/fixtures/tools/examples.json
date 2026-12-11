@@ -1,0 +1,48 @@
+{
+  "search_evidence": {
+    "in": { "query": "tiffin service hygiene concerns Dhaka", "k": 2 },
+    "out": { "hits": [
+      { "chunk_id": "chk_01JH7B04", "source_id": "src_01JH7B", "source_title": "Urban food delivery survey (example)",
+        "text": "In our interviews, hygiene was the most cited complaint among tiffin customers, ahead of price.",
+        "char_start": 1840, "char_end": 1934, "score": 0.0312 }
+    ] }
+  },
+  "select_personas": {
+    "in": { "size": 24, "min_personas": 12, "seed": 7,
+      "facets": { "region": "bn_in_proxy", "age_min": 22, "age_max": 45, "occupation_keywords": ["office", "engineer"] },
+      "query_text": "urban office workers who buy lunch" },
+    "out": {
+      "status": "SELECTED",
+      "personas": [
+        { "rank": 1, "score": 0.81, "card": {
+          "persona_id": "per_01JHP001", "pack_id": "bn_in_proxy@1",
+          "region_label": "Regional proxy — Bengali-speaking India, not Bangladesh",
+          "fields": {
+            "age": { "value": 31, "provenance": "OBSERVED" },
+            "age_band": { "value": "25-34", "provenance": "INFERRED" },
+            "occupation": { "value": "Software engineer", "provenance": "OBSERVED" },
+            "first_language": { "value": "Bengali", "provenance": "OBSERVED" },
+            "persona_text": { "value": "Commutes to an office in Kolkata and usually orders lunch near work.", "provenance": "SYNTHETIC" }
+          } } }
+      ],
+      "selection_meta": { "pack_id": "bn_in_proxy@1", "manifest_hash": "sha256:example", "candidates_after_filter": 312, "mmr_lambda": 0.7 }
+    }
+  },
+  "compute_stats": {
+    "in": { "seed": 7, "variant": "BASE", "bootstrap_b": 2000 },
+    "out": { "seed": 7, "n_valid": 47, "n_invalid": 1, "stats": [
+      { "stat_id": "st_01JHD1", "question_id": "q1", "scenario_id": null, "variant": "BASE", "kind": "DELTA", "n": 23,
+        "value": { "a": "scn_01JHB", "b": "scn_01JHA", "mean": 0.6, "lo": 0.2, "hi": 1.0, "level": 0.95 } }
+    ] }
+  },
+  "compute_robustness": {
+    "in": { "seed": 7, "variants": ["PARAPHRASE", "REORDER"] },
+    "out": { "verdicts": [
+      { "question_id": "q1", "verdict": "STABLE", "base_delta_stat_id": "st_01JHD1", "variants_checked": ["PARAPHRASE", "REORDER"], "flipped_in": [] }
+    ] }
+  },
+  "resolve_citation": {
+    "in": { "target_kind": "CHUNK", "target_id": "chk_01JHGONE", "quote": "churn exceeds half within three months" },
+    "out": { "resolved": false, "reason": "NOT_FOUND" }
+  }
+}
