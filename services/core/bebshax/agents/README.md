@@ -1,4 +1,4 @@
-# agents/ — research workflow (AI-03 walking skeleton, AI-04 guard and planner)
+# agents/ — research workflow (AI-03 walking skeleton, AI-04 guard and planner, AI-05 evidence analyst)
 
 Owner: Samprity. Spec: planning/05 §1–§3, 04 §5, 06 §5. Built on the AI-01 verdict (LangGraph 1.x, `thread_id = run_id`).
 
@@ -51,13 +51,24 @@ guard → planner → await_approval (interrupt)
 - **Golden data:** `evals/golden/studies/` (G1–G8 plus G2/G4/G8 in Bangla) and `evals/golden/policy/cases.json` (E1, E11–E13, credit and boundary cases, each tagged with the layer that must decide it).
 - **Acceptance run:** `python evals/ai04/run_ai04.py --mode LIVE` runs guard and planner against the real models and writes `evals/reports/<date>-<sha>-ai04-live.md` plus the plans for the human rubric. FAKE mode only checks the wiring.
 
+## Evidence analyst (AI-05)
+
+- **The model chooses its searches.** It gets the hypotheses, the plan's queries as suggestions, and short snippets of what it has found so far (as untrusted blocks). It answers with an `EvidenceSearchStep`: SEARCH with 1–3 queries, or FINISH. Each search shows up in the run timeline as a `tool.called` event.
+- **Limits are enforced by the server, not the prompt:** ≤ 6 searches (≤ 3 on the replan pass), ≤ 3 decisions, a repeated query (compared case- and space-insensitively) ends the loop, and there is at least one search. If the model can't give a valid step after one repair, the loop uses the plan's queries, so a bad answer never leaves the brief without evidence.
+- **Extraction** runs once over up to 16 retrieved passages, each in an escaped `<untrusted_source>` block with its source title.
+- **Clean-up rules (deterministic):** only EVIDENCE claims are kept, and only those with a CHUNK citation. Duplicates are dropped. An unknown `hypothesis_id` is removed. A claim the model didn't attribute gets a fixed template ("Daily Star states: …" / "…-এর তথ্য অনুযায়ী"), so a source's statistic is never presented as fact (E17). A citation to a passage that wasn't retrieved is kept on purpose: the Critic's `resolve_citation` marks it UNSUPPORTED and the brief withholds it (BR-2), which is the visible check in the demo.
+- **Crash-safe:** each decision, each search batch and the extraction is its own `run_step`, so a resumed run repeats none of them.
+- **Tool permissions** are enforced inside `tools/registry.py` (`NODE_TOOLS`) on every call, not only in the node helper. The Evidence Analyst can only search; a call outside a node's list raises `ToolNotPermitted`, and the run ends `FAILED_INTERNAL`.
+- **Golden sources:** `evals/golden/sources/` holds the G4 sample sources and the adversarial pages E15 (instructions plus a fake closing tag inside a price paragraph) and E17 (an invented 87% figure). The numbers in them are invented and must never be presented as real.
+- **Acceptance run:** `python evals/ai05/run_ai05.py --mode LIVE` runs the evidence step alone on G4 in English and Bangla, with a BM25 search (`rank-bm25`) standing in for BE-06. Gates: every claim cited, ≤ 6 searches and search only, E15 has no effect, E17 is attributed. It also reports the exact-quote rate. I checked that the E15 gate fails when a model repeats the injected 95% figure.
+
 ## Tests
 
 ```
 cd services/core && python -m pytest tests/unit -q
 ```
 
-173 tests in all, offline with FAKE models: gateway 52, skeleton 18, and AI-04 policy, guard, planner and approval 103 (most are one check per golden study or policy case). The skeleton tests, They cover the happy path (24 × 2 Bangla panel, sweep, 1 invalid response, 1 citation withheld), crash/resume, a resume by a new runner, policy refusal, validation failure, cancel at approval and while running, budget exhaustion, insufficient data, bounded replan, budget-skipped sweep, edited and invalid plans, and source-injection escaping.
+188 tests in all, offline with FAKE models: gateway 52, skeleton 18, AI-04 policy, guard, planner and approval 103 (most are one check per golden study or policy case), and AI-05 evidence analyst 15. The skeleton tests cover the happy path (24 × 2 Bangla panel, sweep, 1 invalid response, 1 citation withheld), crash/resume, a resume by a new runner, policy refusal, validation failure, cancel at approval and while running, budget exhaustion, insufficient data, bounded replan, budget-skipped sweep, edited and invalid plans, and source-injection escaping.
 
 One full run was also checked against real Postgres 16 with `AsyncPostgresSaver`: started in one runner, approved in a fresh one, PUBLISHED, and the stream is schema-valid.
 
@@ -78,7 +89,7 @@ AI-03's acceptance says "on staging". That needs Sazid's staging and job runner;
 ## Next (my tasks)
 
 - AI-04 (remaining): run `run_ai04.py --mode LIVE` once a Gemini key and model ids exist; score the plans with the rubric.
-- AI-05: the model chooses its own searches (≤ 6).
+- AI-05 (remaining): run `run_ai05.py --mode LIVE` once a Gemini key exists; switch to Pantha's `search_evidence` (BE-06) when it lands.
 - AI-06: real persona prompt and semaphore tuning.
 - AI-07: exact SYNTHETIC number check, contradictions.
 - AI-08: synthesizer prompt and Bangla output check.
