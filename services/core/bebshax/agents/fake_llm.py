@@ -32,10 +32,11 @@ class FakeLLM:
     fragile_question: str | None = "q3"  # REORDER flips this question's direction
 
     policy_verdict: dict | None = None   # force the classifier's answer; None = the rule below
+    search_script: list | None = None    # force the search decisions in order; None = the rule below
 
     def provider(self) -> FakeProvider:
         return FakeProvider(name="fake", responses={
-            "policy_classifier": self.policy, "planner": self.planner, "evidence_analyst": self.evidence,
+            "policy_classifier": self.policy, "planner": self.planner, "evidence_search": self.search_step, "evidence_analyst": self.evidence,
             "persona_respondent": self.persona, "critic": self.critic, "synthesizer": self.synthesizer})
 
     def policy(self, req) -> dict:
@@ -65,12 +66,29 @@ class FakeLLM:
         plan.update(self.plan_overrides)
         return plan
 
+    def search_step(self, req) -> dict:
+        """Stand-in search choice: the suggestions in batches of 3, then FINISH."""
+        inp = read_inputs(req)
+        done = len(inp["searches_done"])
+        if self.search_script is not None:
+            idx = int(req.step_key.rsplit("decide", 1)[1])
+            return self.search_script[idx] if idx < len(self.search_script) else {
+                "action": "FINISH", "queries": [], "reason": "Script finished."}
+        todo = [q for q in inp["suggested_queries"] if q not in {s["query"] for s in inp["searches_done"]}]
+        if not todo and done:
+            return {"action": "FINISH", "queries": [], "reason": "Every hypothesis has a relevant passage."}
+        if not todo:
+            todo = [h["text"][:120] for h in inp["hypotheses"]]
+        return {"action": "SEARCH", "queries": todo[:min(3, inp["searches_left"])],
+                "reason": "Searching the planned topics." if not done else "Covering the remaining topics."}
+
     def evidence(self, req) -> dict:
         blocks = _BLOCK.findall(req.messages[0]["content"])
         lang = read_inputs(req).get("lang", "en")
         claims = []
         for i, (cid, text) in enumerate(blocks):
-            quote = text.replace("&#x27;", "'").replace("&quot;", '"').replace("&amp;", "&")[:60]
+            passage = re.sub(r"^\[[^\]]*\]\s*", "", html.unescape(text))  # drop the "[source title]" prefix
+            quote = passage[:60]
             claims.append({"ref": f"c{i + 1}", "type": "EVIDENCE", "section": "EVIDENCE",
                            "text": ("উৎস অনুযায়ী: " if lang == "bn" else "According to the source: ") + quote,
                            "citations": [{"target_kind": "CHUNK", "target_id": cid, "quote": quote}]})
