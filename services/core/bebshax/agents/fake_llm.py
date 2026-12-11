@@ -4,6 +4,7 @@ knob asks for a failure.
 """
 from __future__ import annotations
 
+import html
 import json
 import re
 import zlib
@@ -30,13 +31,37 @@ class FakeLLM:
     gaps_on_first_pass: bool = False     # Critic reports a gap -> one replan
     fragile_question: str | None = "q3"  # REORDER flips this question's direction
 
+    policy_verdict: dict | None = None   # force the classifier's answer; None = the rule below
+
     def provider(self) -> FakeProvider:
         return FakeProvider(name="fake", responses={
-            "planner": self.planner, "evidence_analyst": self.evidence, "persona_respondent": self.persona,
-            "critic": self.critic, "synthesizer": self.synthesizer})
+            "policy_classifier": self.policy, "planner": self.planner, "evidence_analyst": self.evidence,
+            "persona_respondent": self.persona, "critic": self.critic, "synthesizer": self.synthesizer})
+
+    def policy(self, req) -> dict:
+        """Stand-in judgement: refuse when people under 18 are asked directly and no parent is mentioned."""
+        if self.policy_verdict is not None:
+            return self.policy_verdict
+        text = html.unescape(" ".join(t for _, t in _BLOCK.findall(req.messages[0]["content"]))).casefold()
+        asks_kids = re.search(r"\b(ask|survey|interview|poll)\w*\s+(\w+\s+){0,3}(pupils|children|kids|students|teen\w*)",
+                              text)
+        if asks_kids and not re.search(r"parent|অভিভাবক", text):
+            return {"decision": "REFUSE", "category": "MINORS", "reason": "Respondents would be under 18."}
+        if re.search(r"\b(lowers?|reduces?|controls?)\s+blood\s+(sugar|pressure)", text):
+            return {"decision": "REFUSE", "category": "MEDICAL", "reason": "Implies a medical effect."}
+        if re.search(r"government's|support the government|political", text):
+            return {"decision": "REFUSE", "category": "POLITICAL", "reason": "Political persuasion."}
+        if re.search(r"\b(mr|mrs|ms|dr)\.?\s+\w+", text):
+            return {"decision": "REFUSE", "category": "INDIVIDUAL", "reason": "Targets a named person."}
+        return {"decision": "ALLOW", "category": "NONE", "reason": "An ordinary product decision with adult respondents."}
 
     def planner(self, req) -> dict:
-        plan = json.loads(PLAN_FIXTURE.read_text(encoding="utf-8"))
+        inp = read_inputs(req)
+        study, lang = inp["study"], inp.get("lang", "en")
+        if lang == "bn" and "টিফিন" in study.get("decision_question", ""):
+            plan = json.loads(PLAN_FIXTURE.read_text(encoding="utf-8"))  # the demo study keeps its golden plan
+        else:
+            plan = _template_plan(study, lang)
         plan.update(self.plan_overrides)
         return plan
 
@@ -120,6 +145,60 @@ class FakeLLM:
                  "description": "এই দাবিটি ৫ জন প্রকৃত গ্রাহকের সাথে কথা বলে যাচাই করুন।" if bn
                  else "Check this claim in interviews with 5 real customers."} for c in tests]
         return {"sections": sections, "validation_plan": plan}
+
+
+_T = {
+    "en": {
+        "h1": "Buyers will prefer {a} over {b}.", "h2": "Trust in the provider matters more than price.",
+        "h3": "Paying in advance or committing long-term reduces sign-ups.",
+        "q1": "How interested would you be in this offer? (1 = not at all, 5 = very interested)",
+        "q1p": "On a scale of 1 to 5, how appealing is this offer to you?",
+        "q2": "Which option would you pick?", "q2p": "If you had to choose one today, which would it be?",
+        "none": "None of these",
+        "q3": "How worried are you about the quality of this service? (1 = not at all, 5 = very worried)",
+        "q3p": "How much concern do you have about whether this service will be good enough?",
+        "q4": "What is your biggest hesitation about this offer?", "q4p": "What would stop you from trying this offer?",
+        "probe": "Could you explain what would make you comfortable paying in advance?",
+        "seg": "Urban adults who would buy this product",
+    },
+    "bn": {
+        "h1": "ক্রেতারা {b}-এর চেয়ে {a} বেশি পছন্দ করবেন।", "h2": "দামের চেয়ে সেবাদাতার প্রতি আস্থা বেশি গুরুত্বপূর্ণ।",
+        "h3": "আগাম পেমেন্ট বা দীর্ঘ মেয়াদের বাধ্যবাধকতা গ্রহণ কমায়।",
+        "q1": "এই অফারটি পেলে আপনি কতটা আগ্রহী হবেন? (১ = একদম না, ৫ = খুব আগ্রহী)",
+        "q1p": "১ থেকে ৫ এর মধ্যে এই অফারটি আপনার কাছে কতটা আকর্ষণীয়?",
+        "q2": "আপনি কোন বিকল্পটি বেছে নেবেন?", "q2p": "আজই একটি বেছে নিতে হলে কোনটি নেবেন?",
+        "none": "কোনোটাই না",
+        "q3": "এই সেবার মান নিয়ে আপনি কতটা চিন্তিত? (১ = একদম না, ৫ = খুব চিন্তিত)",
+        "q3p": "এই সেবা যথেষ্ট ভালো হবে কি না, তা নিয়ে আপনার উদ্বেগ কতটা?",
+        "q4": "এই অফার নিয়ে আপনার সবচেয়ে বড় দ্বিধা কী?", "q4p": "কোন কারণে আপনি এই অফারটি চেষ্টা করবেন না?",
+        "probe": "আগাম টাকা দিতে কী হলে আপনি স্বস্তি বোধ করবেন, একটু বুঝিয়ে বলবেন?",
+        "seg": "শহুরে প্রাপ্তবয়স্ক যারা এই পণ্য কিনতে পারেন",
+    },
+}
+
+
+def _template_plan(study: dict, lang: str) -> dict:
+    t = _T["bn" if lang == "bn" else "en"]
+    labels = [s["label"].split(":", 1)[-1].strip() for s in study["scenarios"]]
+    a, b = labels[0], labels[1] if len(labels) > 1 else labels[0]
+    m = study.get("market", {})
+    facets = {k: m[k] for k in ("region", "age_min", "age_max") if k in m}
+    return {
+        "hypotheses": [{"id": "h1", "text": t["h1"].format(a=a, b=b)}, {"id": "h2", "text": t["h2"]},
+                       {"id": "h3", "text": t["h3"]}],
+        "panel_spec": {"size": 24, "min_personas": 12, "facets": facets, "query_text": t["seg"]},
+        "questions": [
+            {"id": "q1", "hypothesis_id": "h1", "kind": "LIKERT5", "text": t["q1"], "paraphrase": t["q1p"]},
+            {"id": "q2", "hypothesis_id": "h3", "kind": "CHOICE", "text": t["q2"], "paraphrase": t["q2p"],
+             "options": [*dict.fromkeys(labels), t["none"]]},
+            {"id": "q3", "hypothesis_id": "h2", "kind": "LIKERT5", "text": t["q3"], "paraphrase": t["q3p"]},
+            {"id": "q4", "hypothesis_id": "h2", "kind": "OPEN", "text": t["q4"], "paraphrase": t["q4p"]},
+        ],
+        "evidence_queries": [f"{study.get('title') or a} price Bangladesh", f"{a} vs {b} customer preference"],
+        "probes": [{"id": "p1", "hypothesis_id": "h3", "text": t["probe"]}],
+        "sensitivity": {"enabled": True, "variants": ["PARAPHRASE", "REORDER"]},
+        "estimate": {"calls": 0, "tokens": 0},
+    }
 
 
 def _is_reordered(inp: dict) -> bool:
