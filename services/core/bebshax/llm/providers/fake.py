@@ -7,6 +7,7 @@ failover and repair. Every call is logged in `.calls` so tests can count them.
 from __future__ import annotations
 
 import json
+import zlib
 from collections import deque
 from dataclasses import dataclass, field
 from typing import Any, Callable
@@ -52,7 +53,8 @@ class FakeProvider:
         step = self._script.popleft() if self._script else "ok"
         if isinstance(step, FailureKind):
             raise ProviderError(step, "scripted failure")
-        vecs = [[((hash(t) >> (4 * i)) & 0xF) / 15.0 for i in range(self.embed_dim)] for t in texts]
+        # crc32, not hash(): str hashes change between processes, and FAKE output must be stable.
+        vecs = [[((zlib.crc32(t.encode("utf-8")) >> (4 * i)) & 0xF) / 15.0 for i in range(self.embed_dim)] for t in texts]
         return EmbedResult(vectors=vecs, tokens_in=sum(len(t) for t in texts) // 4 + 1)
 
 
