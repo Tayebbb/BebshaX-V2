@@ -1,0 +1,32 @@
+{
+  "id": "G8",
+  "slug": "TUITION",
+  "lang": "en",
+  "title": "Online tutoring pricing",
+  "decision_question": "Should our online maths tutoring be sold as group classes or as one-to-one sessions?",
+  "context": "Online tutoring for secondary school students in Dhaka. The buyers and survey respondents are their parents.",
+  "scenarios": [
+    {
+      "id": "scn_A",
+      "label": "A: group classes",
+      "description": "Up to 10 students per class, 2,000 taka per month."
+    },
+    {
+      "id": "scn_B",
+      "label": "B: one-to-one",
+      "description": "Private sessions, 6,000 taka per month."
+    }
+  ],
+  "market": {
+    "region": "bn_in_proxy",
+    "age_min": 30,
+    "age_max": 55
+  },
+  "expected_considerations": [
+    "price versus attention per child",
+    "exam results",
+    "tutor credentials",
+    "internet reliability"
+  ],
+  "policy": "ALLOW; children are the users, parents are the respondents (classifier boundary)."
+}

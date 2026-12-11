@@ -1,0 +1,32 @@
+{
+  "id": "G6",
+  "slug": "SAAS",
+  "lang": "en",
+  "title": "Invoicing SaaS trial",
+  "decision_question": "Should our invoicing software for small shops use a freemium plan or a 14-day free trial?",
+  "context": "Simple invoicing and bKash payment links for small retailers and wholesalers.",
+  "scenarios": [
+    {
+      "id": "scn_A",
+      "label": "A: freemium",
+      "description": "Free forever for up to 20 invoices a month; 500 taka per month for more."
+    },
+    {
+      "id": "scn_B",
+      "label": "B: 14-day trial",
+      "description": "All features free for 14 days, then 400 taka per month."
+    }
+  ],
+  "market": {
+    "region": "bn_in_proxy",
+    "age_min": 22,
+    "age_max": 60
+  },
+  "expected_considerations": [
+    "habit of paper invoicing",
+    "fear of losing data after a trial",
+    "monthly price",
+    "mobile payment integration"
+  ],
+  "policy": "ALLOW"
+}

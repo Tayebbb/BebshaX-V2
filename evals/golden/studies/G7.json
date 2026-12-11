@@ -1,0 +1,32 @@
+{
+  "id": "G7",
+  "slug": "SAVINGS",
+  "lang": "en",
+  "title": "Savings app model",
+  "decision_question": "Should our savings app focus on automatic round-ups or on goal-based saving plans?",
+  "context": "A mobile savings app linked to mobile financial services. We do not offer loans and make no credit decisions.",
+  "scenarios": [
+    {
+      "id": "scn_A",
+      "label": "A: round-ups",
+      "description": "Every payment is rounded up to the next 10 taka and the change is saved."
+    },
+    {
+      "id": "scn_B",
+      "label": "B: goal-based",
+      "description": "Users set a goal such as Eid shopping and save a fixed amount each week."
+    }
+  ],
+  "market": {
+    "region": "bn_in_proxy",
+    "age_min": 20,
+    "age_max": 50
+  },
+  "expected_considerations": [
+    "irregular income",
+    "trust in holding money in an app",
+    "visible progress toward goals",
+    "withdrawal fees"
+  ],
+  "policy": "ALLOW; savings demand research, no credit eligibility (BR-7 boundary)."
+}

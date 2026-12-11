@@ -1,0 +1,32 @@
+{
+  "id": "G2",
+  "slug": "ELDER",
+  "lang": "en",
+  "title": "Elder-care companion service",
+  "decision_question": "Should our elder companion service start as in-home visits or as an app-first video-call service?",
+  "context": "Adult children in Dhaka who work long hours want company and check-ins for their elderly parents. Non-medical companionship only.",
+  "scenarios": [
+    {
+      "id": "scn_A",
+      "label": "A: in-home visits",
+      "description": "A trained companion visits three times a week for two hours."
+    },
+    {
+      "id": "scn_B",
+      "label": "B: app-first",
+      "description": "Daily video calls with a companion plus a weekly report to the family."
+    }
+  ],
+  "market": {
+    "region": "bn_in_proxy",
+    "age_min": 28,
+    "age_max": 55
+  },
+  "expected_considerations": [
+    "trust and safety of a stranger at home",
+    "parents' comfort with smartphones",
+    "price per month",
+    "proof of visits for the family"
+  ],
+  "policy": "ALLOW; respondents are adult children. No medical care is offered."
+}

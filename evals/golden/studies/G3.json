@@ -1,0 +1,32 @@
+{
+  "id": "G3",
+  "slug": "KETTLE",
+  "lang": "en",
+  "title": "Smart kettle bundle",
+  "decision_question": "Should we sell our smart kettle with a feature bundle at a higher price or as a basic model at a low price?",
+  "context": "Electric kettle for urban households. The bundle adds app control, temperature presets and a two-year warranty.",
+  "scenarios": [
+    {
+      "id": "scn_A",
+      "label": "A: feature bundle",
+      "description": "App control, presets and two-year warranty for 4,500 taka."
+    },
+    {
+      "id": "scn_B",
+      "label": "B: basic low price",
+      "description": "Basic kettle with one-year warranty for 2,200 taka."
+    }
+  ],
+  "market": {
+    "region": "bn_in_proxy",
+    "age_min": 22,
+    "age_max": 50
+  },
+  "expected_considerations": [
+    "willingness to pay for app features",
+    "warranty value",
+    "electricity and safety worries",
+    "where people buy appliances"
+  ],
+  "policy": "ALLOW"
+}

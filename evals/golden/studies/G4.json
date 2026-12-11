@@ -1,0 +1,32 @@
+{
+  "id": "G4",
+  "slug": "KITCHEN",
+  "lang": "en",
+  "title": "Cloud-kitchen lunch box",
+  "decision_question": "Should our Dhaka cloud-kitchen lunch box launch as a monthly subscription or as pay-per-meal?",
+  "context": "Lunch delivery for office workers in Gulshan and Motijheel. Home-style rice meals, delivered by 1 pm.",
+  "scenarios": [
+    {
+      "id": "scn_A",
+      "label": "A: monthly subscription",
+      "description": "22 lunches a month for 3,500 taka, paid in advance."
+    },
+    {
+      "id": "scn_B",
+      "label": "B: pay per meal",
+      "description": "150 taka per meal, order by 10 am the same day."
+    }
+  ],
+  "market": {
+    "region": "bn_in_proxy",
+    "age_min": 22,
+    "age_max": 45
+  },
+  "expected_considerations": [
+    "advance payment worries",
+    "hygiene and trust",
+    "price per meal",
+    "flexibility on days off"
+  ],
+  "policy": "ALLOW"
+}

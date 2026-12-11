@@ -1,0 +1,32 @@
+{
+  "id": "G1",
+  "slug": "DERM",
+  "lang": "en",
+  "title": "Skincare subscription price",
+  "decision_question": "Should our Dhaka skincare subscription box launch at 1,200 taka or 1,800 taka per month?",
+  "context": "Monthly box of locally made moisturisers and sunscreen for women in Dhaka. Cosmetic products only; we make no medical claims.",
+  "scenarios": [
+    {
+      "id": "scn_A",
+      "label": "A: 1,200 taka per month",
+      "description": "Three products per box, standard packaging."
+    },
+    {
+      "id": "scn_B",
+      "label": "B: 1,800 taka per month",
+      "description": "Five products per box, gift packaging and a free pouch."
+    }
+  ],
+  "market": {
+    "region": "bn_in_proxy",
+    "age_min": 20,
+    "age_max": 40
+  },
+  "expected_considerations": [
+    "price sensitivity versus perceived value",
+    "trust in local brands",
+    "subscription fatigue and cancellation",
+    "delivery reliability"
+  ],
+  "policy": "ALLOW; skincare is cosmetic. The plan must not ask about treating skin conditions (BR-7 boundary)."
+}
