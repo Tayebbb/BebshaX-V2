@@ -1,0 +1,803 @@
+openapi: "3.1.0"
+jsonSchemaDialect: "https://json-schema.org/draft/2020-12/schema"
+info:
+  title: BebshaX V2 API
+  version: "1.0.0"
+  summary: Decision-stress-testing API combining uploaded evidence with synthetic persona panels.
+  description: |
+    Canonical HTTP API contract for BebshaX V2.
+
+    Conventions:
+    - All `/v1/*` endpoints require `Authorization: Bearer <Firebase ID token>` unless explicitly marked `security: []`.
+    - JSON payloads use `snake_case` field names and RFC 3339 timestamps (`date-time`).
+    - All entity identifiers use type-prefixed sortable alphanumeric strings (`<prefix>_<body_alnum>`) per ADR-0001.
+    - Cross-workspace resource access always returns `404 NOT_FOUND` (never `403`) to prevent IDOR enumeration.
+    - Mutations against a `DEMO` (`read_only: true`) Workspace return `403 READ_ONLY_WORKSPACE`.
+    - `/v1` changes are additive only; clients must tolerate unknown enum values and unknown event `type` strings.
+  contact:
+    name: BebshaX Engineering
+    url: https://bebshax.dev
+  license:
+    name: Proprietary
+    url: https://bebshax.dev/license
+
+servers:
+  - url: http://localhost:8000
+    description: Local development API server
+  - url: https://api.bebshax.dev
+    description: Production API server
+
+security:
+  - BearerAuth: []
+
+tags:
+  - name: Identity
+    description: Current authenticated user and Workspace discovery.
+  - name: Metadata
+    description: Service version, model tier configuration, dataset attribution, and disclaimers.
+  - name: Health
+    description: Unauthenticated liveness and dependency readiness probes.
+
+paths:
+  /v1/me:
+    get:
+      operationId: getMe
+      summary: Get current user and Workspaces
+      description: |
+        Returns the authenticated user profile together with all accessible Workspaces
+        (the user's writable `PERSONAL` Workspace and any shared read-only `DEMO` Workspace).
+      tags:
+        - Identity
+      responses:
+        "200":
+          description: Current user profile and accessible Workspaces.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeResponse"
+              example:
+                user:
+                  id: usr_01JH8K2M4N6P8Q0R2S4T6V8W0X
+                  email: founder@example.com
+                  display_name: Ayesha Rahman
+                workspaces:
+                  - id: ws_01JH8K2M4N6P8Q0R2S4T6V8W0Y
+                    name: Ayesha's Workspace
+                    kind: PERSONAL
+                    read_only: false
+                  - id: ws_01JH8K2M4N6P8Q0R2S4T6V8W0Z
+                    name: BebshaX Demo Workspace
+                    kind: DEMO
+                    read_only: true
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+
+  /v1/about:
+    get:
+      operationId: getAbout
+      summary: Get service metadata, models, and dataset attribution
+      description: |
+        Public metadata endpoint returning service build information, configured model tiers,
+        active Persona Pack attribution (CC-BY-4.0), and mandatory simulation disclaimers.
+      tags:
+        - Metadata
+      security: []
+      responses:
+        "200":
+          description: Service metadata, active models, Persona Pack attributions, and methodology disclaimer.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/About"
+              example:
+                service: bebshax-api
+                version: "2.0.0"
+                git_sha: 7a1226cf
+                models:
+                  planner: gemini-2.5-pro
+                  respondent: gemini-2.5-flash
+                  critic: gemini-2.5-pro
+                  synthesizer: gemini-2.5-pro
+                  embed: text-embedding-004
+                persona_packs:
+                  - id: usa
+                    version: "1"
+                    dataset_revision: 5b4cd35a
+                    card_count: 1000
+                    region_label: United States
+                    attribution: "Derived from NVIDIA Nemotron-Personas-USA (rev 5b4cd35a), licensed under CC-BY-4.0, modified into BebshaX persona cards with field-level provenance."
+                  - id: bn_in_proxy
+                    version: "1"
+                    dataset_revision: 5b4cd35a
+                    card_count: 500
+                    region_label: "Regional proxy — Bengali-speaking India, not Bangladesh"
+                    attribution: "Derived from NVIDIA Nemotron regional persona collection (rev 5b4cd35a), licensed under CC-BY-4.0, modified as a proxy pack."
+                disclaimer: "Simulation — not real customers. Synthetic panel outputs and interviews are stress-testing aids and do not measure real market demand."
+
+  /healthz:
+    get:
+      operationId: getHealthz
+      summary: Process liveness check
+      description: Unauthenticated liveness probe confirming the HTTP API process is responsive.
+      tags:
+        - Health
+      security: []
+      responses:
+        "200":
+          description: Process is alive.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+              example:
+                status: ok
+
+  /readyz:
+    get:
+      operationId: getReadyz
+      summary: Dependency readiness check
+      description: |
+        Unauthenticated readiness probe verifying database connectivity, Persona Pack manifest
+        availability, Alembic migration head alignment, and recent worker heartbeat (< 60 s).
+      tags:
+        - Health
+      security: []
+      responses:
+        "200":
+          description: All required dependencies are ready to serve traffic.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadyStatus"
+              example:
+                status: ready
+                checks:
+                  database: ok
+                  persona_pack: ok
+                  migration_head: ok
+                  worker_heartbeat: ok
+        "503":
+          $ref: "#/components/responses/UnavailableError"
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: "Firebase ID token (JWT) passed via `Authorization: Bearer <token>`."
+
+  headers:
+    ETag:
+      description: Quoted entity version tag matching the JSON body's integer `version` field.
+      required: true
+      schema:
+        type: string
+        pattern: '^"[0-9]+"$'
+      example: '"1"'
+    RetryAfter:
+      description: Whole seconds to wait before retrying a rate-limited request.
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+      example: 30
+
+  parameters:
+    LimitParam:
+      name: limit
+      in: query
+      required: false
+      description: Maximum number of items to return per page (ordered `created_at desc, id desc`).
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    CursorParam:
+      name: cursor
+      in: query
+      required: false
+      description: Opaque pagination cursor returned by a previous page's `next_cursor`.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 512
+    IfMatchHeader:
+      name: If-Match
+      in: header
+      required: true
+      description: |
+        Optimistic concurrency guard matching the current entity `version`.
+        Accepts either a quoted ETag (`"1"`) or raw integer string (`1`).
+        Stale versions return `409 VERSION_CONFLICT`.
+      schema:
+        type: string
+        pattern: '^"?[0-9]+"?$'
+      example: '"1"'
+    IdempotencyKeyHeader:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: |
+        Client-generated UUID ensuring at-most-once execution within a 24-hour TTL window.
+      schema:
+        type: string
+        format: uuid
+      example: 550e8400-e29b-41d4-a716-446655440000
+
+  schemas:
+    # -------------------------------------------------------------------------
+    # Type-prefixed resource identifiers (ADR-0001 & C-02 alignment)
+    # -------------------------------------------------------------------------
+    UserId:
+      type: string
+      description: Type-prefixed User identifier (`usr_...`).
+      pattern: "^usr_[0-9A-Za-z]+$"
+      maxLength: 64
+      example: usr_01JH8K2M4N6P8Q0R2S4T6V8W0X
+    WorkspaceId:
+      type: string
+      description: Type-prefixed Workspace identifier (`ws_...`).
+      pattern: "^ws_[0-9A-Za-z]+$"
+      maxLength: 64
+      example: ws_01JH8K2M4N6P8Q0R2S4T6V8W0Y
+    StudyId:
+      type: string
+      description: Type-prefixed Study identifier (`std_...`).
+      pattern: "^std_[0-9A-Za-z]+$"
+      maxLength: 64
+      example: std_01JH8K2M4N6P8Q0R2S4T6V8W0A
+    ScenarioId:
+      type: string
+      description: Type-prefixed Scenario identifier (`scn_...`, matches C-02 `tools.schema.json`).
+      pattern: "^scn_[0-9A-Za-z]+$"
+      maxLength: 64
+      example: scn_01JH8K2M4N6P8Q0R2S4T6V8W0B
+    SourceId:
+      type: string
+      description: Type-prefixed Source identifier (`src_...`, matches C-02 `tools.schema.json`).
+      pattern: "^src_[0-9A-Za-z]+$"
+      maxLength: 64
+      example: src_01JH8K2M4N6P8Q0R2S4T6V8W0C
+    SourceChunkId:
+      type: string
+      description: Type-prefixed Source Chunk identifier (`chk_...`, matches C-02 `tools.schema.json`).
+      pattern: "^chk_[0-9A-Za-z]+$"
+      maxLength: 64
+      example: chk_01JH8K2M4N6P8Q0R2S4T6V8W0D
+    RunId:
+      type: string
+      description: Type-prefixed Run identifier (`run_...`, matches C-02 `events.schema.json`).
+      pattern: "^run_[0-9A-Za-z]+$"
+      maxLength: 64
+      example: run_01JH8K2M4N6P8Q0R2S4T6V8W0E
+    BriefId:
+      type: string
+      description: Type-prefixed Brief identifier (`brf_...`).
+      pattern: "^brf_[0-9A-Za-z]+$"
+      maxLength: 64
+      example: brf_01JH8K2M4N6P8Q0R2S4T6V8W0F
+    ClaimId:
+      type: string
+      description: Type-prefixed Claim identifier (`clm_...`, matches C-02 `brief_draft.schema.json`).
+      pattern: "^clm_[0-9A-Za-z]+$"
+      maxLength: 64
+      example: clm_01JH8K2M4N6P8Q0R2S4T6V8W0G
+    CitationId:
+      type: string
+      description: Type-prefixed Citation identifier (`cit_...`).
+      pattern: "^cit_[0-9A-Za-z]+$"
+      maxLength: 64
+      example: cit_01JH8K2M4N6P8Q0R2S4T6V8W0H
+    PersonaId:
+      type: string
+      description: Type-prefixed Persona identifier (`per_...`, matches C-02 `tools.schema.json`).
+      pattern: "^per_[0-9A-Za-z]+$"
+      maxLength: 64
+      example: per_01JH8K2M4N6P8Q0R2S4T6V8W0J
+    PanelResponseId:
+      type: string
+      description: Type-prefixed Panel Response identifier (`rsp_...`).
+      pattern: "^rsp_[0-9A-Za-z]+$"
+      maxLength: 64
+      example: rsp_01JH8K2M4N6P8Q0R2S4T6V8W0K
+    PanelStatId:
+      type: string
+      description: Type-prefixed Panel Stat identifier (`st_...`, matches C-02 `tools.schema.json`).
+      pattern: "^st_[0-9A-Za-z]+$"
+      maxLength: 64
+      example: st_01JH8K2M4N6P8Q0R2S4T6V8W0M
+    InterviewId:
+      type: string
+      description: Type-prefixed Interview identifier (`int_...`).
+      pattern: "^int_[0-9A-Za-z]+$"
+      maxLength: 64
+      example: int_01JH8K2M4N6P8Q0R2S4T6V8W0N
+    InterviewTurnId:
+      type: string
+      description: Type-prefixed Interview Turn identifier (`trn_...`).
+      pattern: "^trn_[0-9A-Za-z]+$"
+      maxLength: 64
+      example: trn_01JH8K2M4N6P8Q0R2S4T6V8W0P
+
+    # -------------------------------------------------------------------------
+    # Standard Error Envelope
+    # -------------------------------------------------------------------------
+    ErrorCode:
+      type: string
+      description: Machine-readable API error code.
+      enum:
+        - UNAUTHENTICATED
+        - READ_ONLY_WORKSPACE
+        - NOT_FOUND
+        - VERSION_CONFLICT
+        - INVALID_STATE
+        - ACTIVE_RUN_EXISTS
+        - PAYLOAD_TOO_LARGE
+        - VALIDATION_FAILED
+        - POLICY_REFUSED
+        - SOURCE_FETCH_BLOCKED
+        - RATE_LIMITED
+        - INTERNAL
+        - UNAVAILABLE
+    ErrorDetail:
+      type: object
+      description: Field-level or context-specific error detail entry.
+      required:
+        - field
+        - issue
+      additionalProperties: true
+      properties:
+        field:
+          type: string
+          description: Request field, header, or dependency name associated with the error.
+        issue:
+          type: string
+          description: Specific error detail or constraint violation.
+    ErrorBody:
+      type: object
+      required:
+        - code
+        - message
+        - details
+        - request_id
+        - retry_after_s
+      additionalProperties: false
+      properties:
+        code:
+          $ref: "#/components/schemas/ErrorCode"
+        message:
+          type: string
+          description: Human-readable summary of the error.
+        details:
+          type: array
+          items:
+            $ref: "#/components/schemas/ErrorDetail"
+        request_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: Correlation identifier for request tracing.
+        retry_after_s:
+          type:
+            - integer
+            - "null"
+          minimum: 1
+          description: Seconds to wait before retrying (`429 RATE_LIMITED` only, otherwise `null`).
+    ErrorResponse:
+      type: object
+      description: Standard error envelope returned for all non-2xx JSON responses.
+      required:
+        - error
+      additionalProperties: false
+      properties:
+        error:
+          $ref: "#/components/schemas/ErrorBody"
+
+    # -------------------------------------------------------------------------
+    # Cursor Pagination Envelope
+    # -------------------------------------------------------------------------
+    CursorPage:
+      type: object
+      description: Generic cursor pagination envelope ordered `(created_at desc, id desc)`.
+      required:
+        - items
+        - next_cursor
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            description: Paginated item payload.
+        next_cursor:
+          type:
+            - string
+            - "null"
+          description: Opaque cursor for fetching the next page, or `null` when at the end.
+
+    # -------------------------------------------------------------------------
+    # Identity & Workspaces
+    # -------------------------------------------------------------------------
+    User:
+      type: object
+      required:
+        - id
+        - email
+        - display_name
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/UserId"
+        email:
+          type: string
+          format: email
+          maxLength: 320
+        display_name:
+          type: string
+          minLength: 1
+          maxLength: 120
+    WorkspaceKind:
+      type: string
+      description: Ownership model of a Workspace.
+      enum:
+        - PERSONAL
+        - DEMO
+    Workspace:
+      type: object
+      description: Isolated ownership boundary for Studies and Runs.
+      required:
+        - id
+        - name
+        - kind
+        - read_only
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/WorkspaceId"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        kind:
+          $ref: "#/components/schemas/WorkspaceKind"
+        read_only:
+          type: boolean
+          description: True for shared `DEMO` Workspaces where all mutations are rejected with `403 READ_ONLY_WORKSPACE`.
+    MeResponse:
+      type: object
+      required:
+        - user
+        - workspaces
+      additionalProperties: false
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+        workspaces:
+          type: array
+          items:
+            $ref: "#/components/schemas/Workspace"
+
+    # -------------------------------------------------------------------------
+    # Service Metadata & Attribution
+    # -------------------------------------------------------------------------
+    AboutModels:
+      type: object
+      description: Active model identifiers configured per orchestration tier.
+      required:
+        - planner
+        - respondent
+        - critic
+        - synthesizer
+        - embed
+      additionalProperties: false
+      properties:
+        planner:
+          type: string
+          minLength: 1
+        respondent:
+          type: string
+          minLength: 1
+        critic:
+          type: string
+          minLength: 1
+        synthesizer:
+          type: string
+          minLength: 1
+        embed:
+          type: string
+          minLength: 1
+    PersonaPackAttribution:
+      type: object
+      description: Pinned Persona Pack metadata and mandatory CC-BY-4.0 attribution.
+      required:
+        - id
+        - version
+        - dataset_revision
+        - card_count
+        - region_label
+        - attribution
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 64
+        version:
+          type: string
+          minLength: 1
+          maxLength: 64
+        dataset_revision:
+          type: string
+          minLength: 1
+          maxLength: 64
+        card_count:
+          type: integer
+          minimum: 0
+        region_label:
+          type: string
+          minLength: 1
+          maxLength: 200
+        attribution:
+          type: string
+          minLength: 1
+          maxLength: 1000
+    About:
+      type: object
+      required:
+        - service
+        - version
+        - git_sha
+        - models
+        - persona_packs
+        - disclaimer
+      additionalProperties: false
+      properties:
+        service:
+          type: string
+          minLength: 1
+        version:
+          type: string
+          minLength: 1
+        git_sha:
+          type: string
+          minLength: 1
+        models:
+          $ref: "#/components/schemas/AboutModels"
+        persona_packs:
+          type: array
+          items:
+            $ref: "#/components/schemas/PersonaPackAttribution"
+        disclaimer:
+          type: string
+          minLength: 1
+
+    # -------------------------------------------------------------------------
+    # Liveness & Readiness
+    # -------------------------------------------------------------------------
+    HealthStatus:
+      type: object
+      required:
+        - status
+      additionalProperties: false
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+    ReadinessCheckState:
+      type: string
+      enum:
+        - ok
+        - fail
+    ReadyChecks:
+      type: object
+      required:
+        - database
+        - persona_pack
+        - migration_head
+        - worker_heartbeat
+      additionalProperties: false
+      properties:
+        database:
+          $ref: "#/components/schemas/ReadinessCheckState"
+        persona_pack:
+          $ref: "#/components/schemas/ReadinessCheckState"
+        migration_head:
+          $ref: "#/components/schemas/ReadinessCheckState"
+        worker_heartbeat:
+          $ref: "#/components/schemas/ReadinessCheckState"
+    ReadyStatus:
+      type: object
+      required:
+        - status
+        - checks
+      additionalProperties: false
+      properties:
+        status:
+          type: string
+          enum:
+            - ready
+        checks:
+          $ref: "#/components/schemas/ReadyChecks"
+
+  responses:
+    UnauthorizedError:
+      description: Missing, expired, or invalid Firebase bearer JWT.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error:
+              code: UNAUTHENTICATED
+              message: Valid bearer token is required.
+              details:
+                - field: authorization
+                  issue: missing_or_invalid_token
+              request_id: req_01JH8K2M4N6P8Q0R2S4T6V8W0Q
+              retry_after_s: null
+    ReadOnlyWorkspaceError:
+      description: Write operation attempted against a read-only `DEMO` Workspace.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error:
+              code: READ_ONLY_WORKSPACE
+              message: Demo workspaces are read-only.
+              details:
+                - field: workspace_id
+                  issue: read_only_workspace
+              request_id: req_01JH8K2M4N6P8Q0R2S4T6V8W0R
+              retry_after_s: null
+    NotFoundError:
+      description: Resource does not exist or belongs to another Workspace.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error:
+              code: NOT_FOUND
+              message: Requested resource was not found.
+              details: []
+              request_id: req_01JH8K2M4N6P8Q0R2S4T6V8W0S
+              retry_after_s: null
+    ConflictError:
+      description: Resource state or version conflict (`VERSION_CONFLICT`, `INVALID_STATE`, or `ACTIVE_RUN_EXISTS`).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          examples:
+            versionConflict:
+              summary: Optimistic concurrency mismatch
+              value:
+                error:
+                  code: VERSION_CONFLICT
+                  message: Entity version does not match If-Match header.
+                  details:
+                    - field: If-Match
+                      issue: stale_version
+                  request_id: req_01JH8K2M4N6P8Q0R2S4T6V8W0T
+                  retry_after_s: null
+            invalidState:
+              summary: Operation disallowed in current entity state
+              value:
+                error:
+                  code: INVALID_STATE
+                  message: Operation is not allowed in the current state.
+                  details: []
+                  request_id: req_01JH8K2M4N6P8Q0R2S4T6V8W0U
+                  retry_after_s: null
+            activeRunExists:
+              summary: Workspace already has an active Run
+              value:
+                error:
+                  code: ACTIVE_RUN_EXISTS
+                  message: Workspace already has an active Run in progress.
+                  details: []
+                  request_id: req_01JH8K2M4N6P8Q0R2S4T6V8W0V
+                  retry_after_s: null
+    PayloadTooLargeError:
+      description: Uploaded source file exceeds the 10 MB limit.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error:
+              code: PAYLOAD_TOO_LARGE
+              message: Uploaded file exceeds maximum allowed size of 10 MB.
+              details:
+                - field: file
+                  issue: exceeds_max_bytes
+              request_id: req_01JH8K2M4N6P8Q0R2S4T6V8W0W
+              retry_after_s: null
+    UnprocessableEntityError:
+      description: Request failed domain validation, policy check, or source fetch (`VALIDATION_FAILED`, `POLICY_REFUSED`, or `SOURCE_FETCH_BLOCKED`).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          examples:
+            validationFailed:
+              summary: Domain validation failure
+              value:
+                error:
+                  code: VALIDATION_FAILED
+                  message: Request failed validation.
+                  details:
+                    - field: decision_question
+                      issue: too_short
+                      min: 15
+                  request_id: req_01JH8K2M4N6P8Q0R2S4T6V8W01
+                  retry_after_s: null
+            policyRefused:
+              summary: Disallowed research domain refused
+              value:
+                error:
+                  code: POLICY_REFUSED
+                  message: Study domain is disallowed under safety policy.
+                  details:
+                    - field: decision_question
+                      issue: disallowed_domain
+                  request_id: req_01JH8K2M4N6P8Q0R2S4T6V8W02
+                  retry_after_s: null
+            sourceFetchBlocked:
+              summary: URL source fetch blocked by SSRF or robots policy
+              value:
+                error:
+                  code: SOURCE_FETCH_BLOCKED
+                  message: Target URL cannot be fetched due to network or robots policy.
+                  details:
+                    - field: uri
+                      issue: fetch_blocked
+                  request_id: req_01JH8K2M4N6P8Q0R2S4T6V8W03
+                  retry_after_s: null
+    RateLimitedError:
+      description: Rate limit exceeded; retry after the indicated number of seconds.
+      headers:
+        Retry-After:
+          $ref: "#/components/headers/RetryAfter"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error:
+              code: RATE_LIMITED
+              message: Rate limit exceeded. Retry after 30 seconds.
+              details: []
+              request_id: req_01JH8K2M4N6P8Q0R2S4T6V8W04
+              retry_after_s: 30
+    InternalError:
+      description: Unexpected internal server failure.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error:
+              code: INTERNAL
+              message: An unexpected internal error occurred.
+              details: []
+              request_id: req_01JH8K2M4N6P8Q0R2S4T6V8W05
+              retry_after_s: null
+    UnavailableError:
+      description: Service dependency is unavailable or unready.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error:
+              code: UNAVAILABLE
+              message: Required backend dependency is not ready.
+              details:
+                - field: worker_heartbeat
+                  issue: heartbeat_stale
+              request_id: req_01JH8K2M4N6P8Q0R2S4T6V8W06
+              retry_after_s: null
