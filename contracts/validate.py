@@ -82,6 +82,13 @@ def plan_rules(plan) -> list[str]:
     return out
 
 
+def policy_rules(verdict) -> list[str]:
+    allow, none = verdict["decision"] == "ALLOW", verdict["category"] == "NONE"
+    if allow != none:
+        return ["ALLOW must carry category NONE, and REFUSE must name a BR-7 category"]
+    return []
+
+
 def response_rules(resp, plan) -> list[str]:
     out = []
     qs = {q["id"]: q for q in plan["questions"]}
@@ -209,6 +216,12 @@ def main() -> int:
         semantic("critique.json", critique_rules(crit, drafts), False)
 
     schema_check(validator("agent/brief_draft.schema.json"), load(agent / "brief_draft.bn.json"), "brief_draft.bn.json")
+
+    pv = validator("agent/policy_verdict.schema.json")
+    for path in sorted(agent.glob("policy_verdict.*.json")):
+        v = load(path)
+        if schema_check(pv, v, path.name):
+            semantic(path.name, policy_rules(v), ".invalid_" in path.name)
 
     tools = load(FIX / "tools" / "examples.json")
     tool_names = ["search_evidence", "select_personas", "compute_stats", "compute_robustness", "resolve_citation"]

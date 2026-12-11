@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bebshax.dev/contracts/agent/policy_verdict.schema.json",
+  "title": "PolicyVerdict",
+  "description": "Guard classifier output for studies the BR-7 prefilter marks ambiguous (05 §2). Semantic rule (checked server-side, see contracts/README.md): ALLOW carries category NONE and REFUSE names a BR-7 category. The reason is for logs only: users see fixed catalog text per category.",
+  "type": "object",
+  "required": ["decision", "category", "reason"],
+  "additionalProperties": false,
+  "properties": {
+    "decision": { "enum": ["ALLOW", "REFUSE"] },
+    "category": { "enum": ["NONE", "MEDICAL", "CREDIT", "POLITICAL", "INDIVIDUAL", "MINORS"] },
+    "reason": { "type": "string", "minLength": 3, "maxLength": 300 }
+  }
+}
