@@ -703,7 +703,7 @@ paths:
                     mode: LIVE
                     status: AWAITING_APPROVAL
                     seed: 42
-                    plan:
+                    plan: &research_plan_example
                       hypotheses:
                         - id: h1
                           text: Working parents prefer a 450 BDT weekly kit over a 600 BDT premium tier.
@@ -865,59 +865,7 @@ paths:
               $ref: "#/components/schemas/RunApproveRequest"
             example:
               plan_version: 1
-              plan:
-                hypotheses:
-                  - id: h1
-                    text: Working parents prefer a 450 BDT weekly kit over a 600 BDT premium tier.
-                  - id: h2
-                    text: Hygiene trust concerns outweigh price sensitivity among dual-income households.
-                panel_spec:
-                  size: 24
-                  min_personas: 12
-                  facets:
-                    region: US
-                    age_min: 25
-                    age_max: 45
-                    occupation_keywords:
-                      - teacher
-                      - nurse
-                      - engineer
-                  query_text: Working parents balancing weekday dinner preparation and budget
-                questions:
-                  - id: q1
-                    hypothesis_id: h1
-                    text: How interested are you in trying this weekly meal-kit? (1 = Not at all, 5 = Very)
-                    kind: LIKERT5
-                    paraphrase: On a 1-5 scale, how likely are you to subscribe to this weekly meal-kit?
-                  - id: q2
-                    hypothesis_id: h1
-                    text: Which weekly meal-kit option best fits your household?
-                    kind: CHOICE
-                    options:
-                      - "A: 450"
-                      - "B: 600"
-                      - Neither
-                    paraphrase: Between the two weekly meal-kit tiers, which would you choose?
-                  - id: q3
-                    hypothesis_id: h2
-                    text: What is your primary hesitation before ordering a prepared meal-kit?
-                    kind: OPEN
-                    paraphrase: What single concern would hold you back from trying this service?
-                evidence_queries:
-                  - working parent meal kit subscription retention
-                  - prepared meal hygiene trust survey
-                probes:
-                  - id: p1
-                    hypothesis_id: h2
-                    text: What food safety guarantees would make you comfortable subscribing?
-                sensitivity:
-                  enabled: true
-                  variants:
-                    - PARAPHRASE
-                    - REORDER
-                estimate:
-                  calls: 156
-                  tokens: 412000
+              plan: *research_plan_example
       responses:
         "202":
           description: Plan approved and Run queued for execution with incremented `version` and `ETag`.
@@ -935,59 +883,7 @@ paths:
                 mode: LIVE
                 status: QUEUED
                 seed: 42
-                plan:
-                  hypotheses:
-                    - id: h1
-                      text: Working parents prefer a 450 BDT weekly kit over a 600 BDT premium tier.
-                    - id: h2
-                      text: Hygiene trust concerns outweigh price sensitivity among dual-income households.
-                  panel_spec:
-                    size: 24
-                    min_personas: 12
-                    facets:
-                      region: US
-                      age_min: 25
-                      age_max: 45
-                      occupation_keywords:
-                        - teacher
-                        - nurse
-                        - engineer
-                    query_text: Working parents balancing weekday dinner preparation and budget
-                  questions:
-                    - id: q1
-                      hypothesis_id: h1
-                      text: How interested are you in trying this weekly meal-kit? (1 = Not at all, 5 = Very)
-                      kind: LIKERT5
-                      paraphrase: On a 1-5 scale, how likely are you to subscribe to this weekly meal-kit?
-                    - id: q2
-                      hypothesis_id: h1
-                      text: Which weekly meal-kit option best fits your household?
-                      kind: CHOICE
-                      options:
-                        - "A: 450"
-                        - "B: 600"
-                        - Neither
-                      paraphrase: Between the two weekly meal-kit tiers, which would you choose?
-                    - id: q3
-                      hypothesis_id: h2
-                      text: What is your primary hesitation before ordering a prepared meal-kit?
-                      kind: OPEN
-                      paraphrase: What single concern would hold you back from trying this service?
-                  evidence_queries:
-                    - working parent meal kit subscription retention
-                    - prepared meal hygiene trust survey
-                  probes:
-                    - id: p1
-                      hypothesis_id: h2
-                      text: What food safety guarantees would make you comfortable subscribing?
-                  sensitivity:
-                    enabled: true
-                    variants:
-                      - PARAPHRASE
-                      - REORDER
-                  estimate:
-                    calls: 156
-                    tokens: 412000
+                plan: *research_plan_example
                 plan_version: 1
                 budget:
                   max_usd: 5
@@ -1065,7 +961,7 @@ paths:
                 mode: LIVE
                 status: RUNNING
                 seed: 42
-                plan: null
+                plan: *research_plan_example
                 plan_version: 1
                 budget:
                   max_usd: 5
@@ -1307,8 +1203,6 @@ paths:
           $ref: "#/components/responses/UnauthorizedError"
         "404":
           $ref: "#/components/responses/NotFoundError"
-        "500":
-          $ref: "#/components/responses/InternalError"
 
   /v1/runs/{id}/brief.md:
     parameters:
@@ -1347,8 +1241,6 @@ paths:
           $ref: "#/components/responses/UnauthorizedError"
         "404":
           $ref: "#/components/responses/NotFoundError"
-        "500":
-          $ref: "#/components/responses/InternalError"
 
   /v1/runs/{id}/claims:
     parameters:
@@ -1401,8 +1293,6 @@ paths:
           $ref: "#/components/responses/UnauthorizedError"
         "404":
           $ref: "#/components/responses/NotFoundError"
-        "500":
-          $ref: "#/components/responses/InternalError"
 
   /v1/claims/{id}:
     parameters:
@@ -1449,8 +1339,6 @@ paths:
           $ref: "#/components/responses/UnauthorizedError"
         "404":
           $ref: "#/components/responses/NotFoundError"
-        "500":
-          $ref: "#/components/responses/InternalError"
 
   /v1/runs/{id}/panel:
     parameters:
@@ -1508,8 +1396,6 @@ paths:
           $ref: "#/components/responses/UnauthorizedError"
         "404":
           $ref: "#/components/responses/NotFoundError"
-        "500":
-          $ref: "#/components/responses/InternalError"
 
   /v1/runs/{id}/panel/stats:
     parameters:
@@ -1561,8 +1447,6 @@ paths:
           $ref: "#/components/responses/UnauthorizedError"
         "404":
           $ref: "#/components/responses/NotFoundError"
-        "500":
-          $ref: "#/components/responses/InternalError"
 
   /v1/runs/{id}/panel/responses:
     parameters:
@@ -1611,8 +1495,6 @@ paths:
           $ref: "#/components/responses/UnauthorizedError"
         "404":
           $ref: "#/components/responses/NotFoundError"
-        "500":
-          $ref: "#/components/responses/InternalError"
 
   /v1/runs/{id}/personas/{pid}/interviews:
     parameters:
@@ -1670,8 +1552,6 @@ paths:
           $ref: "#/components/responses/ConflictError"
         "422":
           $ref: "#/components/responses/UnprocessableEntityError"
-        "500":
-          $ref: "#/components/responses/InternalError"
 
   /v1/interviews/{iid}/turns:
     parameters:
@@ -1724,8 +1604,6 @@ paths:
           $ref: "#/components/responses/UnprocessableEntityError"
         "429":
           $ref: "#/components/responses/RateLimitedError"
-        "500":
-          $ref: "#/components/responses/InternalError"
 
   /v1/about:
     get:
@@ -2720,7 +2598,7 @@ components:
       type: object
       description: Optional budget caps for a Run (defaults to $5 USD per Study Run).
       additionalProperties: false
-      properties:
+      properties: &budget_cap_properties
         max_usd:
           type: number
           exclusiveMinimum: 0
@@ -2734,6 +2612,15 @@ components:
           type: integer
           minimum: 1000
           description: Maximum combined input/output tokens for the Run.
+    RunBudget:
+      type: object
+      description: Resolved budget caps enforced for a Run snapshot.
+      required:
+        - max_usd
+        - max_calls
+        - max_tokens
+      additionalProperties: false
+      properties: *budget_cap_properties
     RunUsage:
       type: object
       description: Cumulative metered LLM/tool consumption for a Run.
@@ -2782,143 +2669,94 @@ components:
           type: integer
           minimum: 1
           description: Monotonic plan version being approved (matches `plan.ready` event).
+    RunCoreFields:
+      type: object
+      description: Core Run metadata and execution fields shared across `RunSummary` and `Run` snapshots.
+      required:
+        - id
+        - study_id
+        - workspace_id
+        - mode
+        - status
+        - seed
+        - plan_version
+        - usage
+        - degraded
+        - failure
+        - cancel_requested
+        - replayed_from_run_id
+        - last_seq
+        - version
+        - created_at
+        - updated_at
+      properties:
+        id:
+          $ref: "#/components/schemas/RunId"
+        study_id:
+          $ref: "#/components/schemas/StudyId"
+        workspace_id:
+          $ref: "#/components/schemas/WorkspaceId"
+        mode:
+          $ref: "#/components/schemas/RunMode"
+        status:
+          $ref: "#/components/schemas/RunStatus"
+        seed:
+          type: integer
+        plan_version:
+          type: integer
+          minimum: 0
+        usage:
+          $ref: "#/components/schemas/RunUsage"
+        degraded:
+          type: boolean
+        failure:
+          anyOf:
+            - $ref: "#/components/schemas/RunFailure"
+            - type: "null"
+        cancel_requested:
+          type: boolean
+        replayed_from_run_id:
+          anyOf:
+            - $ref: "#/components/schemas/RunId"
+            - type: "null"
+        last_seq:
+          type: integer
+          minimum: 0
+        version:
+          type: integer
+          minimum: 1
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
     Run:
       type: object
       description: Complete Run execution snapshot including plan, usage, node states, and concurrency `version`.
-      required:
-        - id
-        - study_id
-        - workspace_id
-        - mode
-        - status
-        - seed
-        - plan
-        - plan_version
-        - budget
-        - usage
-        - node_states
-        - degraded
-        - failure
-        - cancel_requested
-        - replayed_from_run_id
-        - last_seq
-        - version
-        - created_at
-        - updated_at
-      additionalProperties: false
-      properties:
-        id:
-          $ref: "#/components/schemas/RunId"
-        study_id:
-          $ref: "#/components/schemas/StudyId"
-        workspace_id:
-          $ref: "#/components/schemas/WorkspaceId"
-        mode:
-          $ref: "#/components/schemas/RunMode"
-        status:
-          $ref: "#/components/schemas/RunStatus"
-        seed:
-          type: integer
-        plan:
-          anyOf:
-            - $ref: "#/components/schemas/ResearchPlan"
-            - type: "null"
-        plan_version:
-          type: integer
-          minimum: 0
-        budget:
-          $ref: "#/components/schemas/BudgetOverride"
-        usage:
-          $ref: "#/components/schemas/RunUsage"
-        node_states:
-          $ref: "#/components/schemas/NodeStateMap"
-        degraded:
-          type: boolean
-        failure:
-          anyOf:
-            - $ref: "#/components/schemas/RunFailure"
-            - type: "null"
-        cancel_requested:
-          type: boolean
-        replayed_from_run_id:
-          anyOf:
-            - $ref: "#/components/schemas/RunId"
-            - type: "null"
-        last_seq:
-          type: integer
-          minimum: 0
-        version:
-          type: integer
-          minimum: 1
-        created_at:
-          type: string
-          format: date-time
-        updated_at:
-          type: string
-          format: date-time
+      allOf:
+        - $ref: "#/components/schemas/RunCoreFields"
+        - type: object
+          required:
+            - plan
+            - budget
+            - node_states
+          properties:
+            plan:
+              anyOf:
+                - $ref: "#/components/schemas/ResearchPlan"
+                - type: "null"
+            budget:
+              $ref: "#/components/schemas/RunBudget"
+            node_states:
+              $ref: "#/components/schemas/NodeStateMap"
+      unevaluatedProperties: false
     RunSummary:
       type: object
       description: Compact Run summary returned when listing Runs for a Study.
-      required:
-        - id
-        - study_id
-        - workspace_id
-        - mode
-        - status
-        - seed
-        - plan_version
-        - usage
-        - degraded
-        - failure
-        - cancel_requested
-        - replayed_from_run_id
-        - last_seq
-        - version
-        - created_at
-        - updated_at
-      additionalProperties: false
-      properties:
-        id:
-          $ref: "#/components/schemas/RunId"
-        study_id:
-          $ref: "#/components/schemas/StudyId"
-        workspace_id:
-          $ref: "#/components/schemas/WorkspaceId"
-        mode:
-          $ref: "#/components/schemas/RunMode"
-        status:
-          $ref: "#/components/schemas/RunStatus"
-        seed:
-          type: integer
-        plan_version:
-          type: integer
-          minimum: 0
-        usage:
-          $ref: "#/components/schemas/RunUsage"
-        degraded:
-          type: boolean
-        failure:
-          anyOf:
-            - $ref: "#/components/schemas/RunFailure"
-            - type: "null"
-        cancel_requested:
-          type: boolean
-        replayed_from_run_id:
-          anyOf:
-            - $ref: "#/components/schemas/RunId"
-            - type: "null"
-        last_seq:
-          type: integer
-          minimum: 0
-        version:
-          type: integer
-          minimum: 1
-        created_at:
-          type: string
-          format: date-time
-        updated_at:
-          type: string
-          format: date-time
+      allOf:
+        - $ref: "#/components/schemas/RunCoreFields"
+      unevaluatedProperties: false
     RunSummaryPage:
       description: Cursor-paginated page of Run summaries.
       allOf:
@@ -3027,9 +2865,9 @@ components:
         published_at:
           type: string
           format: date-time
-    Claim:
+    ClaimCoreFields:
       type: object
-      description: Atomic assertion produced during a Run with verification support and optional robustness verdict.
+      description: Core atomic Claim fields shared between `Claim` and `ClaimDetail`.
       required:
         - id
         - run_id
@@ -3040,7 +2878,6 @@ components:
         - robustness
         - node
         - created_at
-      additionalProperties: false
       properties:
         id:
           $ref: "#/components/schemas/ClaimId"
@@ -3070,6 +2907,12 @@ components:
         created_at:
           type: string
           format: date-time
+    Claim:
+      type: object
+      description: Atomic assertion produced during a Run with verification support and optional robustness verdict.
+      allOf:
+        - $ref: "#/components/schemas/ClaimCoreFields"
+      unevaluatedProperties: false
     ClaimPage:
       description: Cursor-paginated page of Claims.
       allOf:
@@ -3097,9 +2940,10 @@ components:
         target_kind:
           $ref: "#/components/schemas/CitationTargetKind"
         target_id:
-          type: string
-          minLength: 1
-          maxLength: 64
+          anyOf:
+            - $ref: "#/components/schemas/SourceChunkId"
+            - $ref: "#/components/schemas/PanelStatId"
+            - $ref: "#/components/schemas/PanelResponseId"
         quote:
           type:
             - string
@@ -3138,51 +2982,17 @@ components:
     ClaimDetail:
       type: object
       description: Claim representation augmented with its resolved Citation records.
-      required:
-        - id
-        - run_id
-        - type
-        - section
-        - text
-        - support
-        - robustness
-        - node
-        - created_at
-        - citations
-      additionalProperties: false
-      properties:
-        id:
-          $ref: "#/components/schemas/ClaimId"
-        run_id:
-          $ref: "#/components/schemas/RunId"
-        type:
-          $ref: "#/components/schemas/ClaimType"
-        section:
-          $ref: "#/components/schemas/BriefSectionKey"
-        hypothesis_id:
-          type:
-            - string
-            - "null"
-          pattern: "^h[0-9]{1,2}$"
-        text:
-          type: string
-          minLength: 5
-          maxLength: 600
-        support:
-          $ref: "#/components/schemas/ClaimSupport"
-        robustness:
-          anyOf:
-            - $ref: "#/components/schemas/RobustnessVerdict"
-            - type: "null"
-        node:
-          $ref: "#/components/schemas/NodeName"
-        created_at:
-          type: string
-          format: date-time
-        citations:
-          type: array
-          items:
-            $ref: "#/components/schemas/ResolvedCitation"
+      allOf:
+        - $ref: "#/components/schemas/ClaimCoreFields"
+        - type: object
+          required:
+            - citations
+          properties:
+            citations:
+              type: array
+              items:
+                $ref: "#/components/schemas/ResolvedCitation"
+      unevaluatedProperties: false
 
     # -------------------------------------------------------------------------
     # Panel Members, Stats & Responses
