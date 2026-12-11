@@ -19,6 +19,7 @@ from ..runtime import Deps, RunCancelled, ValidationFailed, _safe_summary, class
 from ..state import ResearchState
 from ..validation import plan_errors, plan_quality_errors, schema, schema_errors
 from ._llm import request
+from .evidence import MAX_DECISIONS
 from .guard import screen_or_refuse
 
 TOKENS_PER_CALL = 2500  # rough planning figure for the estimate shown before approval
@@ -29,7 +30,8 @@ def estimate(plan: dict, n_scenarios: int) -> dict:
     """Server-side estimate of model calls and tokens (the model's own numbers are ignored)."""
     panel = plan["panel_spec"]["size"] * n_scenarios
     variants = len(RUNNABLE_VARIANTS & set(plan["sensitivity"]["variants"])) if plan["sensitivity"]["enabled"] else 0
-    calls = 1 + 1 + panel * (1 + variants) + 1 + 1  # planner, evidence, panel (+ sweep), critic, synthesizer
+    evidence = MAX_DECISIONS + 1  # search decisions + extraction (AI-05)
+    calls = 1 + evidence + panel * (1 + variants) + 1 + 1  # planner, evidence, panel (+ sweep), critic, synthesizer
     return {"calls": calls, "tokens": calls * TOKENS_PER_CALL}
 
 
