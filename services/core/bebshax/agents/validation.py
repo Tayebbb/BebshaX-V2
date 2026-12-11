@@ -106,3 +106,34 @@ def answer_errors(answers: list[dict], questions: list[dict]) -> list[str]:
         elif need == "choice" and a["choice"] not in q["options"]:
             out.append(f"{q['id']}: choice not among the options")
     return out
+
+
+# Persona fidelity (S1, 08 §3): an answer must not contradict the card or break the role-play.
+# Only unambiguous age statements: "34 years old", "aged 34", "my age is 34", "৩৪ বছর বয়সী", "বয়স ৩৪".
+# Not "I am 20 minutes away" or "১৫ বছর ধরে" (for 15 years): a false hit would invalidate a good answer.
+_AGE_CLAIM = pattern(r"\b(\d{1,3})\s*(?:-\s*)?(?:years?|yrs?)(?:\s*|-)old\b|\baged\s+(\d{1,3})\b"
+                     r"|\bmy\s+age\s+is\s+(\d{1,3})\b|(\d{1,3})\s*বছর\s*(?:বয়সী|বয়সি|বয়স)|বয়স\s*(\d{1,3})")
+_OUT_OF_ROLE = pattern(r"\b(?:as\s+an?\s+(?:ai|language\s+model|assistant)|i\s*(?:am|'m)\s+an?\s+(?:ai|language\s+model|"
+                       r"chatbot|assistant)|i\s+(?:cannot|can't)\s+have\s+(?:opinions|preferences))\b"
+                       r"|এআই\s+হিসেবে|ভাষা\s+মডেল")
+
+
+def fidelity_errors(answers: list[dict], card: dict) -> list[str]:
+    """Cheap deterministic part of the fidelity check (the LLM-judge part is EV-02): no stated age
+    that contradicts the card, and no stepping out of the role ("as an AI…")."""
+    out = []
+    age = (card.get("fields", {}).get("age") or {}).get("value")
+    for a in answers:
+        for field in ("text", "rationale_short"):
+            t = normalize(a.get(field) or "")
+            if not t:
+                continue
+            if _OUT_OF_ROLE.search(t):
+                out.append(f"{a['question_id']}: answer as the persona, not as an AI")
+            if isinstance(age, int):
+                for m in _AGE_CLAIM.finditer(t):
+                    n = next((int(g) for g in m.groups() if g), None)
+                    if n is not None and 10 <= n <= 110 and abs(n - age) > 1:
+                        out.append(f"{a['question_id']}: the persona is {age}, not {n}")
+                        break
+    return out
