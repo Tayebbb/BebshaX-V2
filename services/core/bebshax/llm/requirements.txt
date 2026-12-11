@@ -2,6 +2,7 @@
 jsonschema>=4.18
 tenacity>=9.0          # retries with backoff (gateway)
 pybreaker>=1.4         # per-provider circuit breakers (gateway)
+aiolimiter>=1.1         # per-provider requests-per-minute limit (gateway)
 cachetools>=5.3        # in-memory TTL prompt cache (dev/tests)
 python-frontmatter>=1.1  # versioned prompt files
 langgraph>=1.0,<2      # research workflow (ADR-001)

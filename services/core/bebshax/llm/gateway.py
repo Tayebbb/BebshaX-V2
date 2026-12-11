@@ -16,12 +16,14 @@ generate(req, ctx):
 from __future__ import annotations
 
 import asyncio
+from contextlib import asynccontextmanager
 import json
 import random
 import time
 from dataclasses import dataclass, field
 from typing import Any, Awaitable, Callable
 
+from aiolimiter import AsyncLimiter
 from jsonschema import Draft202012Validator
 from tenacity import AsyncRetrying, RetryCallState, retry_if_exception, stop_after_attempt
 
@@ -56,6 +58,8 @@ class Gateway:
     rand: Callable[[], float] = random.random
     clock: Callable[[], float] = time.monotonic
     _validators: dict[str, Draft202012Validator] = field(default_factory=dict, repr=False)
+    _limits: dict[tuple[str, int], tuple[asyncio.Semaphore | None, AsyncLimiter | None]] = field(
+        default_factory=dict, repr=False)
 
     def __post_init__(self) -> None:
         if self.cache is None:
@@ -168,8 +172,9 @@ class Gateway:
         reservation = await ctx.budget.reserve(est_tokens)  # may raise BudgetExceeded
         t0 = self.clock()
         try:
-            with self.breakers.calling(route.provider):
-                result = await call(provider, route.model)
+            async with self._throttle(route.provider):
+                with self.breakers.calling(route.provider):
+                    result = await call(provider, route.model)
         except CircuitOpen:
             await ctx.budget.settle(reservation, 0, counted=False)  # nothing was sent
             raise
@@ -184,6 +189,23 @@ class Gateway:
             raise
         await ctx.budget.settle(reservation, _tokens(result))
         return result, int((self.clock() - t0) * 1000)
+
+    @asynccontextmanager
+    async def _throttle(self, provider: str):
+        """Per-provider concurrency (asyncio.Semaphore) and requests-per-minute (aiolimiter).
+        Both are created per event loop: neither may be shared across loops."""
+        key = (provider, id(asyncio.get_running_loop()))
+        if key not in self._limits:
+            n, rpm = self.config.max_concurrent.get(provider), self.config.rpm.get(provider)
+            self._limits[key] = (asyncio.Semaphore(n) if n else None, AsyncLimiter(rpm, 60) if rpm else None)
+        sem, limiter = self._limits[key]
+        if limiter:
+            await limiter.acquire()
+        if sem:
+            async with sem:
+                yield
+        else:
+            yield
 
     def _backoff(self, retry_state: RetryCallState) -> float:
         """tenacity wait: the provider's Retry-After if it sent one, else capped exponential with jitter."""

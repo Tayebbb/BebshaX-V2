@@ -47,6 +47,10 @@ class GatewayConfig:
     # Prompt ids that must never be cached, whatever the request says (S2: independent persona sampling).
     never_cache_prefixes: tuple[str, ...] = ("persona_respondent", "interview")
     prices: dict[str, Price] = field(default_factory=dict)  # by model name
+    # Per-provider limits shared by every run in the worker, so a 24 x 2 panel cannot exceed a
+    # free-tier quota or open hundreds of connections. Unset = unlimited.
+    max_concurrent: dict[str, int] = field(default_factory=dict)  # calls in flight per provider
+    rpm: dict[str, int] = field(default_factory=dict)             # requests per minute per provider
 
     def routes_for(self, mode: Mode, tier: Tier) -> list[Route]:
         r = self.routes.get((mode, tier))
@@ -67,6 +71,8 @@ def from_env(env: dict[str, str] | None = None) -> GatewayConfig:
     BEBSHAX_GEMINI_{REASONING,FAST,EMBED}_MODEL      primary (LIVE)
     BEBSHAX_SECONDARY_{REASONING,FAST,EMBED}_MODEL   LiteLLM model string, failover (LIVE)
     BEBSHAX_OLLAMA_{REASONING,FAST,EMBED}_MODEL      LOCAL mode
+    BEBSHAX_{GEMINI,SECONDARY,OLLAMA}_MAX_CONCURRENT calls in flight per provider
+    BEBSHAX_{GEMINI,SECONDARY,OLLAMA}_RPM            requests per minute per provider
     """
     env = dict(os.environ if env is None else env)
     cfg = GatewayConfig()
@@ -80,4 +86,12 @@ def from_env(env: dict[str, str] | None = None) -> GatewayConfig:
         if env.get(f"BEBSHAX_OLLAMA_{t}_MODEL"):
             cfg.routes[(Mode.LOCAL, tier)] = [Route("ollama", env[f"BEBSHAX_OLLAMA_{t}_MODEL"])]
         cfg.routes[(Mode.FAKE, tier)] = [Route("fake", f"fake-{tier.value}")]
+    for provider in ("gemini", "secondary", "ollama"):
+        for key, target in (("MAX_CONCURRENT", cfg.max_concurrent), ("RPM", cfg.rpm)):
+            v = env.get(f"BEBSHAX_{provider.upper()}_{key}")
+            if v:
+                n = int(v)
+                if n < 1:
+                    raise ValueError(f"BEBSHAX_{provider.upper()}_{key} must be at least 1")
+                target[provider] = n
     return cfg
