@@ -113,7 +113,8 @@ class FakeLLM:
         pid = inp["persona"]["persona_id"]
         scenario = inp["scenario"]["label"]
         self.persona_seeds.append((pid, scenario, req.seed))
-        repaired = any("Your answers broke these rules" in m["content"] for m in req.messages[1:])
+        repaired = any(m["role"] == "user" and "Your previous reply was not valid" in m["content"]
+                       for m in req.messages[1:])
         if self.all_invalid or (pid == self.invalid_persona and scenario.startswith("A")):
             return {"answers": [{"question_id": q["id"], "choice": "?"} for q in inp["questions"]]}
         answers = []
