@@ -233,8 +233,11 @@ class Gateway:
         v = self._validator(req.schema)
         errs = sorted(v.iter_errors(data), key=lambda e: list(e.absolute_path))
         if errs:
-            e = errs[0]
-            raise _BadOutput(f"{'/'.join(map(str, e.absolute_path)) or '<root>'}: {e.message[:200]}")
+            problems = [
+                f"{'/'.join(map(str, error.absolute_path)) or '<root>'}: {error.message[:200]}"
+                for error in errs[:24]
+            ]
+            raise _BadOutput("; ".join(problems))
         problems = check(data) if check else []
         if problems:
             raise _BadOutput("; ".join(p[:200] for p in problems[:5]))
