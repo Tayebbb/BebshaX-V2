@@ -1,5 +1,5 @@
 # Phase 1 handoff: Audit and mapping
-Status: PARTIAL
+Status: COMPLETE
 ## What was built (files and folders, one line each)
 - `docs-analysis/SYSTEM_MAP.md` maps the stack, services, entities, lifecycle, access, verification and wire contracts.
 - `docs-analysis/COVERAGE.md` maps all ten product routes, their actions, 29 HTTP method/path pairs and all v1 Run event types.
@@ -10,7 +10,7 @@ Status: PARTIAL
 
 ## Key decisions and why
 - Use `design/GUIDELINE.md` for product UX and `docs/` for backend behavior. Use the checked-in schemas for typed events and agent payloads. The HTTP inventory is a proposal pending OpenAPI.
-- Used Figma MCP for the source manifest, the rendered Make preview for screen evidence and the supplied Make ZIP for source inspection and the original favicon. The archive remained outside the repo.
+- The author confirmed BebshaX originated in Make. Used its MCP manifest, preview and source export for the design audit. The signed-in editor's fresh ZIP matched the original ZIP byte for byte across all files.
 - Inventory the extra `/_styleguide` route as reference material. The ten guideline routes define the product.
 
 ## Assumptions added (also logged in ASSUMPTIONS.md)
@@ -21,19 +21,19 @@ Status: PARTIAL
 
 ## Deviations from GUIDELINE.md, docs or Figma (and why)
 - The checkout has no root `CLAUDE.md`. Used the handoff protocol in the supplied instructions and local `AGENTS.override.md`, alongside root `AGENTS.md`. The Make ZIP's `CLAUDE.md` delegates to that archive's Make-specific `AGENTS.md`.
-- Figma MCP returned project resource links for the Make file. This session could read the manifest and preview but could not dereference the ten hashed PNG links. The ZIP contained one asset, the exported PNG favicon, and no standalone SVG.
-- Native Figma Design nodes and variable collections remain unverified. The supplied Make URL exposes generated web code, so the audited variables are Make CSS variables. See `design/FIGMA_INVENTORY.md` for checked reference details and discrepancies.
+- Figma MCP returned ten additional hashed PNG resource links whose contents remain unverified. They are absent from the current project export and no corresponding image references were found. The exported PNG favicon is the only image in the project archive.
+- The original is a Make project, so the audited frames and variables are rendered Make screens and CSS custom properties. See `design/FIGMA_INVENTORY.md` for scope and discrepancies.
 
 ## Changes to earlier work
 - Updated the existing Phase 1 handoff from commit `d6bede1` to include the audit. Kept the previous setup evidence in that commit, preserved the guideline and normative docs, and extended the existing conflict and assumption records.
 
 ## How to run and verify (exact commands, routes, env vars)
-- From the repository root, run `python contracts/validate.py` and `git diff HEAD~2 HEAD --check` after the two audit commits. No environment variables are required.
+- From the repository root, run `python contracts/validate.py` and `git diff d6bede1 HEAD --check`. No environment variables are required.
 - In PowerShell, run `Get-FileHash -Algorithm SHA256 -LiteralPath design/assets/favicon.png`. The expected hash is `E83DFB12D209C2DA1390E424398F81E745992339073F7E6EF38AE8B5AEA1B522`.
 - Read the route map starting at `docs-analysis/COVERAGE.md`. The checkout has no app server or local product routes. The Figma preview is the reference used for visual inspection.
 
 ## Known issues and open questions for the human
-- Before Phase 2, review whether there is a separate Figma Design file or whether the Make source is definitive. Supply a Design link or the ten additional image resources if native layer metadata, variables or those assets are required. The Make route and CSS audit is ready for review.
+- Before Phase 2, review the Make route and CSS audit. The audited Make project is the design reference. Revisit additional image resources only if a later design revision names a screen that uses them.
 - Confirm Firebase providers and Demo entry, the public About data source, and which P1 surfaces should be functional in the prototype. Resolve claims and methods copy for the placeholder About frame and the unsourced landing specimens.
 - Confirm HTTP behavior before live wiring, especially plan version and If-Match, Source readiness/retention, Study filtering and summary data, Interview reads and authenticated SSE. Review endpoint and screen gaps in `COVERAGE.md`.
 
@@ -45,5 +45,5 @@ Status: PARTIAL
 
 ## Verification results (build/lint/typecheck/tests, screenshots path)
 - Read all six files under `docs/`. Cross-checked the planned endpoint table, product routes, v1 states and events, and reviewed the Make source against all ten preview routes.
-- Contract validator passed 153 events in four streams and all agent/tool fixtures. Scoped audit paths passed the staged whitespace checks. PNG signature, dimensions and SHA-256 matched the Make archive.
+- Contract validator passed 153 events in four streams and all agent/tool fixtures. Scoped audit paths passed the staged whitespace checks. The current signed-in project export matched the original archive file by file, including the favicon's PNG signature, dimensions and SHA-256.
 - Documentation and asset audit. Application build, lint and typecheck were outside scope. Preview measurements and source observations are in the inventory. Screenshot files were not produced.
