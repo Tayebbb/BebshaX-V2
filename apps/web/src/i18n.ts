@@ -1,10 +1,12 @@
 import { integration } from './integration-messages'
+import { studyMessages } from './study-messages'
 
 export type Language = 'en' | 'bn'
 
 export const messages = {
   en: {
     ...integration.en,
+    ...studyMessages.en,
     'brand.name': 'BebshaX',
     'brand.tagline': 'Decision support, with evidence',
     'nav.product': 'Product',
@@ -98,6 +100,7 @@ export const messages = {
   },
   bn: {
     ...integration.bn,
+    ...studyMessages.bn,
     'brand.name': 'ব্যবসা',
     'brand.tagline': 'সংশ্লিষ্ট প্রমাণসহ সিদ্ধান্ত সহায়তা',
     'nav.product': 'পণ্য',

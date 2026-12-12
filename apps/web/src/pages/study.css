@@ -1,0 +1,141 @@
+@font-face {
+  font-family: Geist;
+  src: url("/fonts/geist-latin.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("/fonts/instrument-serif-italic-latin.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+}
+
+:root:has(.study-root) {
+  --bg: #F6F7F3;
+  --surface: #FFFFFF;
+  --surface-2: #EEF0EA;
+  --ink: #0E100D;
+  --ink-2: #4A4F47;
+  --border: rgb(10 11 13 / 0.10);
+  --border-strong: rgb(10 11 13 / 0.36);
+  --accent: #08743D;
+  --accent-ink: #FFFFFF;
+  --evidence: #086175;
+  --synthetic: #8F4A06;
+  --assumption: #4A5A78;
+  --alarm: #A1231B;
+}
+
+:root[data-theme="dark"]:has(.study-root) {
+  --bg: #0A0B0D;
+  --surface: #111214;
+  --surface-2: #17191C;
+  --ink: #F2F3EF;
+  --ink-2: #A4A8A0;
+  --border: rgb(255 255 255 / 0.08);
+  --border-strong: rgb(255 255 255 / 0.36);
+  --accent: #A6FFB4;
+  --accent-ink: #06140A;
+  --evidence: #5CC8E0;
+  --synthetic: #E8A24B;
+  --assumption: #9FB1D6;
+  --alarm: #FF8A80;
+}
+
+:root[data-language="en"]:has(.study-root) :is(body, .font-ui, .font-display) {
+  font-family: Geist, "Hind Siliguri", sans-serif;
+}
+
+:root[data-language="bn"] .study-heading {
+  font-family: "Noto Serif Bengali", serif;
+  line-height: 1.25;
+}
+
+.study-heading em {
+  font-family: "Instrument Serif", serif;
+  font-weight: 400;
+}
+
+.study-root {
+  --study-highlight: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+
+.study-root button {
+  transition-property: transform, opacity;
+}
+
+.study-root button:not([role="switch"]) {
+  border-radius: 999px;
+}
+
+.study-card {
+  box-shadow: inset 0 1px var(--study-highlight);
+}
+
+:root:has(.study-root) .study-primary {
+  min-height: 48px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.study-primary:hover {
+  opacity: 0.9;
+}
+
+.study-root .study-input {
+  min-height: 48px;
+  border-color: var(--border-strong);
+}
+
+.study-root .study-input[aria-invalid="true"] {
+  border-color: var(--alarm);
+}
+
+.study-root span.rounded-full.border {
+  border-color: color-mix(in srgb, currentColor 35%, transparent);
+  background-color: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.study-root :is(a, button, summary, input, select, textarea):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.study-root .study-graph {
+  --xy-node-background-color: var(--surface-2);
+  --xy-node-color: var(--ink);
+  --xy-node-border: 1px solid var(--border-strong);
+  --xy-node-border-radius: 8px;
+  --xy-edge-stroke: var(--ink-2);
+  --xy-handle-background-color: var(--ink-2);
+  --xy-handle-border-color: var(--surface);
+}
+
+.study-graph .study-graph-node {
+  font-family: inherit;
+  font-size: 14px;
+  padding: 10px 6px;
+  width: 156px;
+}
+
+.study-graph .react-flow__attribution {
+  background-color: var(--surface);
+}
+
+.study-graph .react-flow__attribution a {
+  color: var(--ink-2);
+}
+
+.study-graph .react-flow__handle {
+  width: 5px;
+  height: 5px;
+}
+
+.study-action-bar {
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}

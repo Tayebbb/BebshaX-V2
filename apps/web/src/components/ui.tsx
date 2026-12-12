@@ -75,7 +75,7 @@ export function LanguageToggle() {
   return (
     <Button
       variant="ghost"
-      className="min-w-11 px-3 font-ui"
+      className="min-w-11 px-1 font-ui min-[400px]:px-3"
       aria-label={t('language.toggle')}
       onClick={() => setLanguage(language === 'en' ? 'bn' : 'en')}
     >
@@ -97,7 +97,7 @@ export function RoleSwitcher() {
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
         <button
-          className="inline-flex min-h-11 items-center gap-2 rounded-6 border border-border bg-surface px-3 text-12 font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+          className="inline-flex min-h-11 items-center gap-1 rounded-6 border border-border bg-surface px-2 text-12 font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink min-[400px]:gap-2 min-[400px]:px-3"
           aria-label={`${t('role.label')}: ${labels[role]}`}
         >
           {labels[role]}

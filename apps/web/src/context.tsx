@@ -10,7 +10,7 @@ function getInitialTheme(): Theme {
   if (queryTheme === 'light' || queryTheme === 'dark') return queryTheme
   const stored = localStorage.getItem('bebshax-theme')
   if (stored === 'light' || stored === 'dark') return stored
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  return 'dark'
 }
 
 export function AppProviders({ children }: { children: ReactNode }) {

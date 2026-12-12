@@ -1,5 +1,5 @@
-import { experimental_streamedQuery, useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
-import { knownRunEvent, type ApiRequest, type ClientRunEvent, type Run } from './contract/index.ts'
+import { experimental_streamedQuery, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryKey, type UseQueryOptions } from '@tanstack/react-query'
+import { knownRunEvent, type ApiRequest, type ClientRunEvent, type Run, type Workspace, type StudyListQuery } from './contract/index.ts'
 import type { Api } from './interfaces.ts'
 import { AppError, retryDelay, shouldRetry } from './errors.ts'
 import { useApiContext } from './context.ts'
@@ -11,7 +11,7 @@ function useRead<Req, Res>(
   select: (api: Api) => (request: Req, signal?: AbortSignal) => Promise<Res>,
   request: Req,
   key: QueryKey,
-  options?: ApiQueryOptions,
+  options?: Pick<UseQueryOptions<Res>, 'enabled' | 'refetchInterval'>,
 ) {
   const { api, scope } = useApiContext()
   return useQuery({
@@ -54,12 +54,29 @@ export function useListStudies(r: ApiRequest<'listStudies'>, options?: ApiQueryO
   return useRead(api => api.studies.listStudies, r, ['workspaces', r.path.ws, 'studies', r.query ?? {}], options)
 }
 
+export function useStudyPages(ws: Workspace['id'], query: Omit<StudyListQuery, 'cursor'>) {
+  const { api, scope } = useApiContext()
+  return useInfiniteQuery({
+    queryKey: apiKey(scope, 'workspaces', ws, 'studies', 'pages', query),
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam, signal }) => api.studies.listStudies({ path: { ws }, query: { ...query, cursor: pageParam } }, signal),
+    getNextPageParam: page => page.next_cursor ?? undefined,
+    retry: shouldRetry,
+    retryDelay,
+  })
+}
+
 export function useGetStudy(r: ApiRequest<'getStudy'>, options?: ApiQueryOptions) {
   return useRead(api => api.studies.getStudy, r, ['studies', r.path.id], options)
 }
 
-export function useListSources(r: ApiRequest<'listSources'>, options?: ApiQueryOptions) {
-  return useRead(api => api.evidence.listSources, r, ['studies', r.path.id, 'sources', r.query ?? {}], options)
+export function useListSources(r: ApiRequest<'listSources'>, options?: ApiQueryOptions & { pollPending?: boolean }) {
+  const { pollPending, ...readOptions } = options ?? {}
+  return useRead(api => api.evidence.listSources, r, ['studies', r.path.id, 'sources', r.query ?? {}], {
+    ...readOptions,
+    refetchInterval: pollPending ? query => query.state.data?.items.some(source => source.status === 'PENDING') ? 2000 : false
+      : readOptions.refetchInterval,
+  })
 }
 
 export function useGetSourceChunk(r: ApiRequest<'getSourceChunk'>, options?: ApiQueryOptions) {

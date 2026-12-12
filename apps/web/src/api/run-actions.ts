@@ -45,6 +45,7 @@ export function useRunActions() {
 
   return {
     pending: working, error,
+    clearError: () => setError(undefined),
     start(study: Pick<Study, 'id' | 'workspace_id'>, body: RunCreate = {}) {
       return perform(study.workspace_id, JSON.stringify(['start', study.id, body]), key => start.mutateAsync({
         path: { id: study.id }, body, headers: { 'Idempotency-Key': key },

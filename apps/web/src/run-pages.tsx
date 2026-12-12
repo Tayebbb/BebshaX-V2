@@ -11,21 +11,18 @@ import { useSession } from './session/context'
 import { RequestFailure, RequireWorkspaceWrite } from './components/integration'
 import { Button, Chip } from './components/ui'
 
-type Surface = 'progress' | 'plan' | 'evidence' | 'brief'
+type Surface = 'progress' | 'evidence' | 'brief'
 const runIdSchema = resourceId('run')
-const studyIdSchema = resourceId('std')
 const absent = () => apiError('NOT_FOUND', 'Resource unavailable.')
 
 export function RunPage({ surface = 'progress' }: { surface?: Surface }) {
-  const params = useParams()
-  const parsed = runIdSchema.safeParse(params.runId)
+  const { runId } = useParams()
+  const parsed = runIdSchema.safeParse(runId)
   if (!parsed.success) return <RequestFailure error={absent()} />
-  const study = surface === 'plan' ? studyIdSchema.safeParse(params.id) : undefined
-  if (study && !study.success) return <RequestFailure error={absent()} />
-  return <RunScreen key={`${parsed.data}/${surface}`} id={parsed.data} studyId={study?.data} surface={surface} />
+  return <RunScreen key={`${parsed.data}/${surface}`} id={parsed.data} surface={surface} />
 }
 
-function RunScreen({ id, studyId, surface }: { id: Run['id']; studyId?: string; surface: Surface }) {
+function RunScreen({ id, surface }: { id: Run['id']; surface: Surface }) {
   const { t, language } = useI18n()
   const [replay, setReplay] = useState(false)
   const { view, snapshot, streamError, streaming, retry } = useRunProgress(id, { replay })
@@ -35,7 +32,6 @@ function RunScreen({ id, studyId, surface }: { id: Run['id']; studyId?: string; 
   const online = useOnline()
   if (snapshot.error) return <RequestFailure error={snapshot.error} retry={retry} />
   if (!view || !snapshot.data) return <p role="status">{t('run.loading')}</p>
-  if (studyId && snapshot.data.study_id !== studyId) return <RequestFailure error={absent()} />
   const run = view.run
   const record = snapshot.data
   const path = `/runs/${run.id}`
@@ -51,7 +47,7 @@ function RunScreen({ id, studyId, surface }: { id: Run['id']; studyId?: string; 
         {!session.canWrite(record.workspace_id) && <Chip tone="assumption">{t('auth.readOnly')}</Chip>}
       </div>
       <h1 className="font-display text-36 font-bold tracking-[-0.04em]">
-        {surface === 'plan' ? t('run.review') : surface === 'brief' ? t('run.brief') : surface === 'evidence' ? t('run.evidence') : t('app.runs')}
+        {surface === 'brief' ? t('run.brief') : surface === 'evidence' ? t('run.evidence') : t('app.runs')}
       </h1>
       <p role="status" className="text-14 font-semibold">{t(`status.${run.status}`)}</p>
     </header>
@@ -63,10 +59,6 @@ function RunScreen({ id, studyId, surface }: { id: Run['id']; studyId?: string; 
         {run.status === 'PUBLISHED' && <Link className="inline-flex min-h-11 items-center rounded-6 border border-border px-4 text-14 font-semibold" to={`${path}/brief`}>{t('run.brief')}</Link>}
         {record.mode === 'REPLAY' && <Button variant="secondary" disabled={replay} onClick={() => setReplay(true)}>{t('run.recording')}</Button>}
         <RequireWorkspaceWrite workspaceId={record.workspace_id} fallback={false}>
-          {surface === 'plan' && record.status === 'AWAITING_APPROVAL' && run.status === 'AWAITING_APPROVAL' && record.plan &&
-            <Button disabled={busy || record.cancel_requested} onClick={async () => {
-              if (record.plan && await actions.approve(record, record.plan)) navigate(path)
-            }}>{t('run.approve')}</Button>}
           {isRunActive(record) && isRunActive(run) && record.mode !== 'REPLAY' && <Button variant="secondary" disabled={busy || record.cancel_requested}
             onClick={() => void actions.cancel(record)}>{t(record.cancel_requested ? 'run.cancelling' : 'run.cancel')}</Button>}
           {canStartReplacement(record) && <Button variant="secondary" disabled={busy} onClick={async () => {
@@ -79,10 +71,6 @@ function RunScreen({ id, studyId, surface }: { id: Run['id']; studyId?: string; 
           }}>{t('run.replay')}</Button>}
         </RequireWorkspaceWrite>
       </div>
-      {surface === 'plan' && record.plan && <section className="space-y-2 border-y border-border py-4">
-        <p className="text-14">{record.plan.hypotheses.map(item => item.text).join(' ')}</p>
-        <ol className="list-inside list-decimal space-y-1 text-14">{record.plan.questions.map(item => <li key={item.id}>{item.text}</li>)}</ol>
-      </section>}
       <dl className="flex flex-wrap gap-6 text-14">
         <div><dt className="text-ink-2">{t('run.budget')}</dt><dd className="font-mono">{number.format(run.usage.used_calls)} / {number.format(run.budget.max_calls)}</dd></div>
         {view.panel && <div><dt className="text-ink-2">{t('run.panel')}</dt><dd className="font-mono">{number.format(view.panel.completed)} / {number.format(view.panel.total)}</dd></div>}

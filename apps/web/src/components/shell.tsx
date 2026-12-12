@@ -5,12 +5,12 @@ import { useI18n } from '../hooks'
 import { Button, LanguageToggle, ThemeToggle } from './ui'
 import { AccountControl } from './integration'
 
-function Brand() {
+function Brand({ compact = false }: { compact?: boolean }) {
   const { t } = useI18n()
   return (
-    <Link to="/" className="flex min-h-11 items-center gap-3" aria-label={t('brand.name')}>
+    <Link to="/" className="flex min-h-11 items-center gap-2 min-[400px]:gap-3" aria-label={t('brand.name')}>
       <span className="grid h-8 w-8 place-items-center rounded-6 border border-ink font-display text-18 font-bold text-ink">ব</span>
-      <span className="leading-none">
+      <span className={compact ? 'hidden leading-none min-[360px]:block' : 'leading-none'}>
         <span className="block font-ui text-16 font-bold text-ink">{t('brand.name')}</span>
         <span className="hidden text-12 text-ink-2 sm:block">{t('brand.tagline')}</span>
       </span>
@@ -89,14 +89,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-svh bg-bg text-ink">
       <header className="sticky top-0 z-40 border-b border-border bg-surface">
-        <div className="flex h-16 items-center justify-between px-4 md:px-6">
-          <div className="flex items-center gap-3">
+        <div className="flex h-16 items-center justify-between px-2 min-[400px]:px-4 md:px-6">
+          <div className="flex items-center gap-1 min-[400px]:gap-3">
             <Button variant="ghost" className="w-11 px-0 md:hidden" aria-label={t('nav.product')} onClick={() => setOpen(!open)}>
               {open ? <X size={20} strokeWidth={1.5} /> : <Menu size={20} strokeWidth={1.5} />}
             </Button>
-            <Brand />
+            <Brand compact />
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center min-[400px]:gap-1">
             <ThemeToggle />
             <LanguageToggle />
             <AccountControl leaveSignInToGuard />
