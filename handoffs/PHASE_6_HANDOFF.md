@@ -7,6 +7,7 @@ Status: PARTIAL
 - `design/GUIDELINE.md` links to the visual override.
 - `AGENTS.override.md` establishes V2 precedence for the specified visual rules.
 - `docs-analysis/CONFLICTS.md` records superseded rules and starting color pairs that need adjustment for text contrast.
+- Commit `3e6c45f` records the Phase 6 marketing routes and captures under `handoffs/screens/phase6/`. Those captures predate the V2 implementation.
 
 ## Key decisions and why
 
@@ -23,7 +24,7 @@ Status: PARTIAL
 
 ## Changes to earlier work
 
-- Added visual precedence links and updated the repository's visual rules. Application files and existing handoffs are outside this documentation update.
+- Added visual precedence links and updated the local repository rules. The Phase 6 marketing route changes are recorded in their separate application commit.
 
 ## How to run and verify (exact commands, routes, env vars)
 

@@ -1,5 +1,7 @@
 # BebshaX Product and Interface Guidelines
 
+Apply [BebshaX GUIDELINE V2](GUIDELINE_V2.md) to the visual sections it supersedes. This document governs all other requirements.
+
 ## Product
 
 **Name:** BebshaX (ব্যবসা)

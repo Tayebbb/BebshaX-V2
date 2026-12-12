@@ -2,6 +2,8 @@
 
 | Conflict | Resolution |
 | --- | --- |
+| The original [guideline](../design/GUIDELINE.md) and earlier handoffs describe Ledger palettes, fonts, radii, effects, and an OS-driven theme default. | [V2](../design/GUIDELINE_V2.md) governs the specified visual sections, including a dark first-visit default and the faint accent glow. Retain the original product and interface requirements outside that scope. |
+| The V2 starting light action colors `#FFFFFF` on `#0F8A4A` yield about 4.42:1 contrast. Dark `--ink-3` on `--surface-3` yields about 3.41:1. | Preserve the supplied starting values in V2. During implementation, use compliant token pairings or adjust them to meet the 4.5:1 text requirement. |
 | The guideline specifies an Alarm stamp. The [Claim draft schema](../contracts/agent/claim_draft.schema.json) and [glossary](../GLOSSARY.md) define three Claim kinds. | Present Alarm as a UI stamp for limitations, contradictions and verification failures, linked to the corresponding provenance. Retain the three backend kinds. A persisted Alarm kind would require contract review. |
 | The component brief asks Assumption stamps to distinguish supplied from inferred information. The persisted [Claim schema](../apps/web/src/api/contract/entities.ts) has no origin field. | Accept origin only as explicit presentation metadata from the caller. When it is absent, disclose that the record does not say which origin applies; never infer or persist one in the UI. See A-020. |
 | The [fixture README](../contracts/README.md) prescribes “prototype (mock data)”. The [guideline](../design/GUIDELINE.md) prescribes “Prototype data”. | Use the guideline's “Prototype data” for in-product mock screens. |
