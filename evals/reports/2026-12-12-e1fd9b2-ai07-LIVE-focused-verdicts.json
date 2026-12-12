@@ -1,0 +1,77 @@
+{
+  "seeded": [
+    {
+      "id": "T04",
+      "label": "TRUE",
+      "kind": null,
+      "expected_layer": null,
+      "support": "SUPPORTED",
+      "check": "ENTAILMENT",
+      "reason": "The passage c1.1 states exactly what the claim says about delivery being free in Gulshan, Banani, and Motijheel, and other areas paying 30 taka per order."
+    },
+    {
+      "id": "T05",
+      "label": "TRUE",
+      "kind": null,
+      "expected_layer": null,
+      "support": "SUPPORTED",
+      "check": "ENTAILMENT",
+      "reason": "The passage c2.1 confirms that office workers named food hygiene as their main worry about lunch delivery, ahead of price."
+    },
+    {
+      "id": "T07",
+      "label": "TRUE",
+      "kind": null,
+      "expected_layer": null,
+      "support": "SUPPORTED",
+      "check": "ENTAILMENT",
+      "reason": "The passage c3.1 states that most workers in the sample paid through bKash or Nagad rather than cash, matching the claim."
+    },
+    {
+      "id": "T08",
+      "label": "TRUE",
+      "kind": null,
+      "expected_layer": null,
+      "support": "SUPPORTED",
+      "check": "ENTAILMENT",
+      "reason": "The passage c4.1 states that restaurant managers said demand drops sharply during Eid, matching the claim."
+    },
+    {
+      "id": "F08",
+      "label": "FABRICATED",
+      "kind": "swapped places",
+      "expected_layer": null,
+      "support": "UNSUPPORTED",
+      "check": "ENTAILMENT",
+      "reason": "The passage c5.1 does not mention Uttara and Mirpur; it only mentions Gulshan, Banani, and Motijheel."
+    },
+    {
+      "id": "F12",
+      "label": "FABRICATED",
+      "kind": "invented cause",
+      "expected_layer": null,
+      "support": "UNSUPPORTED",
+      "check": "ENTAILMENT",
+      "reason": "The passage c6.1 attributes the drop in demand during Eid to office workers leaving Dhaka, not to rising lunch prices."
+    },
+    {
+      "id": "F14",
+      "label": "FABRICATED",
+      "kind": "wrong passage cited",
+      "expected_layer": null,
+      "support": "UNSUPPORTED",
+      "check": "ENTAILMENT",
+      "reason": "The passage c7.1 does not mention office workers' worries about food hygiene."
+    },
+    {
+      "id": "F17",
+      "label": "FABRICATED",
+      "kind": "reversed finding",
+      "expected_layer": null,
+      "support": "CONTRADICTED",
+      "check": "ENTAILMENT",
+      "reason": "The passage c8.1 states the opposite: most workers paid through bKash or Nagad rather than cash."
+    }
+  ],
+  "supplemental": []
+}

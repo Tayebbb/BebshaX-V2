@@ -15,4 +15,6 @@ All 262 application unit tests passed, including AI-04 and AI-05 tests and offli
 
 The standalone panel was valid structurally and showed limited diversity on closed questions. The two Likert questions were uniform, and all paired personas switched their payment choice to match the scenario. Open responses had no exact or near-duplicate pairs within either scenario by the report's lexical measure. These are diagnostic observations about model output. Production pack fidelity and independent human review are still pending.
 
+**Open diagnostics for AI-09 and EV-03.** Both scenarios produced identical Likert distributions for Q1 and Q3 (24/24 at 4 and 24/24 at 5, respectively). All 24 paired personas switched Q2 to the payment option named in their scenario. Check whether these patterns persist under paraphrase, option reordering and alternate-model perturbations in AI-09, and compare with the B0 control in EV-03. These measurements describe only the synthetic panel.
+
 AI-07 standalone work can use the existing [seeded fabrication runner](../ai07/run_ai07.py) with the configured reasoning route. Its LIVE recall gate is at least 90% across 20 seeded fabrications, alongside the deterministic checks. Production citation resolution, ML-04 statistics, and EV-02 human agreement remain separate dependencies.
