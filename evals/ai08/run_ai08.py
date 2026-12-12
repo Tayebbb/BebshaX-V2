@@ -127,7 +127,10 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--mode", choices=["FAKE", "LIVE", "LOCAL"], default="FAKE")
     ap.add_argument("--only", default="", help="comma-separated study ids, e.g. G4,G4-bn")
+    ap.add_argument("--jobs", type=int, default=1, help="number of concurrent studies sharing the gateway")
     args = ap.parse_args()
+    if args.jobs < 1:
+        ap.error("--jobs must be at least 1")
     sys.stdout.reconfigure(encoding="utf-8")
     mode = Mode(args.mode)
     only = {x.strip() for x in args.only.split(",") if x.strip()}
@@ -138,12 +141,15 @@ def main() -> int:
     gw = gateway_for(mode)
 
     async def all_rows():
-        rows = []
-        for study in studies:
-            row = await run_study(gw, mode, study)
-            rows.append(row)
-            print(f"{row['id']}: {row['status']} ({row['calls']} calls)", flush=True)
-        return rows
+        slots = asyncio.Semaphore(args.jobs)
+
+        async def run_one(study):
+            async with slots:
+                row = await run_study(gw, mode, study)
+                print(f"{row['id']}: {row['status']} ({row['calls']} calls)", flush=True)
+                return row
+
+        return await asyncio.gather(*(run_one(study) for study in studies))
 
     rows = asyncio.run(all_rows())
     results = [(r, gates(r)) for r in rows]
