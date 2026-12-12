@@ -9,6 +9,8 @@ import { SessionProvider } from './session/provider'
 import type { AppRuntime } from './session/runtime'
 import { RunPage } from './run-pages'
 import { apiError } from './api/errors'
+import { ComponentGallery } from './pages/component-gallery'
+import { ToastProvider } from './components/core'
 
 function Protected({ children }: { children: ReactNode }) {
   return <AppShell><RequireSession>{children}</RequireSession></AppShell>
@@ -23,11 +25,13 @@ export default function App({ runtime }: { runtime?: AppRuntime }) {
   const inspect = import.meta.env.DEV && new URLSearchParams(location.search).get('apiInspector') === '1'
   return (
     <AppProviders>
+      <ToastProvider>
       {runtime ? <SessionProvider runtime={runtime}><BrowserRouter>
         <IntegrationStatus />
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/about" element={<AboutPage />} />
+          {import.meta.env.DEV && <Route path="/_gallery" element={<Protected><ComponentGallery /></Protected>} />}
           <Route path="/studies" element={<Protected><StudiesPage /></Protected>} />
           <Route path="/studies/:id/plan/:runId" element={<Protected><RunPage surface="plan" /></Protected>} />
           <Route path="/runs/:runId" element={<Protected><RunPage /></Protected>} />
@@ -37,6 +41,7 @@ export default function App({ runtime }: { runtime?: AppRuntime }) {
         </Routes>
         {inspect && <ApiInspector />}
       </BrowserRouter></SessionProvider> : <ConfigurationError />}
+      </ToastProvider>
     </AppProviders>
   )
 }

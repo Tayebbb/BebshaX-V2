@@ -1,19 +1,13 @@
 import { useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useI18n, useRole } from '../hooks'
 import { useSession } from '../session/context'
-import { asAppError } from '../api/errors'
 import { diagnostics } from '../api/diagnostics'
+import { ErrorState, PrototypeDataLabel } from './core'
 import { Button, Chip, RoleSwitcher } from './ui'
 import { useOnline } from '../session/network'
 
 export function RequestFailure({ error, retry, retryLabel }: { error: unknown; retry?: () => void; retryLabel?: 'action.retry' | 'action.reconnect' }) {
-  const { t } = useI18n()
-  const normalized = asAppError(error)
-  return <div role="alert" className="space-y-2 rounded-6 border border-alarm/30 bg-surface px-4 py-3">
-    <p className="text-14 font-semibold text-alarm">{t(`error.${normalized.code}`)}</p>
-    {normalized.requestId && <p className="break-all text-12 text-ink-2">{t('error.requestId')} <bdi className="font-mono">{normalized.requestId}</bdi></p>}
-    {retry && <Button variant="secondary" onClick={retry}>{t(retryLabel ?? 'action.retry')}</Button>}
-  </div>
+  return <ErrorState error={error} retry={retry} retryLabel={retryLabel} />
 }
 
 export function AccountControl({ leaveSignInToGuard = false }: { leaveSignInToGuard?: boolean }) {
@@ -74,7 +68,7 @@ export function IntegrationStatus() {
   if (mode === 'live' && online) return null
   return <aside className="border-b border-border bg-surface-2 px-4 py-2 text-12 text-ink">
     <div className="mx-auto flex max-w-1200 flex-wrap items-center gap-2">
-      {mode === 'mock' && <Chip tone="synthetic">{t('prototype.label')}</Chip>}
+      {mode === 'mock' && <PrototypeDataLabel />}
       {!online && mode === 'live' && <p role="status">{t('auth.offline')}</p>}
     </div>
   </aside>
