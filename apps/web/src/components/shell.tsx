@@ -1,8 +1,9 @@
 import { Menu, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { Link, NavLink, useLocation } from 'react-router-dom'
+import { Link, NavLink, useLocation, useParams } from 'react-router-dom'
 import { useI18n } from '../hooks'
-import { Button, Chip, LanguageToggle, RoleSwitcher, ThemeToggle } from './ui'
+import { Button, LanguageToggle, ThemeToggle } from './ui'
+import { AccountControl } from './integration'
 
 function Brand() {
   const { t } = useI18n()
@@ -40,7 +41,7 @@ export function MarketingShell({ children }: { children: ReactNode }) {
           <div className="hidden items-center gap-1 md:flex">
             <ThemeToggle />
             <LanguageToggle />
-            <RoleSwitcher />
+            <AccountControl />
           </div>
         </div>
         {open && (
@@ -48,6 +49,7 @@ export function MarketingShell({ children }: { children: ReactNode }) {
             <NavLink to="/" onClick={() => setOpen(false)} className="block min-h-11 py-3 text-14">{t('nav.product')}</NavLink>
             <NavLink to="/about" onClick={() => setOpen(false)} className="block min-h-11 py-3 text-14">{t('nav.method')}</NavLink>
             <Link to="/studies" onClick={() => setOpen(false)} className="block py-2"><Button variant="secondary" className="w-full">{t('action.openWorkspace')}</Button></Link>
+            <AccountControl />
           </nav>
         )}
       </header>
@@ -59,14 +61,16 @@ export function MarketingShell({ children }: { children: ReactNode }) {
 export function AppShell({ children }: { children: ReactNode }) {
   const { t } = useI18n()
   const location = useLocation()
+  const { runId } = useParams()
   const [open, setOpen] = useState(false)
   const pageLabel = location.pathname.startsWith('/studies') ? t('app.studies') : t('app.overview')
 
   const navItems = [
-    { label: t('app.overview'), to: '/studies', key: 'overview' },
     { label: t('app.studies'), to: '/studies', key: 'studies' },
-    { label: t('app.runs'), to: '/runs/demo-run', key: 'runs' },
-    { label: t('app.evidence'), to: '/runs/demo-run/evidence', key: 'evidence' },
+    ...(runId ? [
+      { label: t('app.runs'), to: `/runs/${runId}`, key: 'runs' },
+      { label: t('app.evidence'), to: `/runs/${runId}/evidence`, key: 'evidence' },
+    ] : []),
   ]
 
   return (
@@ -82,7 +86,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="flex items-center gap-1">
             <ThemeToggle />
             <LanguageToggle />
-            <RoleSwitcher />
+            <AccountControl leaveSignInToGuard />
           </div>
         </div>
       </header>
@@ -102,7 +106,6 @@ export function AppShell({ children }: { children: ReactNode }) {
               </NavLink>
             ))}
           </nav>
-          <Chip className="mb-2 self-start">{t('prototype.label')}</Chip>
         </aside>
         <main className="min-w-0 flex-1 px-4 py-6 md:px-8 md:py-8">
           <nav className="mb-6 flex items-center gap-2 text-12 text-ink-2" aria-label={t('breadcrumbs.workspace')}>

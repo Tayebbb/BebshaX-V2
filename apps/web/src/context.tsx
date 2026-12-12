@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { createTranslator, type Language } from './i18n'
-import { I18nContext, RoleContext, ThemeContext, type Role, type Theme } from './contexts'
+import { I18nContext, ThemeContext, type Theme } from './contexts'
 
 function getInitialTheme(): Theme {
   const queryState = new URLSearchParams(window.location.search).get('state')
@@ -23,12 +23,6 @@ export function AppProviders({ children }: { children: ReactNode }) {
     if (queryLanguage === 'en' || queryLanguage === 'bn') return queryLanguage
     return localStorage.getItem('bebshax-language') === 'bn' ? 'bn' : 'en'
   })
-  const [role, setRoleState] = useState<Role>(() => {
-    const queryRole = new URLSearchParams(window.location.search).get('role')
-    if (queryRole === 'visitor' || queryRole === 'founder' || queryRole === 'judge') return queryRole
-    const stored = localStorage.getItem('bebshax-role')
-    return stored === 'founder' || stored === 'judge' ? stored : 'visitor'
-  })
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -41,9 +35,6 @@ export function AppProviders({ children }: { children: ReactNode }) {
     localStorage.setItem('bebshax-language', language)
   }, [language])
 
-  useEffect(() => {
-    localStorage.setItem('bebshax-role', role)
-  }, [role])
 
   const themeValue = useMemo(() => ({
     theme,
@@ -56,16 +47,10 @@ export function AppProviders({ children }: { children: ReactNode }) {
     t: createTranslator(language),
   }), [language])
 
-  const roleValue = useMemo(() => ({
-    role,
-    setRole: (value: Role) => setRoleState(value),
-  }), [role])
 
   return (
     <ThemeContext.Provider value={themeValue}>
-      <I18nContext.Provider value={i18nValue}>
-        <RoleContext.Provider value={roleValue}>{children}</RoleContext.Provider>
-      </I18nContext.Provider>
+      <I18nContext.Provider value={i18nValue}>{children}</I18nContext.Provider>
     </ThemeContext.Provider>
   )
 }

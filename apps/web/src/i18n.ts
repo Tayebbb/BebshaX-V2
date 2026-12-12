@@ -1,7 +1,10 @@
+import { integration } from './integration-messages'
+
 export type Language = 'en' | 'bn'
 
 export const messages = {
   en: {
+    ...integration.en,
     'brand.name': 'BebshaX',
     'brand.tagline': 'Decision support, with evidence',
     'nav.product': 'Product',
@@ -49,6 +52,7 @@ export const messages = {
     'about.body': 'BebshaX combines scoped evidence, synthetic-persona responses and deterministic checks. A claim is never stronger than its source.',
   },
   bn: {
+    ...integration.bn,
     'brand.name': 'ব্যবসা',
     'brand.tagline': 'সংশ্লিষ্ট প্রমাণসহ সিদ্ধান্ত সহায়তা',
     'nav.product': 'পণ্য',

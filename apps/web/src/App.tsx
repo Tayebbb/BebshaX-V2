@@ -1,19 +1,42 @@
+import type { ReactNode } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { AppProviders } from './context'
-import { AboutPage, LandingPage, RunPlaceholderPage, StudiesPage } from './pages'
+import { AboutPage, LandingPage, StudiesPage } from './pages'
+import { useI18n } from './hooks'
+import { AppShell } from './components/shell'
+import { ApiInspector, IntegrationStatus, RequestFailure, RequireSession } from './components/integration'
+import { SessionProvider } from './session/provider'
+import type { AppRuntime } from './session/runtime'
+import { RunPage } from './run-pages'
+import { apiError } from './api/errors'
 
-export default function App() {
+function Protected({ children }: { children: ReactNode }) {
+  return <AppShell><RequireSession>{children}</RequireSession></AppShell>
+}
+
+function ConfigurationError() {
+  const { t } = useI18n()
+  return <main className="min-h-svh bg-bg p-6 text-ink"><p role="alert">{t('auth.configuration')}</p></main>
+}
+
+export default function App({ runtime }: { runtime?: AppRuntime }) {
+  const inspect = import.meta.env.DEV && new URLSearchParams(location.search).get('apiInspector') === '1'
   return (
     <AppProviders>
-      <BrowserRouter>
+      {runtime ? <SessionProvider runtime={runtime}><BrowserRouter>
+        <IntegrationStatus />
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/about" element={<AboutPage />} />
-          <Route path="/studies" element={<StudiesPage />} />
-          <Route path="/runs/:runId" element={<RunPlaceholderPage />} />
-          <Route path="/runs/:runId/evidence" element={<RunPlaceholderPage />} />
+          <Route path="/studies" element={<Protected><StudiesPage /></Protected>} />
+          <Route path="/studies/:id/plan/:runId" element={<Protected><RunPage surface="plan" /></Protected>} />
+          <Route path="/runs/:runId" element={<Protected><RunPage /></Protected>} />
+          <Route path="/runs/:runId/evidence" element={<Protected><RunPage surface="evidence" /></Protected>} />
+          <Route path="/runs/:runId/brief" element={<Protected><RunPage surface="brief" /></Protected>} />
+          <Route path="*" element={<Protected><RequestFailure error={apiError('NOT_FOUND', 'Page unavailable.')} /></Protected>} />
         </Routes>
-      </BrowserRouter>
+        {inspect && <ApiInspector />}
+      </BrowserRouter></SessionProvider> : <ConfigurationError />}
     </AppProviders>
   )
 }
