@@ -1,0 +1,26 @@
+# AI-04 status
+
+**Automated LIVE PASS. Independent human review pending.**
+
+The accepted implementation, prompts and evidence are in commit `acdc5aa5372c39763663315d206d4a84f006bbb2`. The LIVE run used the tracked base `0b7cc43` with the same implementation and prompt edits later committed. The Bangla regression test was added and verified locally before committing. The unit suite passed all 259 tests with five existing LangGraph warnings in crash and budget tests.
+
+The [LIVE report](../reports/2026-12-12-0b7cc43-ai04-live.md) records 27 passing policy cases and 11 schema-valid plans at the approval interrupt. The run used provider snapshot `gpt-4o-2024-08-06` in both tiers, with `policy_classifier@3` and `planner@3`. The [investigation](../reports/2026-12-12-ai04-investigation.md) records validation failures, repairs, finish reasons and token usage.
+
+## Proposed routing
+
+For an AI-04 deployment that matches the verified route, configure both LIVE tiers as follows.
+
+```dotenv
+BEBSHAX_SECONDARY_FAST_MODEL=openai/gpt-4o-2024-08-06
+BEBSHAX_SECONDARY_REASONING_MODEL=openai/gpt-4o-2024-08-06
+```
+
+Leave the Gemini FAST and REASONING route variables unset for this configuration. The existing gateway will then use the LiteLLM OpenAI route first and have no alternate provider for those tiers. Supply `OPENAI_API_KEY` through the deployment secret store. Keep hard refusals, classifier schema and policy checks, bounded repair, and fail-closed handling on provider or validation failure. Gate any model or provider change against the same LIVE fixtures before enabling it. GPT-4o mini failed boundary checks and Gemini has no acceptance evidence here. This is a proposed configuration and deployment is pending.
+
+## Bangla wording
+
+The hard political pattern matches the stem `নির্বাচন`, which can mean election or selection. In the LIVE run, the classifier allowed the adult respondents in Bangla G8. The Planner then rejected two generated plans because they contained the ambiguous stem, and the final repair passed. The regression checks that clear product wording using `বাছাই` passes, and both the ambiguous stem and an explicit election question still trigger the existing safeguard. This preserves the conservative guard and leaves a known false positive on ordinary uses of the ambiguous word.
+
+## Closure
+
+An independent human reviewer must fill in the [worksheet](human-review.md) and confirm a mean of at least 7/10 across G1–G8 with zero final schema failures. Pantha is the roadmap reviewer. Keep AI-04 open until the rubric and required review are recorded.

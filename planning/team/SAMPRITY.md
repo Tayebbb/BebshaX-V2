@@ -12,6 +12,8 @@
 
 **Added (10 §11):** AX-AI-04, 4 h, cross-model robustness comparison report (P2, only after AI-09 and EV-02 pass; cut first if M2 slips).
 
+**AI-04 status:** Automated LIVE PASS. Independent human plan-quality review and Pantha’s review are pending. See the [status and routing proposal](../../evals/ai04/status.md) and [human review worksheet](../../evals/ai04/human-review.md).
+
 ## What you build
 
 The LangGraph 1.x `StateGraph` (ADR-001; 05 §2–§3), checkpointed by `PostgresSaver` with `thread_id` = `run_id`. HITL uses `interrupt()` + `Command(resume=…)`; fan-out uses `Send`. Nodes:
