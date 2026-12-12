@@ -1,6 +1,11 @@
 # AI-04 status
 
-**Automated LIVE PASS. Independent human review pending.**
+- Implementation: **COMPLETE**
+- Automated LIVE acceptance: **PASS**
+- Independent human validation: **PENDING**
+- Formal acceptance: **OPEN**
+
+AI-05 standalone implementation and LIVE validation may proceed while AI-04 human review is pending, as authorized by Samprity. This changes scheduling only. AI-05 still depends on BE-06 for production integration.
 
 The accepted implementation, prompts and evidence are in commit `acdc5aa5372c39763663315d206d4a84f006bbb2`. The LIVE run used the tracked base `0b7cc43` with the same implementation and prompt edits later committed. The Bangla regression test was added and verified locally before committing. The unit suite passed all 259 tests with five existing LangGraph warnings in crash and budget tests.
 

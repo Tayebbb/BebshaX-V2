@@ -166,7 +166,8 @@ async def evidence_analyst(state: ResearchState, runtime: Runtime[Deps]) -> Comm
             return {**base, "evidence": existing, "sources": [], "dropped": 0, "uncited": 0, "attributed": 0}
         best = sorted(chunks.values(), key=lambda c: -c.get("score", 0))[:MAX_PASSAGES]
         req = request("evidence_analyst", Tier.FAST,
-                      {"lang": state["lang"], "hypotheses": state["plan"]["hypotheses"]},
+                      {"lang": state["lang"], "decision_question": state["study"]["decision_question"],
+                       "hypotheses": state["plan"]["hypotheses"]},
                       schema=list_of("claim_draft", "claims", MAX_CLAIMS), step_key=f"{key}:extract",
                       seed=state["seed"], cache=True,
                       untrusted=[{"id": c["chunk_id"], "text": f"[{c.get('source_title', c['source_id'])}] {c['text']}"}
