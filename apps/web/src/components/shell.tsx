@@ -24,28 +24,32 @@ export function MarketingShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-svh bg-bg text-ink">
+      <a className="sr-only z-50 rounded-6 bg-ink px-4 py-3 text-14 font-semibold text-bg focus:not-sr-only focus:fixed focus:left-4 focus:top-4" href="#marketing-content">
+        {t('nav.skipToContent')}
+      </a>
       <header className="border-b border-border bg-surface">
         <div className="mx-auto flex max-w-1200 items-center justify-between px-4 py-3 md:px-6">
           <Brand />
-          <nav className="hidden items-center gap-1 md:flex" aria-label={t('nav.product')}>
+          <nav className="hidden items-center gap-1 lg:flex" aria-label={t('nav.product')}>
             <NavLink to="/" className="ledger min-h-11 rounded-6 px-3 py-3 text-14 text-ink hover:bg-surface-2">{t('nav.product')}</NavLink>
             <NavLink to="/about" className="ledger min-h-11 rounded-6 px-3 py-3 text-14 text-ink hover:bg-surface-2">{t('nav.method')}</NavLink>
             <Link to="/studies" className="ml-2"><Button variant="secondary">{t('action.openWorkspace')}</Button></Link>
           </nav>
-          <div className="flex items-center gap-1 md:hidden">
+          <div className="flex items-center gap-1 lg:hidden">
+            <ThemeToggle />
             <LanguageToggle />
-            <Button variant="ghost" className="w-11 px-0" aria-label={t('nav.product')} onClick={() => setOpen(!open)}>
+            <Button variant="ghost" className="w-11 px-0" aria-label={t(open ? 'nav.closeMenu' : 'nav.menu')} aria-expanded={open} aria-controls="marketing-menu" onClick={() => setOpen(!open)}>
               {open ? <X size={20} strokeWidth={1.5} /> : <Menu size={20} strokeWidth={1.5} />}
             </Button>
           </div>
-          <div className="hidden items-center gap-1 md:flex">
+          <div className="hidden items-center gap-1 lg:flex">
             <ThemeToggle />
             <LanguageToggle />
             <AccountControl />
           </div>
         </div>
         {open && (
-          <nav className="border-t border-border px-4 py-2 md:hidden" aria-label={t('nav.product')}>
+          <nav id="marketing-menu" hidden={!open} className="border-t border-border px-4 py-2 lg:hidden" aria-label={t('nav.product')}>
             <NavLink to="/" onClick={() => setOpen(false)} className="block min-h-11 py-3 text-14">{t('nav.product')}</NavLink>
             <NavLink to="/about" onClick={() => setOpen(false)} className="block min-h-11 py-3 text-14">{t('nav.method')}</NavLink>
             <Link to="/studies" onClick={() => setOpen(false)} className="block py-2"><Button variant="secondary" className="w-full">{t('action.openWorkspace')}</Button></Link>
@@ -53,7 +57,16 @@ export function MarketingShell({ children }: { children: ReactNode }) {
           </nav>
         )}
       </header>
-      <main>{children}</main>
+      <main id="marketing-content">{children}</main>
+      <footer className="border-t border-border bg-surface">
+        <div className="mx-auto flex max-w-1200 flex-col gap-3 px-4 py-6 text-12 text-ink-2 sm:flex-row sm:items-center sm:justify-between md:px-6">
+          <p>{t('marketing.footer')}</p>
+          <nav className="flex flex-wrap gap-x-5 gap-y-2" aria-label={t('marketing.footerNav')}>
+            <Link className="underline underline-offset-4 decoration-border hover:decoration-ink" to="/about">{t('nav.method')}</Link>
+            <Link className="underline underline-offset-4 decoration-border hover:decoration-ink" to="/studies">{t('action.openWorkspace')}</Link>
+          </nav>
+        </div>
+      </footer>
     </div>
   )
 }
