@@ -7,7 +7,6 @@ import { AppShell } from './components/shell'
 import { ApiInspector, IntegrationStatus, RequestFailure, RequireSession } from './components/integration'
 import { SessionProvider } from './session/provider'
 import type { AppRuntime } from './session/runtime'
-import { RunPage } from './run-pages'
 import { apiError } from './api/errors'
 import { ComponentGallery } from './pages/component-gallery'
 import { ToastProvider } from './components/core'
@@ -50,9 +49,15 @@ function appRouter() {
         const { StudyPlanPage } = await import('./pages/study-plan')
         return { Component: () => <ProtectedStudy><StudyPlanPage /></ProtectedStudy> }
       }} />
-      <Route path="/runs/:runId" element={<Protected><RunPage /></Protected>} />
-      <Route path="/runs/:runId/evidence" element={<Protected><RunPage surface="evidence" /></Protected>} />
-      <Route path="/runs/:runId/brief" element={<Protected><RunPage surface="brief" /></Protected>} />
+      <Route path="/runs/:runId" lazy={async () => {
+        const { RunRoute } = await import('./pages/run-layout')
+        return { Component: () => <div className="run-root"><Protected><RunRoute /></Protected></div> }
+      }}>
+        <Route index lazy={async () => ({ Component: (await import('./pages/run-overview')).RunOverview })} />
+        <Route path="brief" lazy={async () => ({ Component: (await import('./pages/run-brief')).RunBrief })} />
+        <Route path="evidence" lazy={async () => ({ Component: (await import('./pages/run-evidence')).RunEvidence })} />
+        <Route path="personas/:personaId" lazy={async () => ({ Component: (await import('./pages/run-persona')).RunPersona })} />
+      </Route>
       <Route path="*" element={<Protected><RequestFailure error={apiError('NOT_FOUND', 'Page unavailable.')} /></Protected>} />
     </Route>,
   ))

@@ -1,5 +1,5 @@
-import { experimental_streamedQuery, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryKey, type UseQueryOptions } from '@tanstack/react-query'
-import { knownRunEvent, type ApiRequest, type ClientRunEvent, type Run, type Workspace, type StudyListQuery } from './contract/index.ts'
+import { experimental_streamedQuery, useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient, type QueryKey, type UseQueryOptions } from '@tanstack/react-query'
+import { knownRunEvent, type ApiRequest, type Claim, type ClaimType, type ClientRunEvent, type Run, type Workspace, type StudyListQuery } from './contract/index.ts'
 import type { Api } from './interfaces.ts'
 import { AppError, retryDelay, shouldRetry } from './errors.ts'
 import { useApiContext } from './context.ts'
@@ -103,8 +103,33 @@ export function useListClaims(r: ApiRequest<'listClaims'>, options?: ApiQueryOpt
   return useRead(api => api.evidence.listClaims, r, ['runs', r.path.id, 'claims', r.query ?? {}], options)
 }
 
+export function useClaimPages(id: Run['id'], type?: ClaimType) {
+  const { api, scope } = useApiContext()
+  return useInfiniteQuery({
+    queryKey: apiKey(scope, 'runs', id, 'claims', 'pages', type ?? null),
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam, signal }) => api.evidence.listClaims({ path: { id }, query: { type, limit: 20, cursor: pageParam } }, signal),
+    getNextPageParam: page => page.next_cursor ?? undefined,
+    retry: shouldRetry,
+    retryDelay,
+  })
+}
+
 export function useGetClaim(r: ApiRequest<'getClaim'>, options?: ApiQueryOptions) {
   return useRead(api => api.evidence.getClaim, r, ['claims', r.path.id], options)
+}
+
+export function useClaimDetails(ids: Claim['id'][]) {
+  const { api, scope } = useApiContext()
+  return useQueries({
+    queries: ids.map(id => ({
+      queryKey: apiKey(scope, 'claims', id),
+      queryFn: ({ signal }) => api.evidence.getClaim({ path: { id } }, signal),
+      staleTime: 15_000,
+      retry: shouldRetry,
+      retryDelay,
+    })),
+  })
 }
 
 export function useListPanel(r: ApiRequest<'listPanel'>, options?: ApiQueryOptions) {
