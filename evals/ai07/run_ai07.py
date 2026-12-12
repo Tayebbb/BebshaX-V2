@@ -51,6 +51,7 @@ SET = REPO / "evals" / "golden" / "fabrications" / "G4.json"
 SUPPLEMENTAL = Path(__file__).with_name("supplemental.json")
 CAUGHT = ("UNSUPPORTED", "CONTRADICTED")
 RECALL_GATE = 0.9
+FOCUSED = {"F08", "F12", "F14", "T04", "T05", "T08"}
 HYPOTHESES = [{"id": "h1", "text": "Office workers prefer paying per meal over a monthly plan."},
               {"id": "h2", "text": "Hygiene matters more than price for lunch delivery."}]
 
@@ -191,25 +192,34 @@ def score(rows: list[dict], mode: Mode) -> tuple[dict, dict]:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--mode", choices=["FAKE", "LIVE", "LOCAL"], default="FAKE")
+    ap.add_argument("--focused", action="store_true", help="Run entailment regressions without scoring the full gate")
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     mode = Mode(args.mode)
     items = json.loads(SET.read_text("utf-8"))["items"]
+    if args.focused:
+        items = [item for item in items if item["id"] in FOCUSED]
     gw = gateway_for(mode)
     meta, rows = asyncio.run(run_set(gw, mode, items))
     numbers, gates = score(rows, mode)
+    if args.focused:
+        gates = {"focused entailment regressions": all(
+            (row["support"] in CAUGHT) == (row["label"] == "FABRICATED") for row in rows
+        )}
     if meta["degraded"]:
         gates["not degraded"] = False
     if not meta["verifier_ok"]:
         gates["usable verifier output"] = False
-    supplemental_meta, supplemental = asyncio.run(run_set(
-        gateway_for(mode), mode, json.loads(SUPPLEMENTAL.read_text("utf-8"))["items"], "run_AI07supplemental"))
+    supplemental_meta, supplemental = {}, []
+    if not args.focused:
+        supplemental_meta, supplemental = asyncio.run(run_set(
+            gateway_for(mode), mode, json.loads(SUPPLEMENTAL.read_text("utf-8"))["items"], "run_AI07supplemental"))
     sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO, text=True).strip()
-    stamp = f"{dt.date.today().isoformat()}-{sha[:7]}-ai07-{mode.value}"
+    stamp = f"{dt.date.today().isoformat()}-{sha[:7]}-ai07-{mode.value}" + ("-focused" if args.focused else "")
     out = REPO / "evals" / "reports"
     out.mkdir(parents=True, exist_ok=True)
     lines = [f"# AI-07 Critic reliability — {mode.value} — {sha}", "",
-             f"Set: `{SET.relative_to(REPO).as_posix()}` (20 fabricated, 15 true). Answer usable: "
+             f"Set: `{SET.relative_to(REPO).as_posix()}` ({len(items)} items). Answer usable: "
              f"{meta['verifier_ok']}; degraded: {meta['degraded']}.", "",
              "Detected means UNSUPPORTED or CONTRADICTED. PARTIAL does not count as detected.", "",
              "| Measure | Value |", "|---|---|", *[f"| {k} | {v} |" for k, v in numbers.items()], "",
@@ -218,7 +228,9 @@ def main() -> int:
              *[f"| {r['id']} | {r['label']} | {r['kind'] or ''} | {r['support']} | {r['check']} |" for r in rows]]
     attribution = [r for r in supplemental if r["kind"] == "attribution"]
     attribution_correct = sum((r["support"] in CAUGHT) == (r["label"] == "FABRICATED") for r in attribution)
-    lines += ["", "## Seeded run telemetry", "", *[f"- {k}: {v}" for k, v in meta.items()],
+    lines += ["", "## Seeded run telemetry", "", *[f"- {k}: {v}" for k, v in meta.items()]]
+    if supplemental:
+        lines += [
               "", "## Supplemental controls", "",
               f"Attribution accuracy on the paired wrong-source and correct-source controls: "
               f"{attribution_correct}/{len(attribution)}. Supplemental rows are excluded from the seeded gate.", "",
@@ -234,7 +246,7 @@ def main() -> int:
     (out / f"{stamp}.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     (out / f"{stamp}-verdicts.json").write_text(
         json.dumps({"seeded": rows, "supplemental": supplemental}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print("\n".join(lines[:4 + len(numbers) + 3 + len(gates) + 2]))
+    print("\n".join(lines[:lines.index("| Item | Label | Kind | Verdict | Check |")]))
     print(f"\nReport: evals/reports/{stamp}.md")
     return 0 if all(gates.values()) else 1
 
