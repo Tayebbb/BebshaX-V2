@@ -1,0 +1,179 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@font-face {
+  font-family: "Newsreader";
+  src: url("/fonts/newsreader-latin.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/inter-latin.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Noto Serif Bengali";
+  src: url("/fonts/noto-serif-bengali-400.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Noto Serif Bengali";
+  src: url("/fonts/noto-serif-bengali-700.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Hind Siliguri";
+  src: url("/fonts/hind-siliguri-bn-400.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Hind Siliguri";
+  src: url("/fonts/hind-siliguri-bn-700.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/jetbrains-mono-latin.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+:root {
+  --bg: #F6F2EA;
+  --surface: #FBF9F4;
+  --surface-2: #EDE7DA;
+  --ink: #1B1A17;
+  --ink-2: #4D4A43;
+  --border: #D9D1C0;
+  --evidence: #1F6B4F;
+  --synthetic: #8F4A06;
+  --assumption: #4A5A78;
+  --alarm: #B3261E;
+  color-scheme: light;
+  font-family: Inter, "Hind Siliguri", sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+:root[data-theme="dark"] {
+  --bg: #14130F;
+  --surface: #1C1B16;
+  --surface-2: #26241E;
+  --ink: #F1ECE0;
+  --ink-2: #B9B2A2;
+  --border: #3A372E;
+  --evidence: #5FCB9A;
+  --synthetic: #E8A24B;
+  --assumption: #9FB1D6;
+  --alarm: #FF8A80;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  background: var(--bg);
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: Inter, "Hind Siliguri", sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+html[data-language="bn"] body,
+html[data-language="bn"] .font-ui {
+  line-height: 1.6;
+  font-family: "Hind Siliguri", sans-serif;
+}
+
+html[data-language="bn"] .font-display,
+html[data-language="bn"] .font-bn-editorial {
+  line-height: 1.6;
+  font-family: "Noto Serif Bengali", serif;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button,
+a,
+[role="menuitem"] {
+  -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  background: var(--synthetic);
+  color: var(--bg);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--surface);
+}
+
+::-webkit-scrollbar-thumb {
+  border: 3px solid var(--surface);
+  border-radius: 999px;
+  background: var(--border);
+}
+
+.ledger {
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tabular-nums,
+time,
+[data-numeric="true"] {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
