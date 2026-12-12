@@ -1,12 +1,19 @@
 import {
-  ClientRunEventSchema, ErrorEnvelopeSchema, SourceCreateSchema, operations,
+  ClientRunEventSchema, ErrorEnvelopeSchema, SourceCreateSchema, operations, runEventSchemas, type RunEventType,
   type ApiRequest, type ApiResponse, type ClientRunEvent, type Operation, type OperationDefinition,
 } from './contract/index.ts'
-import { ApiError, apiError, decodeRequest, delay, retryDelay, shouldRetry } from './errors.ts'
+import { AppError, abortable, apiError, asAppError, contractViolation, decodeRequest, decodeResponse, delay, isOffline, retryDelay, shouldRetry } from './errors.ts'
+import { traceError, traceRequest } from './diagnostics.ts'
+import { createWritePolicy, type WorkspaceAccess } from './write-policy.ts'
+import type { z } from 'zod'
 import { bindApi } from './interfaces.ts'
 
-export type TokenProvider = (signal?: AbortSignal) => string | null | Promise<string | null>
-type HttpOptions = { baseUrl: string; getToken: TokenProvider; fetch?: typeof fetch }
+export type TokenProvider = (signal?: AbortSignal, rejectedToken?: string) => string | null | Promise<string | null>
+type HttpOptions = {
+  baseUrl: string; getToken: TokenProvider; fetch?: typeof fetch; timeoutMs?: number; idleMs?: number
+  getSessionSignal?: () => AbortSignal
+  workspaceAccess?: WorkspaceAccess
+}
 type Parts = { path?: unknown; query?: unknown; body?: unknown; headers?: unknown }
 
 function retryAfter(response: Response) {
@@ -16,20 +23,23 @@ function retryAfter(response: Response) {
   return Number.isFinite(seconds) ? Math.max(0, seconds) : null
 }
 
-async function responseError(response: Response) {
-  const error = ErrorEnvelopeSchema.safeParse(await response.json().catch(() => null))
-  const seconds = retryAfter(response)
-  if (error.success) {
-    if (seconds !== null) error.data.error.retry_after_s = seconds
-    return new ApiError(response.status, error.data)
-  }
-  const code = response.status === 401 ? 'UNAUTHENTICATED'
-    : response.status === 429 ? 'RATE_LIMITED' : response.status >= 500 ? 'UNAVAILABLE' : 'INTERNAL'
-  const fallback = apiError(code, `HTTP ${response.status} returned no valid error envelope.`, [], seconds)
-  return new ApiError(response.status, fallback.envelope)
+const responseId = (response: Response) => response.headers.get('X-Request-ID')
+
+function readJson(text: string, operation: Operation, requestId: string | null, status?: number): unknown {
+  try { return JSON.parse(text) }
+  catch { throw contractViolation(operation, requestId, [{ field: 'response', issue: 'invalid_json' }], status) }
 }
 
-async function* frames(body: ReadableStream<Uint8Array>, signal?: AbortSignal) {
+async function responseError(response: Response, operation: Operation, signal: AbortSignal) {
+  const id = responseId(response)
+  const data = readJson(await abortable(response.text(), signal), operation, id, response.status)
+  const error = decodeResponse(ErrorEnvelopeSchema, data, operation, id, response.status)
+  const seconds = retryAfter(response)
+  if (seconds !== null) error.error.retry_after_s = seconds
+  return new AppError(response.status, error)
+}
+
+async function* frames(body: ReadableStream<Uint8Array>, idleMs: number, signal?: AbortSignal) {
   const reader = body.getReader()
   const decoder = new TextDecoder()
   let buffer = ''
@@ -40,7 +50,12 @@ async function* frames(body: ReadableStream<Uint8Array>, signal?: AbortSignal) {
   try {
     while (true) {
       signal?.throwIfAborted()
-      const { done, value } = await reader.read()
+      const idle = new AbortController()
+      const timer = setTimeout(() => idle.abort(AppError.client('TIMEOUT')), idleMs)
+      let result: ReadableStreamReadResult<Uint8Array>
+      try { result = await abortable(reader.read(), signal ? AbortSignal.any([idle.signal, signal]) : idle.signal) }
+      finally { clearTimeout(timer) }
+      const { done, value } = result
       if (done) return
       buffer += decoder.decode(value, { stream: true })
       let end = buffer.search(/[\r\n]/)
@@ -73,37 +88,63 @@ async function* frames(body: ReadableStream<Uint8Array>, signal?: AbortSignal) {
 const terminalEvents = new Set(['run.completed', 'run.failed', 'run.cancelled'])
 
 async function* resumeEvents(
-  open: (after: number, lastId: string | undefined) => Promise<Response>,
+  open: (after: number, lastId: string | undefined) => Promise<{ response: Response; track: ReturnType<typeof traceRequest> }>,
   runId: string,
   cursor: number,
   lastId: string | undefined,
+  idleMs: number,
   signal?: AbortSignal,
 ): AsyncGenerator<ClientRunEvent> {
   let attempts = 0
   while (!signal?.aborted) {
+    let track: ReturnType<typeof traceRequest> | undefined
+    let requestId: string | null = null
     try {
-      const response = await open(cursor, lastId)
+      const opened = await open(cursor, lastId)
+      const response = opened.response
+      track = opened.track
+      requestId = responseId(response)
       if (response.status === 204) return
       if (!response.body || !response.headers.get('Content-Type')?.startsWith('text/event-stream')) {
-        throw new Error('Expected a Run event stream.')
+        await response.body?.cancel()
+        throw contractViolation('streamRunEvents', requestId, [{ field: 'content-type', issue: 'expected_event_stream' }], response.status)
       }
-      for await (const frame of frames(response.body, signal)) {
-        const event = ClientRunEventSchema.parse(JSON.parse(frame.data))
-        if (event.run_id !== runId || event.id !== frame.id) throw new Error('SSE event identity does not match the Run.')
+      for await (const frame of frames(response.body, idleMs, signal)) {
+        const data = readJson(frame.data, 'streamRunEvents', requestId, response.status)
+        const event = decodeResponse(ClientRunEventSchema, data, 'streamRunEvents', requestId, response.status)
+        if (event.run_id !== runId || event.id !== frame.id) {
+          throw contractViolation('streamRunEvents', requestId, [{ field: 'id', issue: 'event_identity_mismatch' }], response.status)
+        }
+        if (Object.hasOwn(runEventSchemas, event.type)) {
+          const known = runEventSchemas[event.type as RunEventType].safeParse(event)
+          if (!known.success) {
+            // C-02 v1 readers allow additive fields and enum values. Reject missing or malformed fields.
+            const issues = known.error.issues.filter(issue => {
+              if (issue.code === 'unrecognized_keys') return false
+              if (issue.code !== 'invalid_value') return true
+              const value = issue.path.reduce<unknown>((item, key) => item && typeof item === 'object' ? Reflect.get(item, key) : undefined, event)
+              return typeof value !== 'string'
+            })
+            if (issues.length) throw contractViolation('streamRunEvents', requestId, issues.map(issue => ({
+              field: issue.path.join('.'), issue: issue.code,
+            })), response.status)
+          }
+        }
         if (event.seq <= cursor) continue
         if (event.seq !== cursor + 1) throw apiError('UNAVAILABLE', 'Run event stream has a sequence gap.')
         cursor = event.seq
         lastId = event.id
         yield event
         // A terminal event must be yielded before the reader is closed.
-        if (terminalEvents.has(event.type)) return
+        if (terminalEvents.has(event.type)) { track({ state: 'complete' }); return }
         attempts = 0
       }
       signal?.throwIfAborted()
       throw apiError('UNAVAILABLE', 'Run event stream ended before a terminal event.')
     } catch (error) {
-      if (signal?.aborted) return
-      const reason = error instanceof TypeError ? apiError('UNAVAILABLE', 'Run event connection was interrupted.') : error
+      if (signal?.aborted) { track?.({ state: 'cancelled' }); return }
+      const reason = error instanceof TypeError ? AppError.client(isOffline() ? 'OFFLINE' : 'NETWORK', requestId) : asAppError(error)
+      track?.(traceError(reason))
       if (!shouldRetry(attempts, reason)) throw reason
       await delay(retryDelay(attempts++, reason), signal)
     }
@@ -112,14 +153,26 @@ async function* resumeEvents(
 
 export function createHttpAdapter(options: HttpOptions) {
   const fetchRequest = options.fetch ?? globalThis.fetch.bind(globalThis)
-  return bindApi(<K extends Operation>(operation: K) => async (request: ApiRequest<K>, signal?: AbortSignal) => {
+  const writePolicy = createWritePolicy(options.workspaceAccess)
+  return bindApi(<K extends Operation>(operation: K) => async (request: ApiRequest<K>, requestSignal?: AbortSignal) => {
     const spec: OperationDefinition = operations[operation]
+    const sessionSignal = spec.public ? undefined : options.getSessionSignal?.()
+    const signal = requestSignal && sessionSignal ? AbortSignal.any([requestSignal, sessionSignal]) : requestSignal ?? sessionSignal
+    signal?.throwIfAborted()
     const parts: Parts = request
-    const path = spec.path ? decodeRequest(spec.path, parts.path) : {}
-    const query = spec.query ? decodeRequest(spec.query, parts.query ?? {}) : {}
-    const headerValues = spec.headers ? decodeRequest(spec.headers, parts.headers ?? {}) : {}
-    const source = operation === 'createSource' ? decodeRequest(SourceCreateSchema, parts.body) : undefined
-    const payload = source ?? (spec.body ? decodeRequest(spec.body, parts.body) : undefined)
+    function validate<T extends z.ZodType>(schema: T, value: unknown) {
+      try { return decodeRequest(schema, value) }
+      catch (error) {
+        const normalized = asAppError(error)
+        traceRequest(operation)(traceError(normalized))
+        throw normalized
+      }
+    }
+    const path = spec.path ? validate(spec.path, parts.path) : {}
+    const query = spec.query ? validate(spec.query, parts.query ?? {}) : {}
+    const headerValues = spec.headers ? validate(spec.headers, parts.headers ?? {}) : {}
+    const source = operation === 'createSource' ? validate(SourceCreateSchema, parts.body) : undefined
+    const payload = source ?? (spec.body ? validate(spec.body, parts.body) : undefined)
     const route = spec.route.replace(/\{(\w+)\}/g, (_, name: string) => encodeURIComponent(String(path[name])))
     const url = new URL(options.baseUrl + route)
     for (const [name, value] of Object.entries(query)) {
@@ -138,21 +191,57 @@ export function createHttpAdapter(options: HttpOptions) {
       headers.set('Content-Type', 'application/json')
       body = JSON.stringify(payload)
     }
-    async function send(target: URL, requestHeaders: Headers) {
-      if (!spec.public) {
-        const token = await options.getToken(signal)
-        if (!token) throw apiError('UNAUTHENTICATED', 'A Firebase ID token is required.')
-        requestHeaders.set('Authorization', `Bearer ${token}`)
-      }
-      let response: Response
+    // ASSUMPTION(A-018, planning/06 §5). Deadline spans auth, request and JSON reads.
+    async function send<T>(target: URL, requestHeaders: Headers, consume: (response: Response, deadline: AbortSignal) => Promise<T>) {
+      let track = traceRequest(operation)
+      const controller = new AbortController()
+      const deadline = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal
+      const timeout = setTimeout(() => controller.abort(AppError.client('TIMEOUT')), options.timeoutMs ?? 15_000)
+      let requestId: string | null = null
       try {
-        response = await fetchRequest(target, { method: spec.method, signal, headers: requestHeaders, body })
-      } catch {
-        signal?.throwIfAborted()
-        throw apiError('UNAVAILABLE', 'Could not reach the API.')
+        if (isOffline()) throw AppError.client('OFFLINE')
+        if (spec.method !== 'GET') writePolicy.requireWritable(path)
+        async function token(rejectedToken?: string) {
+          const value = await abortable(Promise.resolve(options.getToken(deadline, rejectedToken)), deadline)
+          if (!value) throw apiError('UNAUTHENTICATED', 'A Firebase ID token is required.')
+          return value
+        }
+        async function request(bearer?: string) {
+          const request = new Headers(requestHeaders)
+          if (bearer) request.set('Authorization', `Bearer ${bearer}`)
+          try { return await abortable(fetchRequest(target, { method: spec.method, signal: deadline, headers: request, body }), deadline) }
+          catch {
+            deadline.throwIfAborted()
+            throw AppError.client(isOffline() ? 'OFFLINE' : 'NETWORK')
+          }
+        }
+        const bearer = spec.public ? undefined : await token()
+        let response = await request(bearer)
+        if (bearer && response.status === 401) {
+          requestId = responseId(response)
+          const rejected = await responseError(response, operation, deadline)
+          track(traceError(rejected))
+          track = traceRequest(operation)
+          response = await request(await token(bearer))
+        }
+        requestId = responseId(response)
+        if (!response.ok) throw await responseError(response, operation, deadline)
+        if (response.status !== (spec.status ?? 200) && !(spec.media === 'text/event-stream' && response.status === 204)) {
+          void response.body?.cancel().catch(() => undefined)
+          throw contractViolation(operation, requestId, [{ field: 'status', issue: 'unexpected_status' }], response.status)
+        }
+        const result = await consume(response, deadline)
+        track({ state: spec.media === 'text/event-stream' && response.status === 200 ? 'stream' : 'complete',
+          status: response.status, requestId: requestId ?? undefined, code: undefined })
+        return { result, track }
+      } catch (error) {
+        if (signal?.aborted) { track({ state: 'cancelled' }); throw signal.reason }
+        const normalized = asAppError(error)
+        track({ ...traceError(normalized), requestId: normalized.requestId ?? requestId ?? undefined })
+        throw normalized
+      } finally {
+        clearTimeout(timeout)
       }
-      if (!response.ok) throw await responseError(response)
-      return response
     }
 
     if (operation === 'streamRunEvents') {
@@ -162,17 +251,25 @@ export function createHttpAdapter(options: HttpOptions) {
         throw apiError('VALIDATION_FAILED', 'Last-Event-ID belongs to another Run.')
       }
       const cursor = lastId ? Number(lastId.split(':')[1]) : Number(query.after_seq ?? 0)
-      return resumeEvents((after, id) => {
+      return resumeEvents(async (after, id) => {
         const target = new URL(url)
         const resumeHeaders = new Headers(headers)
         target.searchParams.set('after_seq', String(after))
         if (id) resumeHeaders.set('Last-Event-ID', id)
-        return send(target, resumeHeaders)
-      }, runId, cursor, lastId, signal) as ApiResponse<K>
+        const opened = await send(target, resumeHeaders, async response => response)
+        return { response: opened.result, track: opened.track }
+      }, runId, cursor, lastId, options.idleMs ?? 45_000, signal) as ApiResponse<K>
     }
 
-    const response = await send(url, headers)
-    const data: unknown = spec.status === 204 ? undefined : spec.media === 'text/markdown' ? await response.text() : await response.json()
-    return spec.response.parse(data) as ApiResponse<K>
+    const scope = writePolicy.scope()
+    const { result } = await send(url, headers, async (response, deadline) => {
+      const id = responseId(response)
+      if (spec.status === 204) return decodeResponse(spec.response, undefined, operation, id, response.status)
+      const text = await abortable(response.text(), deadline)
+      const data = spec.media === 'text/markdown' ? text : readJson(text, operation, id, response.status)
+      return decodeResponse(spec.response, data, operation, id, response.status)
+    })
+    writePolicy.observe(result, scope)
+    return result as ApiResponse<K>
   })
 }

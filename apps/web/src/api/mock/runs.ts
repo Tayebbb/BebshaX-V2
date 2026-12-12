@@ -133,7 +133,7 @@ export function runMocks(store: MockStore): RunsApi & PlansApi {
 
   function execution(run: Run, study: Study, seed = false) {
     const time = () => seed ? createdAt : now()
-    const started = Date.now()
+    const started = Date.now() - run.usage.wall_s * 1000
     const defer = (action: () => void) => seed ? action() : later(run, () => {
       run.usage.wall_s = (Date.now() - started) / 1000
       if (run.usage.wall_s >= run.budget.max_wall_s) {
@@ -141,85 +141,100 @@ export function runMocks(store: MockStore): RunsApi & PlansApi {
       } else action()
     })
     const plan = run.plan!
-    defer(() => {
+    const total = plan.panel_spec.size * study.scenarios.length
+    const cap = Math.min(run.budget.max_calls, Math.floor(run.budget.max_tokens / 320))
+
+    function currentEvidence() {
+      const event = store.events.get(run.id)?.find(item => item.type === 'evidence.claims_extracted')
+      const ids = event?.payload.source_ids
+      return Array.isArray(ids) ? [...store.chunks.values()].find(chunk => ids.includes(chunk.source_id)) : undefined
+    }
+
+    function finish() {
+      node(run, 'critic', 'completed', time())
+      node(run, 'synthesizer', 'started', time())
+      node(run, 'synthesizer', 'completed', time())
+      node(run, 'publish_gate', 'started', time())
+      if (!seed && fixtureFailure(run, study, 'publish_gate')) return
+      const brief = publish(store, run, study, time(), currentEvidence(), seed ? run.id.slice(4) : undefined)
+      const findings = store.claims.get(run.id)!
+      const count = (support: typeof findings[number]['support']) => findings.filter(c => c.support === support).length
+      emit(run, {
+        type: 'critic.summary', node: 'critic',
+        payload: {
+          supported: count('SUPPORTED'), partial: count('PARTIAL'), unsupported: count('UNSUPPORTED'),
+          contradicted: count('CONTRADICTED'), gaps: brief.validation_plan.length,
+        },
+      }, time())
+      node(run, 'publish_gate', 'completed', time())
+      transition(run, 'PUBLISHED', time())
+      emit(run, {
+        type: 'brief.published', node: 'publish_gate', payload: {
+          brief_id: brief.id, claim_counts: {
+            EVIDENCE: findings.filter(c => c.type === 'EVIDENCE' && c.support === 'SUPPORTED').length,
+            SYNTHETIC: 1, ASSUMPTION: 1,
+          },
+          withheld_claims: count('UNSUPPORTED') + count('CONTRADICTED'),
+        },
+      }, time())
+      emit(run, { type: 'run.completed', node: null, payload: { status: 'PUBLISHED' } }, time())
+    }
+
+    function verify() {
+      const requested: Variant[] = plan.sensitivity.enabled ? plan.sensitivity.variants : []
+      const variants: Variant[] = ['BASE', ...(cap >= plan.estimate.calls ? requested : [])]
+      for (const variant of variants) {
+        emit(run, { type: 'panel.progress', node: 'panel_fanout', payload: { completed: total, total, invalid: 0, variant } }, time())
+      }
+      if (variants.length === 1 && requested.length) {
+        emit(run, {
+          type: 'robustness.skipped', node: 'robustness',
+          payload: { reason: 'BUDGET', estimated_calls: total * requested.length, remaining_calls: cap - total - 4 },
+        }, time())
+      }
+      budget(run, total * variants.length + 4, time())
+      node(run, 'panel_fanout', 'completed', time())
+      node(run, 'stats', 'started', time())
+      if (!seed && fixtureFailure(run, study, 'stats')) return
+      const panel = collect(store, run, study, plan, variants, time())
+      node(run, 'stats', 'completed', time())
+      const question_ids = plan.questions.map(question => question.id)
+      emit(run, { type: 'stats.ready', node: 'stats', payload: { question_ids } }, time())
+      if (panel.robustness.length) {
+        node(run, 'robustness', 'started', time())
+        emit(run, { type: 'robustness.ready', node: 'robustness', payload: { question_ids: panel.robustness.map(item => item.question_id) } }, time())
+        node(run, 'robustness', 'completed', time())
+      }
+      transition(run, 'VERIFYING', time())
+      node(run, 'critic', 'started', time())
+      defer(finish)
+    }
+
+    function fanout() {
+      node(run, 'evidence_analyst', 'completed', time())
+      node(run, 'select_panel', 'completed', time())
+      node(run, 'panel_fanout', 'started', time())
+      if (!seed && fixtureFailure(run, study, 'panel_fanout')) return
+      const chunk = evidenceChunk(store, study)
+      emit(run, { type: 'evidence.claims_extracted', node: 'evidence_analyst', payload: { count: chunk ? 1 : 0, source_ids: chunk ? [chunk.source_id] : [] } }, time())
+      if (cap < total + 4) {
+        const completed = Math.min(cap, total)
+        emit(run, { type: 'panel.progress', node: 'panel_fanout', payload: { completed, total, invalid: 0, variant: 'BASE' } }, time())
+        budget(run, cap, time())
+        failure(run, 'BUDGET_EXCEEDED', { code: 'BUDGET_EXCEEDED', message: copy[study.lang].failure, node: 'panel_fanout' }, time())
+        return
+      }
+      emit(run, { type: 'panel.progress', node: 'panel_fanout', payload: { completed: Math.floor(total / 2), total, invalid: 0, variant: 'BASE' } }, time())
+      defer(verify)
+    }
+
+    if (run.status === 'VERIFYING') defer(finish)
+    else if (run.status === 'RUNNING') defer(run.node_states.panel_fanout === 'RUNNING' ? verify : fanout)
+    else defer(() => {
       transition(run, 'RUNNING', time())
       node(run, 'evidence_analyst', 'started', time())
       node(run, 'select_panel', 'started', time())
-      defer(() => {
-        node(run, 'evidence_analyst', 'completed', time())
-        node(run, 'select_panel', 'completed', time())
-        node(run, 'panel_fanout', 'started', time())
-        if (!seed && fixtureFailure(run, study, 'panel_fanout')) return
-        const chunk = evidenceChunk(store, study)
-        emit(run, { type: 'evidence.claims_extracted', node: 'evidence_analyst', payload: { count: chunk ? 1 : 0, source_ids: chunk ? [chunk.source_id] : [] } }, time())
-        const total = plan.panel_spec.size * study.scenarios.length
-        const cap = Math.min(run.budget.max_calls, Math.floor(run.budget.max_tokens / 320))
-        if (cap < total + 4) {
-          const completed = Math.min(cap, total)
-          emit(run, { type: 'panel.progress', node: 'panel_fanout', payload: { completed, total, invalid: 0, variant: 'BASE' } }, time())
-          budget(run, cap, time())
-          failure(run, 'BUDGET_EXCEEDED', { code: 'BUDGET_EXCEEDED', message: copy[study.lang].failure, node: 'panel_fanout' }, time())
-          return
-        }
-        emit(run, { type: 'panel.progress', node: 'panel_fanout', payload: { completed: Math.floor(total / 2), total, invalid: 0, variant: 'BASE' } }, time())
-        defer(() => {
-          const requested: Variant[] = plan.sensitivity.enabled ? plan.sensitivity.variants : []
-          const variants: Variant[] = ['BASE', ...(cap >= plan.estimate.calls ? requested : [])]
-          for (const variant of variants) {
-            emit(run, { type: 'panel.progress', node: 'panel_fanout', payload: { completed: total, total, invalid: 0, variant } }, time())
-          }
-          if (variants.length === 1 && requested.length) {
-            emit(run, {
-              type: 'robustness.skipped', node: 'robustness',
-              payload: { reason: 'BUDGET', estimated_calls: total * requested.length, remaining_calls: cap - total - 4 },
-            }, time())
-          }
-          budget(run, total * variants.length + 4, time())
-          node(run, 'panel_fanout', 'completed', time())
-          node(run, 'stats', 'started', time())
-          if (!seed && fixtureFailure(run, study, 'stats')) return
-          const panel = collect(store, run, study, plan, variants, time())
-          node(run, 'stats', 'completed', time())
-          const question_ids = plan.questions.map(question => question.id)
-          emit(run, { type: 'stats.ready', node: 'stats', payload: { question_ids } }, time())
-          if (panel.robustness.length) {
-            node(run, 'robustness', 'started', time())
-            emit(run, { type: 'robustness.ready', node: 'robustness', payload: { question_ids: panel.robustness.map(item => item.question_id) } }, time())
-            node(run, 'robustness', 'completed', time())
-          }
-          transition(run, 'VERIFYING', time())
-          node(run, 'critic', 'started', time())
-          defer(() => {
-            node(run, 'critic', 'completed', time())
-            node(run, 'synthesizer', 'started', time())
-            node(run, 'synthesizer', 'completed', time())
-            node(run, 'publish_gate', 'started', time())
-            if (!seed && fixtureFailure(run, study, 'publish_gate')) return
-            const brief = publish(store, run, study, time(), chunk, seed ? run.id.slice(4) : undefined)
-            const findings = store.claims.get(run.id)!
-            const count = (support: typeof findings[number]['support']) => findings.filter(c => c.support === support).length
-            emit(run, {
-              type: 'critic.summary', node: 'critic',
-              payload: {
-                supported: count('SUPPORTED'), partial: count('PARTIAL'), unsupported: count('UNSUPPORTED'),
-                contradicted: count('CONTRADICTED'), gaps: brief.validation_plan.length,
-              },
-            }, time())
-            node(run, 'publish_gate', 'completed', time())
-            transition(run, 'PUBLISHED', time())
-            emit(run, {
-              type: 'brief.published', node: 'publish_gate', payload: {
-                brief_id: brief.id, claim_counts: {
-                  EVIDENCE: findings.filter(c => c.type === 'EVIDENCE' && c.support === 'SUPPORTED').length,
-                  SYNTHETIC: 1, ASSUMPTION: 1,
-                },
-                withheld_claims: count('UNSUPPORTED') + count('CONTRADICTED'),
-              },
-            }, time())
-            emit(run, { type: 'run.completed', node: null, payload: { status: 'PUBLISHED' } }, time())
-          })
-        })
-      })
+      defer(fanout)
     })
   }
 
@@ -273,28 +288,61 @@ export function runMocks(store: MockStore): RunsApi & PlansApi {
     return run
   }
 
-  for (const [study, id] of [
-    [store.seedStudy('en', demo.id, 'DemoEN'), 'run_DemoEN'],
-    [store.seedStudy('bn', demo.id, 'DemoBN'), 'run_DemoBN'],
-    [store.seedStudy('en', personal.id, 'PersonalEN'), 'run_PersonalEN'],
-  ] as const) {
-    const run = start(study, {}, id, createdAt)
-    planning(run, study, createdAt)
-    transition(run, 'QUEUED', createdAt)
-    execution(run, study, true)
-    if (id === 'run_DemoBN') replay(run, 'run_DemoReplayBN')
+  function expirePlan(run: Run) {
+    const ready = store.events.get(run.id)?.at(-1)
+    const elapsed = ready ? Date.now() - Date.parse(ready.ts) : 0
+    later(run, () => { if (run.status === 'AWAITING_APPROVAL') cancel(run) }, Math.max(0, approvalWindowMs - elapsed))
   }
-  const failedStudy = store.seedStudy('bn', demo.id, 'DemoBudget')
-  const failedRun = start(failedStudy, { budget: { max_calls: 5 } }, 'run_DemoBudget', createdAt)
-  planning(failedRun, failedStudy, createdAt)
-  transition(failedRun, 'QUEUED', createdAt)
-  failedRun.degraded = true
-  emit(failedRun, {
-    type: 'model.degraded', node: 'panel_fanout', payload: { from_provider: 'mock-primary', to_provider: 'mock-secondary', reason: 'RATE_LIMIT' },
-  }, createdAt)
-  execution(failedRun, failedStudy, true)
-  const planStudy = store.seedStudy('bn', demo.id, 'DemoPlanBN')
-  planning(start(planStudy, {}, 'run_DemoPlanBN', createdAt), planStudy, createdAt)
+
+  function queuePlanning(run: Run, study: Study) {
+    later(run, () => {
+      if (fixtureFailure(run, study, 'guard')) return
+      // ASSUMPTION(A-014, BR-7). This deterministic example models policy refusal without a classifier.
+      if (/clinical efficacy|medical efficacy|voter persuasion|credit eligibility/i.test(study.decision_question)) {
+        const message = study.lang === 'bn' ? 'এই সিদ্ধান্তের জন্য গবেষণা চালানো অনুমোদিত নয়।' : 'This decision is outside the supported research policy.'
+        failure(run, 'FAILED_POLICY', { code: 'POLICY_REFUSED', message, node: 'guard' })
+        return
+      }
+      if (fixtureFailure(run, study, 'planner')) return
+      planning(run, store.studySnapshots.get(run.id)!)
+      expirePlan(run)
+    })
+  }
+
+  if (store.restore()) {
+    for (const run of store.runs.values()) {
+      if (!isActive(run) || run.workspace_id === demo.id) continue
+      const study = store.studySnapshots.get(run.id)
+      if (!study) continue
+      if (run.cancel_requested) later(run, () => cancel(run))
+      else if (run.status === 'PLANNING') queuePlanning(run, study)
+      else if (run.status === 'AWAITING_APPROVAL') expirePlan(run)
+      else execution(run, study)
+    }
+  } else {
+    for (const [study, id] of [
+      [store.seedStudy('en', demo.id, 'DemoEN'), 'run_DemoEN'],
+      [store.seedStudy('bn', demo.id, 'DemoBN'), 'run_DemoBN'],
+      [store.seedStudy('en', personal.id, 'PersonalEN'), 'run_PersonalEN'],
+    ] as const) {
+      const run = start(study, {}, id, createdAt)
+      planning(run, study, createdAt)
+      transition(run, 'QUEUED', createdAt)
+      execution(run, study, true)
+      if (id === 'run_DemoBN') replay(run, 'run_DemoReplayBN')
+    }
+    const failedStudy = store.seedStudy('bn', demo.id, 'DemoBudget')
+    const failedRun = start(failedStudy, { budget: { max_calls: 5 } }, 'run_DemoBudget', createdAt)
+    planning(failedRun, failedStudy, createdAt)
+    transition(failedRun, 'QUEUED', createdAt)
+    failedRun.degraded = true
+    emit(failedRun, {
+      type: 'model.degraded', node: 'panel_fanout', payload: { from_provider: 'mock-primary', to_provider: 'mock-secondary', reason: 'RATE_LIMIT' },
+    }, createdAt)
+    execution(failedRun, failedStudy, true)
+    const planStudy = store.seedStudy('bn', demo.id, 'DemoPlanBN')
+    planning(start(planStudy, {}, 'run_DemoPlanBN', createdAt), planStudy, createdAt)
+  }
 
   function once(ws: string, key: string, request: unknown, action: () => Run) {
     const scope = `${ws}:${key}`
@@ -353,18 +401,7 @@ export function runMocks(store: MockStore): RunsApi & PlansApi {
         if (recent.length >= 5) throw apiError('RATE_LIMITED', 'Run limit reached.', [], Math.ceil((recent[0] + 3_600_000 - Date.now()) / 1000))
         attemptsByUser.set(userId, [...recent, Date.now()])
         const run = start(study, body)
-        later(run, () => {
-          if (fixtureFailure(run, study, 'guard')) return
-          // ASSUMPTION(A-014, BR-7). This deterministic example models policy refusal without a classifier.
-          if (/clinical efficacy|medical efficacy|voter persuasion|credit eligibility/i.test(study.decision_question)) {
-            const message = study.lang === 'bn' ? 'এই সিদ্ধান্তের জন্য গবেষণা চালানো অনুমোদিত নয়।' : 'This decision is outside the supported research policy.'
-            failure(run, 'FAILED_POLICY', { code: 'POLICY_REFUSED', message, node: 'guard' })
-            return
-          }
-          if (fixtureFailure(run, study, 'planner')) return
-          planning(run, store.studySnapshots.get(run.id)!)
-          later(run, () => { if (run.status === 'AWAITING_APPROVAL') cancel(run) }, approvalWindowMs)
-        })
+        queuePlanning(run, study)
         return run
       })
     },

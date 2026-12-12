@@ -120,10 +120,27 @@ export function studyMocks(store: MockStore): StudiesApi {
 
 function removeSource(store: MockStore, source: Source) {
   store.sources.delete(source.id)
+  store.pendingText.delete(source.id)
   for (const chunk of store.chunks.values()) if (chunk.source_id === source.id) store.chunks.delete(chunk.id)
 }
 
 export function sourceMocks(store: MockStore): Pick<EvidenceApi, 'createSource' | 'listSources' | 'deleteSource' | 'getSourceChunk'> {
+  function ingest(source: Source) {
+    store.schedule(() => {
+      if (!store.sources.has(source.id)) return
+      const text = store.pendingText.get(source.id)
+      store.pendingText.delete(source.id)
+      if (text?.trim()) {
+        store.chunk(source, text)
+        source.status = 'READY'
+        source.fetched_at = now()
+      } else {
+        source.status = 'FAILED'
+        source.failure = { code: 'PROTOTYPE_SOURCE_UNAVAILABLE', message: 'Use a nonempty TXT or Markdown file for local ingestion.' }
+      }
+    }, store.stageMs * 2)
+  }
+  for (const source of store.sources.values()) if (source.status === 'PENDING') ingest(source)
   return {
     async createSource({ path, body }, signal) {
       const study = store.scoped(store.studies, path.id, true)
@@ -152,17 +169,8 @@ export function sourceMocks(store: MockStore): Pick<EvidenceApi, 'createSource' 
       }
       const text = file && /\.(txt|md)$/i.test(file.name) ? new TextDecoder().decode(raw).slice(0, 2000).replace(/[\uD800-\uDBFF]$/, '') : ''
       store.sources.set(source.id, source)
-      store.schedule(() => {
-        if (!store.sources.has(source.id)) return
-        if (text.trim()) {
-          store.chunk(source, text)
-          source.status = 'READY'
-          source.fetched_at = now()
-        } else {
-          source.status = 'FAILED'
-          source.failure = { code: 'PROTOTYPE_SOURCE_UNAVAILABLE', message: 'Use a nonempty TXT or Markdown file for local ingestion.' }
-        }
-      }, store.stageMs * 2)
+      store.pendingText.set(source.id, text)
+      ingest(source)
       return source
     },
     async listSources({ path, query }) {

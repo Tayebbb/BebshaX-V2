@@ -1,7 +1,7 @@
 import { experimental_streamedQuery, useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
-import type { ApiRequest, ClientRunEvent, Run } from './contract/index.ts'
+import { knownRunEvent, type ApiRequest, type ClientRunEvent, type Run } from './contract/index.ts'
 import type { Api } from './interfaces.ts'
-import { retryDelay, shouldRetry } from './errors.ts'
+import { AppError, retryDelay, shouldRetry } from './errors.ts'
 import { useApiContext } from './context.ts'
 
 export type ApiQueryOptions = { enabled?: boolean; refetchInterval?: number | false }
@@ -16,7 +16,7 @@ function useRead<Req, Res>(
   const { api, scope } = useApiContext()
   return useQuery({
     queryKey: apiKey(scope, ...key), queryFn: ({ signal }) => select(api)(request, signal),
-    retry: shouldRetry, retryDelay, ...options,
+    retry: shouldRetry, retryDelay, refetchOnReconnect: true, ...options,
   })
 }
 
@@ -24,6 +24,7 @@ function useWrite<Req, Res>(
   select: (api: Api) => (request: Req) => Promise<Res>,
   invalidate: (data: Res, request: Req) => QueryKey[],
   idempotent = false,
+  conflictKey?: (request: Req) => QueryKey,
 ) {
   const { api, scope } = useApiContext()
   const client = useQueryClient()
@@ -32,6 +33,11 @@ function useWrite<Req, Res>(
     retry: idempotent ? shouldRetry : false, retryDelay,
     onSuccess: async (data, request) => {
       await Promise.all(invalidate(data, request).map(key => client.invalidateQueries({ queryKey: apiKey(scope, ...key) })))
+    },
+    onError: async (error, request) => {
+      if (error instanceof AppError && error.code === 'VERSION_CONFLICT' && conflictKey) {
+        await client.invalidateQueries({ queryKey: apiKey(scope, ...conflictKey(request)) })
+      }
     },
   })
 }
@@ -113,11 +119,13 @@ export function useCreateStudy() {
 }
 
 export function usePatchStudy() {
-  return useWrite(api => api.studies.patchStudy, (out) => [['workspaces', out.workspace_id, 'studies'], ['studies', out.id]])
+  return useWrite(api => api.studies.patchStudy,
+    (out) => [['workspaces', out.workspace_id, 'studies'], ['studies', out.id]], false, request => ['studies', request.path.id])
 }
 
 export function useDeleteStudy() {
-  return useWrite(api => api.studies.deleteStudy, (_out, r) => [['workspaces'], ['studies', r.path.id], ['runs'], ['claims'], ['sources']])
+  return useWrite(api => api.studies.deleteStudy,
+    (_out, r) => [['workspaces'], ['studies', r.path.id], ['runs'], ['claims'], ['sources']], false, request => ['studies', request.path.id])
 }
 
 export function useCreateSource() {
@@ -133,7 +141,7 @@ export function useCreateRun() {
 }
 
 export function useApproveRun() {
-  return useWrite(api => api.plans.approveRun, runChanged, true)
+  return useWrite(api => api.plans.approveRun, runChanged, true, request => ['runs', request.path.id, 'snapshot'])
 }
 
 export function useCancelRun() {
@@ -167,7 +175,9 @@ export function useStreamRunEvents(request: ApiRequest<'streamRunEvents'>, optio
         const events = await api.runs.streamRunEvents(previous ? {
           ...request, headers: { 'Last-Event-ID': previous.id },
         } : request, signal)
-        for await (const event of events) {
+        for await (const frame of events) {
+          const event = knownRunEvent(frame)
+          if (!event) { yield frame; continue }
           if (event.type === 'run.status_changed' || event.type === 'plan.ready' || event.type === 'model.degraded') {
             void client.invalidateQueries({ queryKey: apiKey(scope, 'runs', id, 'snapshot') })
             if (event.type === 'run.status_changed') {
@@ -182,7 +192,10 @@ export function useStreamRunEvents(request: ApiRequest<'streamRunEvents'>, optio
           if (event.type === 'stats.ready' || event.type === 'robustness.ready') {
             void client.invalidateQueries({ queryKey: apiKey(scope, 'runs', id, 'panel') })
           }
-          yield event
+          if (event.type === 'run.completed' || event.type === 'run.cancelled' || event.type === 'run.failed') {
+            void client.invalidateQueries({ queryKey: apiKey(scope, 'runs', id, 'snapshot') })
+          }
+          yield frame
         }
       },
     }),

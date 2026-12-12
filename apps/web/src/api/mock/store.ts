@@ -4,6 +4,11 @@ import type {
   Run, RunEvent, Source, SourceChunk, Study, StudyCreate, Interview, InterviewTurn, Workspace,
 } from '../contract/index.ts'
 import { apiError } from '../errors.ts'
+import { z } from 'zod'
+import {
+  BriefSchema, CitationSchema, ClaimSchema, InterviewSchema, InterviewTurnSchema, PanelMemberSchema,
+  PanelResponseSchema, PanelStatsSchema, RunEventSchema, RunSchema, SourceChunkSchema, SourceSchema, StudySchema,
+} from '../contract/index.ts'
 
 export { copy, packs, personal, demo, createdAt }
 
@@ -20,6 +25,9 @@ export type MockOptions = {
   latencyMs?: number
   stageMs?: number
   terminalFailure?: keyof typeof mockFailures
+  storage?: Pick<Storage, 'getItem' | 'setItem'>
+  getFaultSearch?: () => string
+  getSessionSignal?: () => AbortSignal
 }
 export const isActive = (run: Run) => ['PLANNING', 'AWAITING_APPROVAL', 'QUEUED', 'RUNNING', 'VERIFYING'].includes(run.status)
 
@@ -40,15 +48,61 @@ export function mockStore(options: MockOptions) {
   const turns = new Map<string, InterviewTurn[]>()
   const timers = new Set<ReturnType<typeof setTimeout>>()
   const idempotency = new Map<string, { request: unknown; result: Run; time: number }>()
+  const pendingText = new Map<string, string>()
   const stageMs = options.stageMs ?? 320
   let sequence = 0
   const id = <P extends string>(prefix: P): `${P}_${string}` =>
     `${prefix}_${Date.now().toString(36)}${(++sequence).toString(36).padStart(6, '0')}`
 
+  // ASSUMPTION(A-017, COVERAGE E17). Scope persistence to this tab's mock session.
+  function table<S extends z.ZodType>(records: Map<string, z.output<S>>, schema: S) {
+    return {
+      capture: () => [...records],
+      decode: (value: unknown) => z.array(z.tuple([z.string(), schema])).parse(value),
+      apply: (entries: [string, z.output<S>][]) => { records.clear(); entries.forEach(([key, value]) => records.set(key, value)) },
+    }
+  }
+  const tables = {
+    studies: table(studies, StudySchema), studySnapshots: table(studySnapshots, StudySchema),
+    sources: table(sources, SourceSchema), chunks: table(chunks, SourceChunkSchema),
+    runs: table(runs, RunSchema), events: table(events, z.array(RunEventSchema)),
+    members: table(members, z.array(PanelMemberSchema)), responses: table(responses, z.array(PanelResponseSchema)),
+    stats: table(stats, PanelStatsSchema), claims: table(claims, z.array(ClaimSchema)),
+    citations: table(citations, z.array(CitationSchema)), briefs: table(briefs, BriefSchema),
+    interviews: table(interviews, InterviewSchema), turns: table(turns, z.array(InterviewTurnSchema)),
+    idempotency: table(idempotency, z.object({ request: z.unknown(), result: RunSchema, time: z.number() })),
+    pendingText: table(pendingText, z.string()),
+  }
+  const storageKey = 'bebshax:mock-workspace:v1'
+  function persist() {
+    if (!options.storage) return
+    try {
+      options.storage.setItem(storageKey, JSON.stringify({
+        sequence, tables: Object.fromEntries(Object.entries(tables).map(([key, item]) => [key, item.capture()])),
+      }))
+    } catch { /* A storage denial or full quota leaves the in-memory session usable. */ }
+  }
+  function restore() {
+    if (!options.storage) return false
+    try {
+      const value = JSON.parse(options.storage.getItem(storageKey) ?? 'null')
+      const base = z.object({ sequence: z.int().nonnegative(), tables: z.record(z.string(), z.unknown()) }).parse(value)
+      const restored = Object.entries(tables).map(([key, item]) => {
+        // Each entry owns both its decoder and its Map. Prepare all entries before applying any.
+        const entries = item.decode(base.tables[key])
+        return () => (item.apply as (values: typeof entries) => void)(entries)
+      })
+      restored.forEach(apply => apply())
+      sequence = base.sequence
+      return true
+    } catch { return false }
+  }
+
   function schedule(fn: () => void, ms = stageMs) {
     const timer = setTimeout(() => {
       timers.delete(timer)
       fn()
+      persist()
     }, ms)
     timers.add(timer)
   }
@@ -110,7 +164,7 @@ export function mockStore(options: MockOptions) {
   }
 
   return {
-    options, stageMs, me, workspace, scoped, id, schedule, putStudy, seedStudy, chunk, idempotency,
+    options, stageMs, me, workspace, scoped, id, schedule, putStudy, seedStudy, chunk, idempotency, pendingText, restore, persist,
     studies, sources, chunks, runs, studySnapshots, events, members, responses, stats, claims, citations, briefs, interviews, turns,
     dispose() { for (const timer of timers) clearTimeout(timer); timers.clear() },
   }

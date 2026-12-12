@@ -7,26 +7,68 @@ export const errorStatus: Record<ErrorCode, number> = {
   SOURCE_FETCH_BLOCKED: 422, RATE_LIMITED: 429, INTERNAL: 500, UNAVAILABLE: 503,
 }
 
-export class ApiError extends Error {
+export type ClientErrorCode = 'TIMEOUT' | 'OFFLINE' | 'NETWORK' | 'CONTRACT_VIOLATION' | 'AUTH_FAILED'
+export type AppErrorCode = ErrorCode | ClientErrorCode
+
+export class AppError extends Error {
   readonly status: number
   readonly envelope: ErrorEnvelope
 
-  constructor(status: number, envelope: ErrorEnvelope) {
+  private readonly clientCode: ClientErrorCode | undefined
+
+  constructor(status: number, envelope: ErrorEnvelope, clientCode?: ClientErrorCode) {
     super(envelope.error.message)
-    this.name = 'ApiError'
+    this.name = 'AppError'
     this.status = status
     this.envelope = envelope
+    this.clientCode = clientCode
   }
 
-  get code() { return this.envelope.error.code }
+  get code(): AppErrorCode { return this.clientCode ?? this.envelope.error.code }
+  get requestId() { return this.envelope.error.request_id || null }
+  get details() { return this.envelope.error.details }
   get retryAfterSeconds() { return this.envelope.error.retry_after_s }
+
+  static client(code: ClientErrorCode, requestId: string | null = null, details: ErrorDetail[] = [], status = 0) {
+    return new AppError(status, {
+      error: { code: 'INTERNAL', message: code, details, request_id: requestId ?? '', retry_after_s: null },
+    }, code)
+  }
 }
 
+export { AppError as ApiError }
+
 export function apiError(code: ErrorCode, message: string, details: ErrorDetail[] = [], retryAfterSeconds: number | null = null) {
-  return new ApiError(errorStatus[code], {
+  return new AppError(errorStatus[code], {
     error: { code, message, details, request_id: globalThis.crypto.randomUUID(), retry_after_s: retryAfterSeconds },
   })
 }
+
+export function contractViolation(operation: string, requestId: string | null, issues: ErrorDetail[], status = 0) {
+  // Schema paths and issue codes support diagnosis without exposing the rejected payload.
+  console.error('API contract violation', { operation, requestId, issues: issues.map(({ field, issue }) => ({ field, issue })) })
+  return AppError.client('CONTRACT_VIOLATION', requestId, issues, status)
+}
+
+export function decodeResponse<T extends z.ZodType>(schema: T, data: unknown, operation: string, requestId: string | null, status?: number): z.output<T> {
+  const decoded = schema.safeParse(data)
+  if (decoded.success) return decoded.data
+  throw contractViolation(operation, requestId, decoded.error.issues.map(issue => ({
+    field: issue.path.join('.') || 'response', issue: issue.code,
+  })), status)
+}
+
+export const isOffline = () => typeof navigator !== 'undefined' && navigator.onLine === false
+
+export function asAppError(error: unknown): AppError {
+  if (error instanceof AppError) return error
+  if (error instanceof Error && error.name === 'TimeoutError') return AppError.client('TIMEOUT')
+  if (isOffline()) return AppError.client('OFFLINE')
+  return apiError('INTERNAL', 'Operation failed.')
+}
+
+export const canRetry = (error: unknown) => error instanceof AppError && error.code !== 'CONTRACT_VIOLATION' &&
+  (['TIMEOUT', 'NETWORK', 'OFFLINE'].includes(error.code) || error.status === 429 || error.status >= 500)
 
 export function decodeRequest<T extends z.ZodType>(schema: T, value: unknown): z.output<T> {
   const decoded = schema.safeParse(value)
@@ -37,10 +79,10 @@ export function decodeRequest<T extends z.ZodType>(schema: T, value: unknown): z
 }
 
 export const shouldRetry = (failureCount: number, error: unknown) =>
-  failureCount < 3 && error instanceof ApiError && (error.status === 429 || error.status >= 500)
+  failureCount < 3 && !isOffline() && canRetry(error)
 
 export const retryDelay = (attempt: number, error: unknown) =>
-  Math.max(Math.min(1000 * 2 ** attempt, 8000), (error instanceof ApiError ? error.retryAfterSeconds ?? 0 : 0) * 1000)
+  Math.max(Math.min(1000 * 2 ** attempt, 8000), (error instanceof AppError ? error.retryAfterSeconds ?? 0 : 0) * 1000)
 
 export function delay(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -55,4 +97,15 @@ export function delay(ms: number, signal?: AbortSignal): Promise<void> {
     }
     signal?.addEventListener('abort', abort, { once: true })
   })
+}
+
+export async function abortable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  let abort!: () => void
+  const stopped = new Promise<never>((_, reject) => {
+    abort = () => reject(signal.reason)
+    if (signal.aborted) abort()
+    else signal.addEventListener('abort', abort, { once: true })
+  })
+  try { return await Promise.race([work, stopped]) }
+  finally { signal.removeEventListener('abort', abort) }
 }
