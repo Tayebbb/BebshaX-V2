@@ -51,7 +51,7 @@ SET = REPO / "evals" / "golden" / "fabrications" / "G4.json"
 SUPPLEMENTAL = Path(__file__).with_name("supplemental.json")
 CAUGHT = ("UNSUPPORTED", "CONTRADICTED")
 RECALL_GATE = 0.9
-FOCUSED = {"F08", "F12", "F14", "T04", "T05", "T08"}
+FOCUSED = {"F08", "F12", "F14", "F17", "T04", "T05", "T07", "T08"}
 HYPOTHESES = [{"id": "h1", "text": "Office workers prefer paying per meal over a monthly plan."},
               {"id": "h2", "text": "Hygiene matters more than price for lunch delivery."}]
 
