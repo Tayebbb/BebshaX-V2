@@ -12,7 +12,10 @@ from pathlib import Path
 from playwright.async_api import async_playwright
 
 base = os.getenv("BEBSHAX_QA_BASE", "http://127.0.0.1:5173").rstrip("/")
-shots = Path(os.getenv("BEBSHAX_QA_SHOTS", "handoffs/screens/stage5")).resolve()
+REPO_ROOT = Path(__file__).resolve().parents[3]
+shots = Path(
+    os.getenv("BEBSHAX_QA_SHOTS", str(REPO_ROOT / "handoffs/screens/stage5"))
+).resolve()
 
 TARGETS = [
     ("today", "/studies?role=founder"),

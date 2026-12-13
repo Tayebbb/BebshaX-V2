@@ -16,7 +16,15 @@ from pathlib import Path
 from playwright.async_api import async_playwright
 
 BASE = os.getenv("BEBSHAX_QA_BASE", "http://127.0.0.1:5173")
-report = Path(os.getenv("BEBSHAX_QA_USABILITY", "docs-analysis/usability-runs.json"))
+# Resolve the report next to the repo root so the file lands in the same
+# place whether the script runs from the repo root or from apps/web.
+REPO_ROOT = Path(__file__).resolve().parents[3]
+report = Path(
+    os.getenv(
+        "BEBSHAX_QA_USABILITY",
+        str(REPO_ROOT / "docs-analysis" / "usability-runs.json"),
+    )
+)
 
 TASKS = {
     "start-sample-decision": "Start the seeded sample decision",

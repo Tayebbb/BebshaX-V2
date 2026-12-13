@@ -46,8 +46,8 @@ changed and where the fix lives.
 |---|---|---|---|
 | Routes kept | Done | Done | Unchanged. All eight routes remain. |
 | Nav shows Today, Decisions, How it works | Missing | Done | `apps/web/src/components/app-nav.tsx`. The route ID and the seed moved out of the visible heading copy. |
-| Today | Partial | Done | The empty state offers "Start your first decision" and "Try a sample"; otherwise a Continue card for the latest decision with its JourneyTracker, and at most three recent decisions. |
-| Decisions | Partial | Done | `apps/web/src/pages/decisions.tsx` — simple cards with a status chip. Search appears only above eight decisions. |
+| Today | Partial | Done | The empty state offers "Start your first decision" and "Try a sample"; otherwise a Continue card for the latest decision with its JourneyTracker, and at most three recent decisions. The decision search and filter row was removed from Today: it belongs to Decisions, and Today carried it by mistake. A "See all decisions" link now points at the full list. |
+| Decisions | Partial | Done | `apps/web/src/pages/decisions.tsx` — simple cards with a status chip. Search appears only above eight decisions, measured from the unfiltered list so that typing a term cannot unmount the input mid-search. |
 | New decision wizard | Partial | Done | The four steps are Business, Decision, Options, Research plan. The modal and the full-page route run the same component and share one localStorage draft. The final step approves the research plan and lands on the analysis overview. `scripts/probe-wizard.py` confirms both entry points. |
 | Plan approval | Partial | Done | The button reads "Approve and run the analysis". |
 | Analysis | Partial | Done | `apps/web/src/pages/run-overview.tsx` — the four plain stages and the sentence "You can leave this page". |
@@ -89,7 +89,36 @@ rendered page.
 
 ---
 
-## 9. What was deliberately left out
+## 9. Final verification pass
+
+The audit closure was re-checked against the running application after the
+stage work, and four defects surfaced that the earlier passes had missed.
+
+| Defect | Where | Cause | Fix | Evidence |
+|---|---|---|---|---|
+| Today carried the decision search and filter row | `apps/web/src/pages/studies.tsx` | The filter row was built into the shared list component and rendered on both screens | The row now renders only on Decisions; Today keeps the Continue card, the recent list and a "See all decisions" link | `scripts/qa-browser.py`, 156 cases, 0 findings |
+| The Decisions search input could vanish mid-typing | `apps/web/src/pages/decisions.tsx` | The "more than eight decisions" threshold was measured on the filtered result set, so a term that matched few decisions unmounted the input | The threshold now comes from a separate unfiltered count query | `scripts/qa-browser.py` keyboard flow |
+| Journey tracker labels wrapped to three lines inside cards | `apps/web/src/pages/study.css` | A four-column grid was sized for the page width, not for the narrower card that also renders the tracker | A container query drops the tracker to two columns when its own container is under 560px | Measured label height 16px in a 331px card |
+| QA and usability scripts wrote reports to the wrong path | `apps/web/scripts/*.py` | Output paths were relative, so a run started in `apps/web` wrote to `apps/web/docs-analysis/` | Paths now resolve against the repository root | `docs-analysis/usability-runs.json` written at the repository root |
+
+Final verification, all re-run against the application after these fixes:
+
+| Check | Result |
+|---|---|
+| `npx tsc --noEmit -p tsconfig.app.json` | Exit 0 |
+| `scripts/check-i18n-keys.py` | EN = 744, BN = 744, every key defined, tables agree |
+| `scripts/qa-browser.py` | 156 audited cases, 0 with findings, exit 0 |
+| `scripts/probe-app-nav.py` | 12 of 12 checks |
+| `scripts/probe-brief.py` | 12 of 12 checks, including option names on the interval chart axis |
+| `scripts/probe-wizard.py` | Modal and full-page both land on the analysis overview |
+| `scripts/probe-focus.py` | 0 focus issues |
+| `scripts/probe-bar-bottom.py` | 0 failures, `floorGap = 0` at every width |
+| `scripts/probe-usability.py` | 10 runs, 0 failures, 0 tasks over three clicks |
+| `scripts/qa-shots-landing.py` | 15 of 15 combinations, overflow 0, console errors 0, broken images 0 |
+
+---
+
+## 10. What was deliberately left out
 
 - **The ⌘K command palette.** Optional in the specification. The app navigation
   holds three destinations and one action, so a palette would be a second route

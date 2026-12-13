@@ -155,6 +155,21 @@ html:has(.study-action-bar) {
   padding: 0;
 }
 
+/* The tracker also appears inside narrow cards, where four columns squeeze a
+   label into three lines. Container queries let the tracker wrap to two
+   columns based on its own width rather than the viewport width. */
+.journey-tracker {
+  container-type: inline-size;
+  container-name: journey;
+}
+
+@container journey (max-width: 560px) {
+  .journey-tracker-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 6px;
+  }
+}
+
 .journey-tracker-step {
   display: flex;
   align-items: center;

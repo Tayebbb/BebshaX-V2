@@ -78,6 +78,10 @@ fixes came directly from what this test exposed:
   elsewhere in the page. Each surface now carries one action: "Open sources"
   on the brief, "Read decision brief" on the sources ledger and on the
   simulated customer.
+- The decision search and filter row sat on the Today screen, where it
+  duplicated the Decisions screen. Removing it from Today did not change any
+  click count: the counts above were re-measured after the change and are the
+  ones the script reports now.
 
 ## Known limits
 
@@ -87,4 +91,4 @@ fixes came directly from what this test exposed:
 - The tasks were run in English. A parallel Bangla run of the whole script was
   not part of this pass; the Bangla interface is covered by the bilingual
   screenshot matrix in `qa-shots-landing.py` and by the i18n key check, which
-  confirms both language tables carry the same 743 keys.
+  confirms both language tables carry the same 744 keys.

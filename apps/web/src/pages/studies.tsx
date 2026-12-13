@@ -1,10 +1,10 @@
-import { ChevronRight, Play, Search, Trash2 } from 'lucide-react'
-import { useDeferredValue, useState } from 'react'
+import { ChevronRight, Play, Trash2 } from 'lucide-react'
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { RunStatusSchema, StudyListQuerySchema, type StudyListQuery, type StudySummary, type Workspace } from '../api/contract'
+import { type StudySummary, type Workspace } from '../api/contract'
 import { useDeleteStudy, useStudyPages } from '../api/hooks'
 import { useRunActions } from '../api/run-actions'
-import { Dialog, EmptyState, JourneyTracker, RunLifecycleBadge, StudyListSkeleton, journeyStageFor, useToast } from '../components/core'
+import { Dialog, JourneyTracker, RunLifecycleBadge, StudyListSkeleton, journeyStageFor, useToast } from '../components/core'
 import { WizardDialog } from '../components/core/wizard'
 import { DecisionWizard } from '../components/decision-wizard'
 import { RequestFailure } from '../components/integration'
@@ -23,7 +23,6 @@ import { StudyHeader, StudyPermission, studyInput, studyLink } from './study-lay
  * decisions underneath.
  */
 
-const orders = { updated_at: 'study.updated', created_at: 'study.created', title: 'study.byTitle' } as const
 const active = new Set(['PLANNING', 'AWAITING_APPROVAL', 'QUEUED', 'RUNNING', 'VERIFYING'])
 const RECENT_LIMIT = 3
 
@@ -79,66 +78,27 @@ export function NewDecisionWizard({ open, onOpenChange, workspaceId }: {
 function WorkspaceStudies({ workspace, writable }: { workspace: Workspace; writable: boolean }) {
   const { t } = useI18n()
   const session = useSession()
-  const [search, setSearch] = useState('')
-  const [status, setStatus] = useState<StudyListQuery['status']>()
-  const [lang, setLang] = useState<StudyListQuery['lang']>()
-  const [sort, setSort] = useState<NonNullable<StudyListQuery['sort']>>('updated_at')
-  const term = useDeferredValue(search.trim())
-  const query = useStudyPages(workspace.id, { search: term || undefined, status, lang, sort, limit: RECENT_LIMIT })
+  const query = useStudyPages(workspace.id, { sort: 'updated_at', limit: RECENT_LIMIT })
   const decisions = query.data?.pages.flatMap(page => page.items) ?? []
-  const filtered = Boolean(term || status || lang)
   const latest = decisions[0]
-  function clear() {
-    setSearch('')
-    setStatus(undefined)
-    setLang(undefined)
-  }
   return <>
     {query.isPending && <StudyListSkeleton />}
     {query.error != null && <RequestFailure error={query.error} retry={() => void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())} />}
-    {!query.isPending && query.error == null && decisions.length === 0 && !filtered && <TodayEmpty writable={writable} workspaceId={workspace.id} />}
+    {!query.isPending && query.error == null && decisions.length === 0 && <TodayEmpty writable={writable} workspaceId={workspace.id} />}
     {!!decisions.length && <div className="space-y-6">
       {latest && <ContinueCard study={latest} />}
       {decisions.length > 1 && <section className="space-y-3" aria-label={t('today.recent.title')}>
-        <div className="space-y-1">
-          <h2 className="text-20 font-semibold">{t('today.recent.title')}</h2>
-          <p className="text-14 text-ink-2">{t('today.recent.help')}</p>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="space-y-1">
+            <h2 className="text-20 font-semibold">{t('today.recent.title')}</h2>
+            <p className="text-14 text-ink-2">{t('today.recent.help')}</p>
+          </div>
         </div>
         <ul className="study-card divide-y divide-border overflow-hidden rounded-[14px] border border-border bg-surface" aria-label={t('today.recent.title')}>
           {decisions.slice(1).map(study => <StudyRow key={study.id} study={study} writable={writable} />)}
         </ul>
       </section>}
     </div>}
-    <div role="group" aria-label={t('study.filters')} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(210px,2fr)_repeat(3,minmax(115px,1fr))]">
-      <label className="space-y-1 text-12 font-semibold text-ink-2">
-        {t('study.search')}
-        <span className="relative block">
-          <Search size={17} className="pointer-events-none absolute left-3 top-4" aria-hidden="true" />
-          <input className={`${studyInput} pl-9`} type="search" maxLength={120} value={search}
-            placeholder={t('study.searchHint')} onChange={event => setSearch(event.target.value)} />
-        </span>
-      </label>
-      <label className="space-y-1 text-12 font-semibold text-ink-2">
-        {t('run.status')}
-        <select className={studyInput} aria-label={t('run.status')} value={status ?? ''} onChange={event => setStatus(RunStatusSchema.safeParse(event.target.value).data)}>
-          <option value="">{t('study.allStatuses')}</option>
-          {RunStatusSchema.options.map(value => <option key={value} value={value}>{t(`status.${value}`)}</option>)}
-        </select>
-      </label>
-      <label className="space-y-1 text-12 font-semibold text-ink-2">
-        {t('study.language')}
-        <select className={studyInput} aria-label={t('study.language')} value={lang ?? ''} onChange={event => setLang(StudyListQuerySchema.shape.lang.safeParse(event.target.value).data)}>
-          <option value="">{t('study.allLanguages')}</option>
-          <option value="en">{t('study.en')}</option><option value="bn">{t('study.bn')}</option>
-        </select>
-      </label>
-      <label className="space-y-1 text-12 font-semibold text-ink-2">
-        {t('study.sort')}
-        <select className={studyInput} aria-label={t('study.sort')} value={sort} onChange={event => setSort(StudyListQuerySchema.shape.sort.parse(event.target.value) ?? 'updated_at')}>
-          {Object.entries(orders).map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
-        </select>
-      </label>
-    </div>
     <div className="flex flex-wrap items-center justify-between gap-3">
       <label className="flex items-center gap-3 text-14 text-ink-2">
         {t('auth.workspace')}
@@ -151,9 +111,8 @@ function WorkspaceStudies({ workspace, writable }: { workspace: Workspace; writa
           </option>)}
         </select>
       </label>
-      {filtered && <Button variant="ghost" onClick={clear}>{t('study.clear')}</Button>}
+      {decisions.length > 0 && <Link className={studyLink} to="/decisions">{t('decisions.viewAll')}</Link>}
     </div>
-    {filtered && decisions.length === 0 && !query.isPending && <EmptyState title={t('study.noMatches')} description={t('study.noMatchesHelp')} />}
   </>
 }
 

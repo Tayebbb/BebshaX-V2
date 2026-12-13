@@ -54,19 +54,43 @@ Missing; every Partial and Missing item has since been closed and verified.
   incomplete colour-contrast findings.
 - Scroll padding keeps focused controls clear of the fixed bars, which
   removed all 36 keyboard focus findings.
+- The decision search and filter row moved off Today and onto Decisions, where
+  the specification puts it. Today shows the Continue card, at most three
+  recent decisions, and a "See all decisions" link.
+- The Decisions search threshold is measured on the unfiltered list, so a
+  search term can no longer unmount the input while the user is typing.
+- A container query drops the JourneyTracker to two columns when it renders
+  inside a narrow card, which keeps every stage label on one line.
+
+### Stage 6: final verification pass
+
+- Every check below was re-run against the running application after the
+  stage work, and four defects were found and fixed that the earlier passes
+  had missed. The closure record is in `docs-analysis/GAP_AUDIT_CLOSURE.md`,
+  section 9.
+- The QA and usability scripts wrote their reports to a path relative to the
+  working directory, so a run started inside `apps/web` wrote to
+  `apps/web/docs-analysis/`. The paths now resolve against the repository
+  root and the stray directory was removed.
 
 ### Verification
 
-- `apps/web/scripts/qa-browser.py`: 78 audited cases, 0 findings, exit 0.
-- `apps/web/scripts/probe-focus.py`: 0 focus issues at 320, 768 and 1200px.
+- `apps/web/scripts/qa-browser.py`: 156 audited cases, 0 findings, exit 0.
+- `apps/web/scripts/probe-focus.py`: 0 focus issues at 320, 390, 768, 1200
+  and 1440px.
 - `apps/web/scripts/probe-bar-bottom.py`: the bar rests on the floor at every
   width and never moves while the page scrolls.
 - `apps/web/scripts/probe-wizard.py`: both wizard entry points approve the
   plan and land on the analysis overview.
 - `apps/web/scripts/probe-app-nav.py`: 12 of 12 checks, no old vocabulary.
+- `apps/web/scripts/probe-brief.py`: 12 of 12 checks, including readable
+  option names on the interval chart axis.
+- `apps/web/scripts/probe-usability.py`: 10 runs, 0 failures, no task over
+  three clicks, at 1440px and 390px.
 - `apps/web/scripts/qa-shots-landing.py`: overflow reports 0 instead of nan at
-  390, 768 and 1440px in dark and light, English and Bangla.
-- `apps/web/scripts/check-i18n-keys.py`: 743 keys in each language, all
+  390, 768 and 1440px in dark and light, English and Bangla, 15 of 15
+  combinations with 0 console errors and 0 broken images.
+- `apps/web/scripts/check-i18n-keys.py`: 744 keys in each language, all
   defined, the tables agree.
 - `npx tsc --noEmit -p tsconfig.app.json`: clean.
 
@@ -80,7 +104,18 @@ Missing; every Partial and Missing item has since been closed and verified.
 ## Next
 
 - `docs-analysis/USABILITY_TEST.md` records the five first-time-user tasks
-  with their click counts.
+  with their click counts. Done.
+- Measure LCP on slow 4G and enforce a budget in CI. The quality bar asks for
+  LCP under 2.5s and nothing in the repository proves it.
+- Add a lint configuration and make lint green. The quality bar asks for it
+  and no lint setup exists.
+- Decide whether the optional ⌘K command palette is implemented or formally
+  recorded as out of scope.
+- Author `BEBSHAX_1_SETUP.md`, or record that the request was superseded by
+  `BEBSHAX_2_EXECUTION.md`. The file does not exist anywhere in the
+  repository or in Git history.
+- `skills-lock.json` carries an unstaged change from unrelated tool-installed
+  skill updates. It was left out of every commit on purpose.
 
 ## Decisions
 

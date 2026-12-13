@@ -13,3 +13,7 @@ apps/web/browser-qa.json
 node_modules/
 dist/
 *.log
+
+# Python bytecode from the QA scripts.
+__pycache__/
+*.pyc

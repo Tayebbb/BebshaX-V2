@@ -2,7 +2,7 @@ import { ChevronRight, Search, Trash2 } from 'lucide-react'
 import { useDeferredValue, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { RunStatusSchema, StudyListQuerySchema, type StudyListQuery, type StudySummary } from '../api/contract'
-import { useDeleteStudy, useStudyPages } from '../api/hooks'
+import { useDeleteStudy, useListStudies, useStudyPages } from '../api/hooks'
 import { useRunActions } from '../api/run-actions'
 import { Dialog, EmptyState, JourneyTracker, RunLifecycleBadge, StudyListSkeleton, journeyStageFor, useToast } from '../components/core'
 import { RequestFailure } from '../components/integration'
@@ -33,10 +33,15 @@ export function DecisionsPage() {
   const term = useDeferredValue(search.trim())
   if (!workspace) return null
   const writable = session.canWrite(workspace.id)
+  // The search box appears only once the workspace holds more than eight
+  // decisions. That count must come from the unfiltered list, otherwise
+  // typing a term that matches few decisions would unmount the input and
+  // strand the user mid-search.
+  const count = useListStudies({ path: { ws: workspace.id }, query: { limit: SEARCH_THRESHOLD + 1 } })
+  const showSearch = (count.data?.items.length ?? 0) > SEARCH_THRESHOLD
   const query = useStudyPages(workspace.id, { search: term || undefined, status, lang, sort, limit: 20 })
   const decisions = query.data?.pages.flatMap(page => page.items) ?? []
   const total = decisions.length
-  const showSearch = total > SEARCH_THRESHOLD
   const filtered = Boolean(term || status || lang)
   return <section className="space-y-6">
     <StudyHeader title={t('decisions.title')} description={t('decisions.subtitle')}
