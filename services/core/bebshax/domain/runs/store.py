@@ -1,7 +1,7 @@
 """Postgres-backed RunStore with atomic post-checkpoint flush for worker phases."""
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Awaitable, Callable
 
 from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -30,6 +30,10 @@ _ALLOWED_TRANSITIONS: dict[str | None, frozenset[str]] = {
     "RUNNING": frozenset({"VERIFYING", "PUBLISHED"}) | TERMINAL_STATES,
     "VERIFYING": frozenset({"PUBLISHED"}) | TERMINAL_STATES,
 }
+
+
+class LeaseLostError(Exception):
+    """Raised when a worker attempts to commit after losing its INF-05 job lease."""
 
 
 class PostgresRunStore:
@@ -124,6 +128,7 @@ class PostgresRunStore:
         usage: dict[str, Any] | None = None,
         degraded: bool | None = None,
         failure: dict[str, Any] | None = None,
+        lease_check: Callable[[], Awaitable[bool]] | None = None,
     ) -> str:
         """Persist Run state, completed steps, and C-02 events atomically under row lock."""
         lock_stmt = (
@@ -133,7 +138,10 @@ class PostgresRunStore:
         )
         locked_row = (await session.execute(lock_stmt)).mappings().one_or_none()
         if locked_row is None:
-            return final_status
+            return "NOT_FOUND"
+
+        if lease_check is not None and not await lease_check():
+            raise LeaseLostError(f"Worker lost lease for run {self._run_id}")
 
         current_status = str(locked_row["status"])
         if current_status in TERMINAL_STATES:

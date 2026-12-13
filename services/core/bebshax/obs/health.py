@@ -9,6 +9,7 @@ shutdown on exit.
 from __future__ import annotations
 
 import asyncio
+from functools import partial
 import logging
 import os
 from contextlib import asynccontextmanager
@@ -33,6 +34,7 @@ from bebshax.jobs.migrate import (
     check_migrations_applied,
 )
 from bebshax.jobs.queue import JobQueue
+from bebshax.jobs.reconcile import make_on_job_terminal, reconcile_runs
 from bebshax.jobs.worker import JobWorker
 
 logger = logging.getLogger(__name__)
@@ -76,7 +78,13 @@ def create_app() -> FastAPI:
                 if not _worker_disabled():
                     worker = JobWorker(
                         queue=queue,
-                        handlers=default_handlers(session_factory=app.state.session_factory, dsn=dsn),
+                        handlers=default_handlers(
+                            session_factory=app.state.session_factory,
+                            dsn=dsn,
+                            queue=queue,
+                        ),
+                        on_job_terminal=make_on_job_terminal(app.state.session_factory),
+                        reconcile=partial(reconcile_runs, app.state.session_factory, queue),
                     )
                     worker.start()
                     app.state.worker = worker

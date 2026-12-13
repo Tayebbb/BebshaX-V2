@@ -163,6 +163,8 @@ async def run_plan_job(
     checkpointer: Any = None,
     dsn: str | None = None,
     fake_llm: FakeLLM | None = None,
+    queue: Any = None,
+    lease_check: Callable[[], Awaitable[bool]] | None = None,
 ) -> dict[str, Any]:
     """Execute the planning phase for an accepted Run and pause at approval."""
     from bebshax.jobs.worker import JobCancelledError
@@ -269,6 +271,12 @@ async def run_plan_job(
             "est_cost_usd": 0.0,
         }
 
+        effective_lease_check = lease_check
+        if effective_lease_check is None and queue is not None:
+            async def _queue_lease_check() -> bool:
+                return bool(await queue.refresh_lock(job.id, attempt=job.attempts))
+            effective_lease_check = _queue_lease_check
+
         async with session.begin():
             final_status = await store.flush(
                 session,
@@ -278,6 +286,7 @@ async def run_plan_job(
                 usage=final_usage,
                 degraded=ctx.degraded,
                 failure=failure_data,
+                lease_check=effective_lease_check,
             )
 
     return {"run_id": run_id, "status": final_status}
@@ -286,9 +295,10 @@ async def run_plan_job(
 def default_handlers(
     session_factory: async_sessionmaker[AsyncSession] | None = None,
     dsn: str | None = None,
+    queue: Any = None,
 ) -> dict[str, JobHandler]:
     handlers: dict[str, JobHandler] = {DEFAULT_JOB_KIND: run_research_job}
     if session_factory is not None:
-        handlers[PLAN_JOB_KIND] = partial(run_plan_job, session_factory=session_factory, dsn=dsn)
-        handlers[EXECUTE_JOB_KIND] = partial(run_execute_job, session_factory=session_factory, dsn=dsn)
+        handlers[PLAN_JOB_KIND] = partial(run_plan_job, session_factory=session_factory, dsn=dsn, queue=queue)
+        handlers[EXECUTE_JOB_KIND] = partial(run_execute_job, session_factory=session_factory, dsn=dsn, queue=queue)
     return handlers

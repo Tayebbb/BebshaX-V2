@@ -528,3 +528,21 @@ class JobQueue:
                         failed += 1
             await conn.commit()
         return requeued, failed
+
+    async def get_latest_jobs_for_runs(self, run_ids: list[str]) -> dict[str, Job]:
+        """Return the most recently created job per `run_id`."""
+        if not run_ids:
+            return {}
+        async with self._pool.connection() as conn:
+            async with conn.cursor(row_factory=dict_row) as cur:
+                await cur.execute(
+                    f"""
+                    SELECT DISTINCT ON (run_id) {_JOB_COLUMNS}
+                    FROM jobs
+                    WHERE run_id = ANY(%s)
+                    ORDER BY run_id, created_at DESC
+                    """,
+                    (run_ids,),
+                )
+                rows = await cur.fetchall()
+        return {str(row["run_id"]): Job.from_row(row) for row in rows if row.get("run_id")}

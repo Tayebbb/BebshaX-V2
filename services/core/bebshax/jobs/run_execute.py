@@ -18,6 +18,7 @@ from bebshax.jobs.queue import Job
 from bebshax.llm import Budget, Gateway, GatewayConfig, Mode, Route, RunContext, Tier
 from bebshax.tools.fakes import FakeTools
 
+LeaseCheck = Callable[[], Awaitable[bool]]
 CancelCheck = Callable[[], Awaitable[bool]]
 
 
@@ -36,6 +37,8 @@ async def run_execute_job(
     checkpointer: Any = None,
     dsn: str | None = None,
     fake_llm: FakeLLM | None = None,
+    queue: Any = None,
+    lease_check: LeaseCheck | None = None,
 ) -> dict[str, Any]:
     """Resume an approved Run from its LangGraph checkpoint and drive to terminal state."""
     from bebshax.jobs.worker import JobCancelledError
@@ -115,9 +118,34 @@ async def run_execute_job(
 
         async def _drive(saver: Any) -> Any:
             runner = ResearchRunner(deps, saver)
-            if run["status"] == "QUEUED":
-                return await runner.approve(plan=approve_plan, plan_version=approve_version)
-            return await runner.resume()
+            state = await runner.app.aget_state(runner.config)
+            if state.next:
+                has_interrupt = any(getattr(t, "interrupts", ()) for t in (state.tasks or ()))
+                if run["status"] == "QUEUED" and has_interrupt:
+                    return await runner.approve(plan=approve_plan, plan_version=approve_version)
+                return await runner.resume()
+            # Previous attempt finished the graph in the checkpointer but lost lease before DB flush.
+            # Re-drive from initial_state while PostgresRunStore reuses any persisted steps.
+            fresh_runner = ResearchRunner(deps, InMemorySaver())
+            snap = run["study_snapshot"]
+            start_outcome = await fresh_runner.start(
+                {
+                    "mode": mode_name,
+                    "seed": int(run["seed"]),
+                    "lang": snap["lang"],
+                    "persona_pack": snap["persona_pack"],
+                    "study": {
+                        "title": snap["title"],
+                        "decision_question": snap["decision_question"],
+                        "context": snap.get("context") or "",
+                        "market": snap["market"],
+                        "scenarios": snap["scenarios"],
+                    },
+                }
+            )
+            if start_outcome.interrupted:
+                return await fresh_runner.approve(plan=approve_plan, plan_version=approve_version)
+            return start_outcome
 
         if checkpointer is not None:
             outcome = await _drive(checkpointer)
@@ -141,6 +169,12 @@ async def run_execute_job(
             "est_cost_usd": 0.0,
         }
 
+        effective_lease_check = lease_check
+        if effective_lease_check is None and queue is not None:
+            async def _queue_lease_check() -> bool:
+                return bool(await queue.refresh_lock(job.id, attempt=job.attempts))
+            effective_lease_check = _queue_lease_check
+
         async with session.begin():
             final_status = await store.flush(
                 session,
@@ -148,6 +182,7 @@ async def run_execute_job(
                 usage=final_usage,
                 degraded=ctx.degraded,
                 failure=failure_data,
+                lease_check=effective_lease_check,
             )
             if final_status == "PUBLISHED":
                 await gate.flush(session)
