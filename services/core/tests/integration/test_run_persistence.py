@@ -10,7 +10,7 @@ from sqlalchemy.exc import IntegrityError
 
 from bebshax.data.models import (
     ApiIdempotency, Brief, Citation, Claim, Contradiction, ModelCall, PanelMember, PanelResponse,
-    PanelStat, PersonaPack, Run, RunEvent, RunStep, Scenario, Source, SourceChunk, Study, Workspace,
+    PanelStat, PersonaPack, Run, RunEvent, RunStep, Scenario, Source, SourceChunk, Study, User, Workspace,
 )
 from bebshax.data.repository import WorkspaceRepository
 
@@ -24,7 +24,13 @@ async def _pack(session, slug, version=1, active=True):
 
 
 async def _workspace(session, name):
-    return await session.scalar(insert(Workspace).values(kind="DEMO", name=name).returning(Workspace.id))
+    uid = uuid4().hex
+    user_id = await session.scalar(
+        insert(User).values(firebase_uid=f"uid-{uid}", email=f"{uid}@example.com", display_name=name).returning(User.id)
+    )
+    return await session.scalar(
+        insert(Workspace).values(kind="PERSONAL", name=name, owner_user_id=user_id).returning(Workspace.id)
+    )
 
 
 async def _study(repo, title):

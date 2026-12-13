@@ -20,6 +20,11 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from psycopg_pool import AsyncConnectionPool
+from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
+
+from bebshax.api.errors import register_api_error_handling
+from bebshax.api.router import v1_router
+from bebshax.data.database import create_engine
 
 from bebshax.jobs.handlers import default_handlers
 from bebshax.jobs.migrate import (
@@ -48,9 +53,13 @@ def create_app() -> FastAPI:
         dsn = os.environ.get("DATABASE_URL", "").strip()
         pool: AsyncConnectionPool | None = None
         worker: JobWorker | None = None
+        db_engine: AsyncEngine | None = None
         app.state.pool = None
         app.state.queue = None
         app.state.worker = None
+        if not hasattr(app.state, "session_factory"):
+            app.state.session_factory = None
+        app.state.db_engine = None
 
         try:
             if dsn:
@@ -60,6 +69,9 @@ def create_app() -> FastAPI:
                 queue = JobQueue(pool)
                 app.state.pool = pool
                 app.state.queue = queue
+                db_engine = create_engine(dsn)
+                app.state.db_engine = db_engine
+                app.state.session_factory = async_sessionmaker(db_engine, expire_on_commit=False)
 
                 if not _worker_disabled():
                     worker = JobWorker(queue=queue, handlers=default_handlers())
@@ -74,9 +86,14 @@ def create_app() -> FastAPI:
                 await worker.stop(timeout=10.0)
             if pool is not None:
                 await pool.close()
+            if db_engine is not None:
+                await db_engine.dispose()
             app.state.worker = None
             app.state.queue = None
             app.state.pool = None
+            app.state.db_engine = None
+            if dsn:
+                app.state.session_factory = None
 
     app = FastAPI(
         title="BebshaX V2 Core Service",
@@ -90,7 +107,10 @@ def create_app() -> FastAPI:
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=["ETag"],
     )
+    register_api_error_handling(app)
+    app.include_router(v1_router)
 
     @app.get("/healthz")
     def healthz() -> JSONResponse:

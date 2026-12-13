@@ -11,7 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .models import (
     ApiIdempotency, Brief, Citation, Claim, Contradiction, ModelCall, PanelMember,
-    PanelResponse, PanelStat, Run, RunEvent, RunStep, Scenario, Source, SourceChunk, Study,
+    PanelResponse, PanelStat, Run, RunEvent, RunStep, Scenario, Source, SourceChunk,
+    SourceIngestionRequest, SourceStagedUpload, Study,
 )
 from .models.runs import ACTIVE_STATES
 
@@ -19,14 +20,15 @@ _TABLES = {
     model: model.__table__
     for model in (
         ApiIdempotency, Brief, Citation, Claim, Contradiction, ModelCall, PanelMember,
-        PanelResponse, PanelStat, Run, RunEvent, RunStep, Scenario, Source, SourceChunk, Study,
+        PanelResponse, PanelStat, Run, RunEvent, RunStep, Scenario, Source, SourceChunk,
+        SourceIngestionRequest, SourceStagedUpload, Study,
     )
 }
 
 
 def _check_data(values):
     for value in values:
-        if type(value) in (str, int, float, bool, datetime, UUID, type(None)):
+        if type(value) in (str, int, float, bool, bytes, datetime, UUID, type(None)):
             continue
         if type(value) is dict and all(type(key) is str for key in value):
             _check_data(value.values())

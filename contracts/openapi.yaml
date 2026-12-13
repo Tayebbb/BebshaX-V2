@@ -85,6 +85,8 @@ paths:
                     read_only: true
         "401":
           $ref: "#/components/responses/UnauthorizedError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
 
   /v1/workspaces/{ws}/studies:
     parameters:
@@ -125,6 +127,10 @@ paths:
           $ref: "#/components/responses/UnauthorizedError"
         "404":
           $ref: "#/components/responses/NotFoundError"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntityError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
     post:
       operationId: createStudy
       summary: Create a Study with 1 to 3 Scenarios
@@ -208,6 +214,8 @@ paths:
           $ref: "#/components/responses/NotFoundError"
         "422":
           $ref: "#/components/responses/UnprocessableEntityError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
 
   /v1/studies/{id}:
     parameters:
@@ -264,6 +272,8 @@ paths:
           $ref: "#/components/responses/UnauthorizedError"
         "404":
           $ref: "#/components/responses/NotFoundError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
     patch:
       operationId: updateStudy
       summary: Update Study fields or replace Scenarios
@@ -343,15 +353,20 @@ paths:
           $ref: "#/components/responses/ConflictError"
         "422":
           $ref: "#/components/responses/UnprocessableEntityError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
     delete:
       operationId: deleteStudy
       summary: Cascade-delete a Study
       description: |
         Deletes the Study and cascades to all Scenarios, Sources, Source Chunks, Runs, Briefs, Claims,
         Citations, Panel data, and Interviews.
+        Requires `If-Match` matching the Study's current `version` (stale versions return `409 VERSION_CONFLICT`).
         Returns `409 INVALID_STATE` if the Study has an active Run (`PLANNING`..`VERIFYING`).
       tags:
         - Studies
+      parameters:
+        - $ref: "#/components/parameters/IfMatchHeader"
       responses:
         "204":
           description: Study and all child resources deleted.
@@ -363,6 +378,10 @@ paths:
           $ref: "#/components/responses/NotFoundError"
         "409":
           $ref: "#/components/responses/ConflictError"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntityError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
 
   /v1/studies/{id}/sources:
     parameters:
@@ -371,11 +390,16 @@ paths:
       operationId: createStudySource
       summary: Add a URL Source or upload a file Source
       description: |
-        Attaches a primary evidence Source to a Study and queues asynchronous extraction/chunking (`status: PENDING`).
+        Attaches a primary evidence Source to a Study and durably persists a `PENDING` Source
+        alongside its ingestion request in a single transaction before returning `202`.
         Accepts either an `application/json` payload with `{ kind: "URL", uri, title? }` or a
-        `multipart/form-data` upload (`file`, `title?`) up to 10 MB for `.pdf`, `.txt`, or `.md` files.
-        Returns `413 PAYLOAD_TOO_LARGE` when an uploaded file exceeds 10 MB, `422 VALIDATION_FAILED` for
-        unsupported file types or malformed URLs, and `422 SOURCE_FETCH_BLOCKED` when a URL is blocked by SSRF or `robots.txt` rules.
+        `multipart/form-data` upload (`file`, `title?`) up to 10 MiB (10,485,760 bytes) for `.pdf`, `.txt`, or `.md` files.
+        Returns `413 PAYLOAD_TOO_LARGE` when an uploaded file exceeds 10 MiB, `422 VALIDATION_FAILED` for
+        unsupported file types, duplicate upload bytes within the Study (remove a terminal `FAILED` Source to re-upload),
+        or malformed URLs, and `503 UNAVAILABLE` when Source ingestion is disabled in the environment.
+        Asynchronous URL fetch-policy blocks (SSRF or `robots.txt`) and post-fetch duplicate-content
+        discoveries transition the new Source to `status: FAILED` with a safe `error_message` while
+        leaving any existing Source intact.
       tags:
         - Sources
       requestBody:
@@ -440,6 +464,8 @@ paths:
           $ref: "#/components/responses/PayloadTooLargeError"
         "422":
           $ref: "#/components/responses/UnprocessableEntityError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
     get:
       operationId: listStudySources
       summary: List Sources attached to a Study
@@ -476,6 +502,10 @@ paths:
           $ref: "#/components/responses/UnauthorizedError"
         "404":
           $ref: "#/components/responses/NotFoundError"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntityError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
 
   /v1/sources/{id}:
     parameters:
@@ -499,6 +529,8 @@ paths:
           $ref: "#/components/responses/NotFoundError"
         "409":
           $ref: "#/components/responses/ConflictError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
 
   /v1/sources/{id}/chunks/{chunk_id}:
     parameters:
@@ -532,6 +564,8 @@ paths:
           $ref: "#/components/responses/UnauthorizedError"
         "404":
           $ref: "#/components/responses/NotFoundError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
 
   /v1/studies/{id}/runs:
     parameters:
@@ -626,6 +660,8 @@ paths:
           $ref: "#/components/responses/UnprocessableEntityError"
         "429":
           $ref: "#/components/responses/RateLimitedError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
     get:
       operationId: listStudyRuns
       summary: List Runs for a Study
@@ -671,6 +707,8 @@ paths:
           $ref: "#/components/responses/UnauthorizedError"
         "404":
           $ref: "#/components/responses/NotFoundError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
 
   /v1/runs/{id}:
     parameters:
@@ -837,6 +875,8 @@ paths:
           $ref: "#/components/responses/UnauthorizedError"
         "404":
           $ref: "#/components/responses/NotFoundError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
 
   /v1/runs/{id}:approve:
     parameters:
@@ -926,6 +966,8 @@ paths:
           $ref: "#/components/responses/ConflictError"
         "422":
           $ref: "#/components/responses/UnprocessableEntityError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
 
   /v1/runs/{id}:cancel:
     parameters:
@@ -1002,6 +1044,8 @@ paths:
           $ref: "#/components/responses/NotFoundError"
         "409":
           $ref: "#/components/responses/ConflictError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
 
   /v1/runs/{id}:replay:
     parameters:
@@ -1077,6 +1121,8 @@ paths:
           $ref: "#/components/responses/NotFoundError"
         "409":
           $ref: "#/components/responses/ConflictError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
 
   /v1/runs/{id}/events:
     parameters:
@@ -1143,6 +1189,8 @@ paths:
           $ref: "#/components/responses/UnauthorizedError"
         "404":
           $ref: "#/components/responses/NotFoundError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
 
   /v1/runs/{id}/brief:
     parameters:
@@ -1203,6 +1251,8 @@ paths:
           $ref: "#/components/responses/UnauthorizedError"
         "404":
           $ref: "#/components/responses/NotFoundError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
 
   /v1/runs/{id}/brief.md:
     parameters:
@@ -1241,6 +1291,8 @@ paths:
           $ref: "#/components/responses/UnauthorizedError"
         "404":
           $ref: "#/components/responses/NotFoundError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
 
   /v1/runs/{id}/claims:
     parameters:
@@ -1293,6 +1345,8 @@ paths:
           $ref: "#/components/responses/UnauthorizedError"
         "404":
           $ref: "#/components/responses/NotFoundError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
 
   /v1/claims/{id}:
     parameters:
@@ -1339,6 +1393,8 @@ paths:
           $ref: "#/components/responses/UnauthorizedError"
         "404":
           $ref: "#/components/responses/NotFoundError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
 
   /v1/runs/{id}/panel:
     parameters:
@@ -1396,6 +1452,8 @@ paths:
           $ref: "#/components/responses/UnauthorizedError"
         "404":
           $ref: "#/components/responses/NotFoundError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
 
   /v1/runs/{id}/panel/stats:
     parameters:
@@ -1447,6 +1505,8 @@ paths:
           $ref: "#/components/responses/UnauthorizedError"
         "404":
           $ref: "#/components/responses/NotFoundError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
 
   /v1/runs/{id}/panel/responses:
     parameters:
@@ -1495,6 +1555,8 @@ paths:
           $ref: "#/components/responses/UnauthorizedError"
         "404":
           $ref: "#/components/responses/NotFoundError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
 
   /v1/runs/{id}/personas/{pid}/interviews:
     parameters:
@@ -1552,6 +1614,8 @@ paths:
           $ref: "#/components/responses/ConflictError"
         "422":
           $ref: "#/components/responses/UnprocessableEntityError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
 
   /v1/interviews/{iid}/turns:
     parameters:
@@ -1604,6 +1668,8 @@ paths:
           $ref: "#/components/responses/UnprocessableEntityError"
         "429":
           $ref: "#/components/responses/RateLimitedError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
 
   /v1/about:
     get:
@@ -1896,12 +1962,12 @@ components:
       in: header
       required: true
       description: |
-        Optimistic concurrency guard matching the current entity `version`.
-        Accepts either a quoted ETag (`"1"`) or raw integer string (`1`).
-        Stale versions return `409 VERSION_CONFLICT`.
+        Optimistic concurrency guard matching the current entity `version` (positive integer >= 1).
+        Accepts either a properly quoted ETag (`"1"`) or raw positive integer string (`1`).
+        Missing or malformed headers return `422 VALIDATION_FAILED`; stale versions return `409 VERSION_CONFLICT`.
       schema:
         type: string
-        pattern: '^"?[0-9]+"?$'
+        pattern: '^([1-9][0-9]*|"[1-9][0-9]*")$'
       example: '"1"'
     IdempotencyKeyHeader:
       name: Idempotency-Key
@@ -2193,6 +2259,9 @@ components:
         - description
       additionalProperties: false
       properties:
+        id:
+          type: string
+          description: Optional client-supplied ID; accepted and ignored because Scenario IDs are server-generated (BR-9).
         label:
           type: string
           minLength: 1
@@ -2238,6 +2307,9 @@ components:
         - scenarios
       additionalProperties: false
       properties:
+        id:
+          type: string
+          description: Optional client-supplied ID; accepted and ignored because Study IDs are server-generated (BR-9).
         title:
           type: string
           minLength: 1
@@ -2270,9 +2342,15 @@ components:
       type: object
       description: |
         Partial update payload for a Study. Scalar fields and `market` may be updated whenever no Run is active;
-        `lang`, `persona_pack`, and `scenarios` (full replacement) may only be modified when `has_runs` is `false`.
+        `lang`, `persona_pack`, and `scenarios` (full replacement) may only be modified when `has_runs` is `false`
+        (supplying them when `has_runs` is `true` returns `409 INVALID_STATE` even if values match existing).
+        Empty edits return `422 VALIDATION_FAILED`.
+      minProperties: 1
       additionalProperties: false
       properties:
+        id:
+          type: string
+          description: Optional client-supplied ID; accepted and ignored because Study IDs are server-generated (BR-9).
         title:
           type: string
           minLength: 1
@@ -3561,4 +3639,17 @@ components:
               message: An unexpected internal error occurred.
               details: []
               request_id: req_01JH8K2M4N6P8Q0R2S4T6V8W05
+              retry_after_s: null
+    ServiceUnavailableError:
+      description: Service or feature is currently disabled or unavailable (`UNAVAILABLE`).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error:
+              code: UNAVAILABLE
+              message: Source ingestion is currently disabled.
+              details: []
+              request_id: req_01JH8K2M4N6P8Q0R2S4T6V8W06
               retry_after_s: null

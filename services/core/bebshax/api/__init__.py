@@ -1,1 +1,1 @@
-"""bebshax.api (owner: Pantha). Empty skeleton from INF-01 (07 §1) so CI import contracts can name it."""
+"""HTTP API package for BebshaX Core."""

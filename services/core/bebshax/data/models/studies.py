@@ -32,6 +32,8 @@ class Workspace(Created, Base):
         CheckConstraint("length(name) >= 1", name="name"),
         Index("uq_workspace_personal_owner", owner_user_id, unique=True,
               postgresql_where=text("kind = 'PERSONAL'")),
+        Index("uq_workspace_demo_singleton", kind, unique=True,
+              postgresql_where=text("kind = 'DEMO'")),
     )
 
 

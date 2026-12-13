@@ -16,6 +16,7 @@ APPLICATION_TABLES = set("""
     user workspace study scenario source source_chunk run run_step run_event api_idempotency
     persona_pack panel_member panel_response panel_stat claim citation contradiction brief model_call
 """.split())
+POST_BASELINE_TABLES = {"source_ingestion_request", "source_staged_upload"}
 QUEUE_TABLES = {"jobs", "jobs_schema_migrations"}
 BASELINE = "0001_baseline"
 
@@ -45,7 +46,7 @@ def test_baseline_round_trip(disposable_database, alembic_config, with_queue):
 
     try:
         assert set(inspect(engine).get_table_names()) == existing_tables
-        assert set(Base.metadata.tables) == APPLICATION_TABLES
+        assert set(Base.metadata.tables) - POST_BASELINE_TABLES == APPLICATION_TABLES
         for first_upgrade in (True, False):
             command.upgrade(config, BASELINE)
             with engine.connect() as conn:
@@ -77,6 +78,9 @@ def test_baseline_round_trip(disposable_database, alembic_config, with_queue):
                     assert _queue_state(disposable_database) == original_queue
         command.upgrade(config, "head")
         command.check(config)
+        assert set(inspect(engine).get_table_names()) == (
+            APPLICATION_TABLES | POST_BASELINE_TABLES | existing_tables | {"alembic_version"}
+        )
         if with_queue:
             assert _queue_state(disposable_database) == original_queue
     finally:
