@@ -6,54 +6,63 @@ This guide deploys the single-service BebshaX-V2 backend (FastAPI `/healthz` + `
 
 ---
 
+## Live Staging Deployment
+
+- **Backend URL:** `https://bebshax-backend-staging.onrender.com`
+- **Render service:** `bebshax-backend-staging` (Free tier `$0/month`, `0.1 CPU`, `512 MB RAM`, Docker runtime, Singapore region, branch `render-deploy`, Dockerfile `infra/Dockerfile.core`, health check `/healthz`)
+- **Neon Postgres:** project `bebshax-staging` (Free plan, AWS Asia Pacific 1 — Singapore, Postgres 16, database `bebshax`, pooled connection string stored only in Render Environment settings)
+- **Mode:** `BEBSHAX_MODE=FAKE`
+
+---
+
 ## 1. Create a free Neon Postgres database
 
 1. Sign up or log in at [https://neon.tech](https://neon.tech) (no credit card required for the free tier).
 2. Click **New Project**:
-   - **Project name:** `bebshax-staging` (or similar)
+   - **Project name:** `bebshax-staging`
    - **Postgres version:** `16`
-   - **Region:** pick the region closest to your Render service (e.g. Singapore or US East).
-3. In the project dashboard, open **Connection Details** and copy the **Connection string** (standard PostgreSQL URI):
+   - **Region:** `AWS Asia Pacific 1 (Singapore)` (closest to Asia and co-located with the Singapore Render service).
+3. In **Postgres database -> Databases**, create database `bebshax` (owned by `bebshax_owner`).
+4. Click **Connect**, select database `bebshax` with **Connection pooling** enabled, and copy the pooled connection string (`sslmode=require`):
    ```text
-   postgresql://<user>:<password>@<endpoint-host>/<dbname>?sslmode=require
+   postgresql://<user>:<password>@<endpoint-host>-pooler.<region>.aws.neon.tech/bebshax?sslmode=require
    ```
-   Keep this string private — never commit it to git.
+   Keep this string private — store it only in Render's Environment settings and never commit it to git.
 
 ---
 
-## 2. Create the Render Web Service from `render.yaml`
+## 2. Create the Render Web Service (Web Service or `render.yaml` Blueprint)
 
-1. Sign up or log in at [https://render.com](https://render.com) with your GitHub account (no credit card required for free web services).
-2. Click **New +** -> **Blueprint**.
-3. Connect your fork `md-sazid9089/BebshaX-V2` and select the branch containing `render.yaml` (once merged, `main`).
-4. Render reads `render.yaml` automatically and configures:
-   - **Service:** `bebshax-backend` (`type: web`, `plan: free`, `runtime: docker`)
-   - **Dockerfile:** `./infra/Dockerfile.core` (context `.`)
-   - **Port binding:** Uvicorn listens on `0.0.0.0:$PORT` (Render injects `PORT`, typically `10000`)
-   - **Health check path:** `/healthz`
-   - **Environment variables:** `BEBSHAX_MODE=FAKE`, `BEBSHAX_ENV=production`, `LOG_LEVEL=INFO`, and `DATABASE_URL` (prompted because `sync: false`).
+You can deploy either directly as a **Web Service** (used for staging from the `render-deploy` branch) or via **New + -> Blueprint** using `render.yaml` once merged to `main`:
 
----
-
-## 3. Set `DATABASE_URL` and deploy
-
-1. When prompted by the Blueprint wizard (or under **Environment** in the Render service dashboard), paste your Neon connection string into **`DATABASE_URL`**.
-2. Leave **`BEBSHAX_MODE=FAKE`** (no `GEMINI_API_KEY` or other LLM secrets are needed).
-3. Optional: if your Hostinger frontend domain is known, add `CORS_ORIGINS` (comma-separated, e.g. `https://your-domain.com`).
-4. Click **Apply** / **Deploy**. On startup, the backend automatically:
+1. Log in at [https://render.com](https://render.com) with GitHub.
+2. Click **+ New -> Web Service** and connect `md-sazid9089/BebshaX-V2`.
+3. Configure the service:
+   - **Name:** `bebshax-backend-staging`
+   - **Language:** `Docker`
+   - **Branch:** `render-deploy` (or `main` once merged)
+   - **Region:** `Singapore (Southeast Asia)`
+   - **Dockerfile Path:** `infra/Dockerfile.core` (build context `.`)
+   - **Compute:** **`$0 / month` Free** (`0.1 CPU`, `512 MB RAM`)
+4. Under **Environment Variables**, set:
+   - `DATABASE_URL` = the Neon pooled connection string from Step 1
+   - `BEBSHAX_MODE` = `FAKE`
+   - Optional: `CORS_ORIGINS` = comma-separated frontend origin(s) once the Hostinger frontend is deployed.
+5. Expand **Advanced** and set **Health Check Path** to `/healthz`.
+6. Click **Deploy web service**. On startup, the backend automatically:
    - Applies the `jobs` table SQL migration (`0001_jobs`) against Neon.
    - Starts the in-process `JobWorker` background task.
-   - Starts serving HTTP on `$PORT`.
+   - Listens on `0.0.0.0:$PORT` (Render injects `PORT`, typically `10000`).
 
 ---
 
-## 4. Verify `/healthz` and `/readyz`
+## 3. Verify `/healthz`, `/readyz`, and an end-to-end FAKE job
 
-Once the Render deploy status shows **Live**, replace `<your-service>` with your Render URL (`https://<your-service>.onrender.com`):
+Once the Render deploy status shows **Live**, verify liveness and readiness:
 
 ```bash
 # 1. Process liveness + worker state
-curl -sS https://<your-service>.onrender.com/healthz
+curl -sS https://bebshax-backend-staging.onrender.com/healthz
 ```
 
 Expected response (`200 OK`):
@@ -64,13 +73,13 @@ Expected response (`200 OK`):
   "service": "bebshax-backend",
   "mode": "FAKE",
   "worker": "running",
-  "ts": "2026-12-13T10:30:00+00:00"
+  "ts": "2026-12-13T10:40:04.207756+00:00"
 }
 ```
 
 ```bash
 # 2. Database connectivity + migrations applied
-curl -sS https://<your-service>.onrender.com/readyz
+curl -sS https://bebshax-backend-staging.onrender.com/readyz
 ```
 
 Expected response (`200 OK`):
@@ -84,6 +93,33 @@ Expected response (`200 OK`):
   }
 }
 ```
+
+To verify the in-process worker end-to-end without exposing any unauthenticated job-creation endpoint, enqueue a `research.run` job directly in Neon's **SQL Editor** (database `bebshax`) and confirm the worker transitions it to `succeeded`:
+
+```sql
+INSERT INTO jobs (id, kind, payload, status, max_attempts)
+VALUES (
+  gen_random_uuid(),
+  'research.run',
+  '{"lang":"en","seed":42,"study":{"title":"Staging verification"}}'::jsonb,
+  'queued',
+  3
+)
+RETURNING id, status;
+```
+
+Wait 2–3 seconds, then check the row (replacing `<job-id>`):
+
+```sql
+SELECT id, kind, status, attempts, last_error,
+       result->>'mode' AS mode,
+       result->>'status' AS run_status,
+       jsonb_array_length(result->'claims') AS claims_count
+FROM jobs
+WHERE id = '<job-id>';
+```
+
+Expected result: `status = succeeded`, `attempts = 1`, `last_error = NULL`, `mode = FAKE`, `run_status = PUBLISHED`, `claims_count = 5`.
 
 If `/readyz` returns `503`:
 - Check Render **Logs** for connection errors.
