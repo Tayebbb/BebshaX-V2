@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from bebshax.data.models.runs import RunDispatch
 
 PLAN_JOB_KIND = "run.plan"
+EXECUTE_JOB_KIND = "run.execute"
 
 
 def dispatch_key(job_kind: str, run_id: str, phase_key: str) -> str:

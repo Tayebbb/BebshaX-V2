@@ -83,3 +83,10 @@ class RunSummaryPageOut(BaseModel):
 
     items: list[RunSummaryOut]
     next_cursor: str | None
+
+
+class RunApproveRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    plan: dict[str, Any]
+    plan_version: int = Field(ge=1)

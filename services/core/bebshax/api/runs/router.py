@@ -8,18 +8,21 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bebshax.api.db import get_db_session
 from bebshax.api.pagination import decode_cursor, parse_limit
+from bebshax.api.studies.mutations import parse_if_match
 from bebshax.api.validation import parse_json_model
 from bebshax.api.workspaces import WorkspaceAccess, require_resource_access
 from bebshax.data.models.runs import Run
 from bebshax.data.models.studies import Study
 
-from .schemas import RunCreate, RunOut, RunSummaryPageOut
+from .approve import approve_run
+from .schemas import RunApproveRequest, RunCreate, RunOut, RunSummaryPageOut
 from .service import create_run, get_run, list_study_runs, parse_idempotency_key
 
 router = APIRouter(tags=["Runs"])
 _require_study_read = require_resource_access(Study, writable=False)
 _require_study_write = require_resource_access(Study, writable=True)
 _require_run_read = require_resource_access(Run, writable=False)
+_require_run_write = require_resource_access(Run, writable=True)
 
 
 @router.post("/studies/{id}/runs", response_model=RunOut, status_code=202)
@@ -81,5 +84,33 @@ async def get_run_route(
 ) -> RunOut:
     """Return the current Run snapshot."""
     run_out, etag = await get_run(session, access, id)
+    response.headers["ETag"] = etag
+    return run_out
+
+
+@router.post("/runs/{id}:approve", response_model=RunOut, status_code=202)
+async def approve_run_route(
+    id: str,
+    request: Request,
+    response: Response,
+    access: Annotated[WorkspaceAccess, Depends(_require_run_write)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+    if_match: Annotated[str | None, Header(alias="If-Match")] = None,
+) -> RunOut:
+    """Approve or edit a ResearchPlan and queue the Run for execution."""
+    parsed_key = parse_idempotency_key(idempotency_key)
+    expected_version = parse_if_match(if_match)
+    payload = await parse_json_model(request, RunApproveRequest)
+    queue = getattr(request.app.state, "queue", None)
+    run_out, etag = await approve_run(
+        session,
+        access,
+        id,
+        idempotency_key=parsed_key,
+        expected_version=expected_version,
+        payload=payload,
+        queue=queue,
+    )
     response.headers["ETag"] = etag
     return run_out

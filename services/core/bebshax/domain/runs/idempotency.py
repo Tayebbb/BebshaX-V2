@@ -74,7 +74,6 @@ async def lookup_idempotency(
         return None
     if (
         row["endpoint"] != operation
-        or row["study_id"] != target_id
         or row["request_hash"] != request_hash
     ):
         raise IdempotencyConflictError(

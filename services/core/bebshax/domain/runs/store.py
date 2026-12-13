@@ -22,6 +22,15 @@ TERMINAL_STATES = frozenset({
     "FAILED_INTERNAL",
 })
 
+_ALLOWED_TRANSITIONS: dict[str | None, frozenset[str]] = {
+    None: frozenset({"PLANNING"}) | TERMINAL_STATES,
+    "PLANNING": frozenset({"AWAITING_APPROVAL"}) | TERMINAL_STATES,
+    "AWAITING_APPROVAL": frozenset({"QUEUED"}) | TERMINAL_STATES,
+    "QUEUED": frozenset({"RUNNING"}) | TERMINAL_STATES,
+    "RUNNING": frozenset({"VERIFYING", "PUBLISHED"}) | TERMINAL_STATES,
+    "VERIFYING": frozenset({"PUBLISHED"}) | TERMINAL_STATES,
+}
+
 
 class PostgresRunStore:
     """Implements the agent RunStore protocol, buffering writes until checkpoint commit."""
@@ -66,6 +75,9 @@ class PostgresRunStore:
 
     async def transition(self, run_id: str, to: str, reason: str | None = None) -> bool:
         if self._status == to or self._status in TERMINAL_STATES:
+            return False
+        allowed = _ALLOWED_TRANSITIONS.get(self._status, TERMINAL_STATES)
+        if to not in allowed:
             return False
         prev = self._status
         self._status = to
