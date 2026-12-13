@@ -288,6 +288,22 @@ class _InMemoryRunSession:
                 if ws["kind"] == "PERSONAL" and (user is None or ws["owner_user_id"] != user["id"]):
                     return _FakeResult([])
                 return _FakeResult([{"workspace_id": ws["id"], "kind": ws["kind"], "user_id": user["id"] if user else None}])
+            if "JOIN workspace" in sql and "FROM run" in sql and "firebase_uid" not in sql:
+                owner_id = next((v for k, v in params.items() if "owner_user_id" in k), None)
+                window_start = next((v for k, v in params.items() if "created_at" in k), None)
+                excluded_mode = next((v for k, v in params.items() if "mode" in k), None)
+                owned_ws = {
+                    ws["id"] for ws in self.workspaces.values() if ws["owner_user_id"] == owner_id
+                }
+                rows = [
+                    {"created_at": r["created_at"]}
+                    for r in self.runs
+                    if r["workspace_id"] in owned_ws
+                    and r["mode"] != excluded_mode
+                    and r["created_at"] > window_start
+                ]
+                rows.sort(key=lambda r: r["created_at"])
+                return _FakeResult(rows)
             if "JOIN workspace" in sql and "FROM run" in sql:
                 run_id = next((v for k, v in params.items() if k.startswith("id")), None)
                 uid = next((v for k, v in params.items() if "firebase_uid" in k), None)
@@ -300,6 +316,10 @@ class _InMemoryRunSession:
                     return _FakeResult([])
                 return _FakeResult([{"workspace_id": ws["id"], "kind": ws["kind"], "user_id": user["id"] if user else None}])
             if "FROM \"user\"" in sql:
+                if "FOR UPDATE" in sql:
+                    user_id = next((v for k, v in params.items() if k.startswith("id")), None)
+                    rows = [u for u in self.users.values() if u["id"] == user_id]
+                    return _FakeResult(rows)
                 uid = next((v for k, v in params.items() if "firebase_uid" in k), None)
                 rows = [u for u in self.users.values() if u["firebase_uid"] == uid]
                 return _FakeResult(rows)
