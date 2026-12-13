@@ -1,0 +1,38 @@
+# INF-01: mirrors 07 §1 ownership. Later rules win, so specific paths come after the default.
+
+*                                   @md-sazid9089
+
+# Sazid — infra, integration, verification, release
+/.github/                           @md-sazid9089
+/infra/                             @md-sazid9089
+/e2e/                               @md-sazid9089
+/compose.yaml                       @md-sazid9089
+/Makefile                           @md-sazid9089
+/.env.example                       @md-sazid9089
+/render.yaml                        @md-sazid9089
+/docs/adr/                          @md-sazid9089
+/services/core/bebshax/jobs/        @md-sazid9089
+/services/core/bebshax/demo/        @md-sazid9089
+/services/core/bebshax/obs/         @md-sazid9089
+
+# Tayeb — frontend
+/apps/web/                          @Tayebbb
+
+# Pantha — API, domain, data, evidence, ml, OpenAPI
+/services/core/bebshax/api/         @PanthaProtick
+/services/core/bebshax/domain/      @PanthaProtick
+/services/core/bebshax/data/        @PanthaProtick
+/services/core/bebshax/evidence/    @PanthaProtick
+/services/core/bebshax/ml/          @PanthaProtick
+
+# Samprity — agents, llm, tools, mcp, events/agent contracts, AI evals
+/contracts/                         @httprity @PanthaProtick
+/services/core/bebshax/agents/      @httprity
+/services/core/bebshax/llm/         @httprity
+/services/core/bebshax/tools/       @httprity
+/services/core/bebshax/mcp/         @httprity
+/evals/                             @httprity
+
+# More specific paths last (the last matching rule wins)
+/contracts/openapi.yaml             @PanthaProtick
+/evals/harness/                     @md-sazid9089

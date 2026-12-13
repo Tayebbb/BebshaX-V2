@@ -27,3 +27,6 @@ node_modules/
 Thumbs.db
 .vscode/
 .idea/
+
+# Demo recordings and replays (INF-09); local only
+.demo/

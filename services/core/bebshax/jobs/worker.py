@@ -6,9 +6,9 @@ import asyncio
 import inspect
 import logging
 import time
-from typing import Awaitable, Callable, Mapping
+from typing import Mapping
 
-from bebshax.jobs.handlers import CancelCheck, JobHandler
+from bebshax.jobs.handlers import JobHandler
 from bebshax.jobs.queue import (
     DEFAULT_BASE_BACKOFF_S,
     DEFAULT_MAX_BACKOFF_S,
@@ -39,9 +39,7 @@ def _handler_accepts_cancel_check(handler: JobHandler) -> bool:
     if "is_cancelled" in sig.parameters:
         return True
     positional = [
-        p
-        for p in params
-        if p.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
+        p for p in params if p.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
     ]
     return len(positional) >= 2 or any(p.kind == inspect.Parameter.VAR_POSITIONAL for p in params)
 

@@ -1,0 +1,7 @@
+# INF-02 CI tooling (installed on top of the service requirements). Pinned for reproducible CI.
+pytest==8.4.2
+ruff==0.14.10
+mypy==1.19.1
+import-linter==2.5.2
+pip-audit==2.9.0
+pyyaml>=6

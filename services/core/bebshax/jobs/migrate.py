@@ -1,4 +1,5 @@
 """Self-contained SQL migration runner for the jobs schema (INF-05)."""
+
 from __future__ import annotations
 
 import logging

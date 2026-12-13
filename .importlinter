@@ -1,0 +1,84 @@
+# INF-02: module boundaries from 04 §2 / 07 §1. Run: PYTHONPATH=services/core lint-imports
+[importlinter]
+root_package = bebshax
+include_external_packages = False
+
+[importlinter:contract:api]
+name = api must not import agents or llm
+type = forbidden
+source_modules = bebshax.api
+forbidden_modules =
+    bebshax.agents
+    bebshax.llm
+
+[importlinter:contract:domain]
+name = domain must not import api or agents
+type = forbidden
+source_modules = bebshax.domain
+forbidden_modules =
+    bebshax.api
+    bebshax.agents
+
+[importlinter:contract:data]
+name = data imports no other bebshax module
+type = forbidden
+source_modules = bebshax.data
+forbidden_modules =
+    bebshax.api
+    bebshax.domain
+    bebshax.agents
+    bebshax.llm
+    bebshax.tools
+    bebshax.jobs
+    bebshax.demo
+    bebshax.evidence
+    bebshax.ml
+    bebshax.mcp
+
+[importlinter:contract:jobs]
+name = jobs must not import api
+type = forbidden
+source_modules = bebshax.jobs
+forbidden_modules = bebshax.api
+
+[importlinter:contract:demo]
+name = demo (REPLAY) must not import agents or llm
+type = forbidden
+source_modules = bebshax.demo
+forbidden_modules =
+    bebshax.agents
+    bebshax.llm
+
+[importlinter:contract:agents]
+name = agents must not import api or data directly
+type = forbidden
+source_modules = bebshax.agents
+forbidden_modules =
+    bebshax.api
+    bebshax.data
+
+[importlinter:contract:llm]
+name = llm must not import domain, data, agents or tools
+type = forbidden
+source_modules = bebshax.llm
+forbidden_modules =
+    bebshax.domain
+    bebshax.data
+    bebshax.agents
+    bebshax.tools
+
+[importlinter:contract:tools]
+name = tools must not import api
+type = forbidden
+source_modules = bebshax.tools
+forbidden_modules = bebshax.api
+
+[importlinter:contract:ml-evidence]
+name = ml and evidence must not import agents or llm (Embedder port instead)
+type = forbidden
+source_modules =
+    bebshax.ml
+    bebshax.evidence
+forbidden_modules =
+    bebshax.agents
+    bebshax.llm
