@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
+from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bebshax.api.db import get_db_session
@@ -13,6 +14,7 @@ from bebshax.api.workspaces import WorkspaceAccess, require_resource_access
 from bebshax.data.models.runs import Run
 from bebshax.data.models.studies import Study
 
+from .events import open_run_event_stream
 from .schemas import RunCreate, RunOut, RunSummaryPageOut
 from .service import create_run, get_run, list_study_runs, parse_idempotency_key
 
@@ -83,3 +85,23 @@ async def get_run_route(
     run_out, etag = await get_run(session, access, id)
     response.headers["ETag"] = etag
     return run_out
+
+
+@router.get("/runs/{id}/events", status_code=200)
+async def stream_run_events_route(
+    id: str,
+    request: Request,
+    access: Annotated[WorkspaceAccess, Depends(_require_run_read)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    last_event_id: Annotated[str | None, Header(alias="Last-Event-ID")] = None,
+    after_seq: str | None = Query(default=None),
+) -> StreamingResponse:
+    """Stream C-02 RunEvents over resumable Server-Sent Events (SSE)."""
+    return await open_run_event_stream(
+        request,
+        session,
+        workspace_id=access.workspace_id,
+        run_id=id,
+        last_event_id=last_event_id,
+        after_seq=after_seq,
+    )
