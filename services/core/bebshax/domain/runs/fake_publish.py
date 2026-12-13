@@ -4,10 +4,12 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bebshax.data.models.briefs import Brief, Claim
+from bebshax.data.models.runs import Run
 
 FAKE_DISCLAIMER = (
     "FAKE_FIXTURE: Synthetic fixture brief generated in FAKE mode for testing only. "
@@ -89,6 +91,15 @@ class PostgresFakePublishGate:
     async def flush(self, session: AsyncSession) -> None:
         """Persist buffered Claims and labeled FAKE Brief in the caller's transaction."""
         if self._pending_brief is None:
+            return
+
+        lock_stmt = (
+            select(Run.__table__)
+            .where(Run.workspace_id == self._workspace_id, Run.id == self._run_id)
+            .with_for_update()
+        )
+        run_row = (await session.execute(lock_stmt)).mappings().one_or_none()
+        if run_row is None or run_row["status"] == "CANCELLED" or bool(run_row.get("cancel_requested")):
             return
 
         for claim in self._pending_claims:

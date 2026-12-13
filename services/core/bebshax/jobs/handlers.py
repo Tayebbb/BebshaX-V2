@@ -16,7 +16,7 @@ from bebshax.agents.runner import ResearchRunner
 from bebshax.agents.runtime import Deps
 from bebshax.data.models.runs import Run
 from bebshax.domain.runs.dispatch import EXECUTE_JOB_KIND, PLAN_JOB_KIND
-from bebshax.domain.runs.store import PostgresRunStore
+from bebshax.domain.runs.store import PostgresRunStore, cancel_run_in_worker
 from bebshax.jobs.queue import Job
 from bebshax.jobs.run_execute import run_execute_job
 from bebshax.llm import Budget, Gateway, GatewayConfig, Mode, Route, RunContext, Tier
@@ -167,14 +167,17 @@ async def run_plan_job(
     """Execute the planning phase for an accepted Run and pause at approval."""
     from bebshax.jobs.worker import JobCancelledError
 
-    if is_cancelled is not None and await is_cancelled():
-        raise JobCancelledError(f"Job {job.id} cancelled")
     if session_factory is None:
         raise RuntimeError("session_factory is required for run.plan jobs")
 
     payload = job.payload or {}
     run_id = str(job.run_id or payload["run_id"])
     workspace_id = str(payload["workspace_id"])
+
+    if is_cancelled is not None and await is_cancelled():
+        async with session_factory() as session:
+            await cancel_run_in_worker(session, workspace_id=workspace_id, run_id=run_id)
+        raise JobCancelledError(f"Job {job.id} cancelled")
 
     async with session_factory() as session:
         res = await session.execute(
@@ -186,6 +189,9 @@ async def run_plan_job(
         run = dict(run_row)
         if run["status"] != "PLANNING":
             return {"run_id": run_id, "status": run["status"]}
+        if run.get("cancel_requested"):
+            final = await cancel_run_in_worker(session, workspace_id=workspace_id, run_id=run_id)
+            return {"run_id": run_id, "status": final}
 
         mode_name = str(run["mode"]).upper()
         if mode_name != Mode.FAKE.value:
@@ -264,7 +270,7 @@ async def run_plan_job(
         }
 
         async with session.begin():
-            await store.flush(
+            final_status = await store.flush(
                 session,
                 final_status=outcome.status,
                 plan=plan_data,
@@ -274,7 +280,7 @@ async def run_plan_job(
                 failure=failure_data,
             )
 
-    return {"run_id": run_id, "status": outcome.status}
+    return {"run_id": run_id, "status": final_status}
 
 
 def default_handlers(

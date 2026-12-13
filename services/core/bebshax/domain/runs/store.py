@@ -124,9 +124,48 @@ class PostgresRunStore:
         usage: dict[str, Any] | None = None,
         degraded: bool | None = None,
         failure: dict[str, Any] | None = None,
-    ) -> None:
-        """Persist Run state, completed steps, and C-02 events atomically."""
-        values: dict[str, Any] = {"status": final_status, "version": Run.version + 1}
+    ) -> str:
+        """Persist Run state, completed steps, and C-02 events atomically under row lock."""
+        lock_stmt = (
+            select(Run.__table__)
+            .where(Run.workspace_id == self._workspace_id, Run.id == self._run_id)
+            .with_for_update()
+        )
+        locked_row = (await session.execute(lock_stmt)).mappings().one_or_none()
+        if locked_row is None:
+            return final_status
+
+        current_status = str(locked_row["status"])
+        if current_status in TERMINAL_STATES:
+            return current_status
+
+        effective_status = final_status
+        events_to_append = list(self._pending_events)
+        if bool(locked_row.get("cancel_requested")) and effective_status != "CANCELLED":
+            effective_status = "CANCELLED"
+            failure = None
+            events_to_append = [
+                ev
+                for ev in events_to_append
+                if ev[0] not in ("brief.published", "run.completed", "run.failed")
+                and not (
+                    ev[0] == "run.status_changed"
+                    and ev[2].get("to") in ("VERIFYING", "PUBLISHED")
+                )
+            ]
+            events_to_append.append(
+                (
+                    "run.status_changed",
+                    None,
+                    {"from": current_status, "to": "CANCELLED"},
+                    f"status:{current_status}->CANCELLED",
+                )
+            )
+            events_to_append.append(
+                ("run.cancelled", None, {"status": "CANCELLED"}, "run.terminal")
+            )
+
+        values: dict[str, Any] = {"status": effective_status, "version": Run.version + 1}
         if plan is not None:
             values["plan"] = plan
         if plan_version is not None:
@@ -156,7 +195,7 @@ class PostgresRunStore:
             ).on_conflict_do_nothing(index_elements=["run_id", "step_key"])
             await session.execute(step_stmt)
 
-        for type_, node, payload, dedupe_key in self._pending_events:
+        for type_, node, payload, dedupe_key in events_to_append:
             await append_run_event(
                 session,
                 workspace_id=self._workspace_id,
@@ -167,3 +206,52 @@ class PostgresRunStore:
                 payload=payload,
                 dedupe_key=dedupe_key,
             )
+        return effective_status
+
+
+async def cancel_run_in_worker(
+    session: AsyncSession,
+    *,
+    workspace_id: str,
+    run_id: str,
+) -> str:
+    """Transition an active Run to CANCELLED under row lock when worker observes cancellation."""
+    async with session.begin():
+        lock_stmt = (
+            select(Run.__table__)
+            .where(Run.workspace_id == workspace_id, Run.id == run_id)
+            .with_for_update()
+        )
+        locked_row = (await session.execute(lock_stmt)).mappings().one_or_none()
+        if locked_row is None:
+            return "NOT_FOUND"
+        prev_status = str(locked_row["status"])
+        if prev_status in TERMINAL_STATES:
+            return prev_status
+
+        await session.execute(
+            update(Run)
+            .where(Run.workspace_id == workspace_id, Run.id == run_id)
+            .values(status="CANCELLED", cancel_requested=True, version=Run.version + 1)
+        )
+        await append_run_event(
+            session,
+            workspace_id=workspace_id,
+            run_id=run_id,
+            mode=locked_row["mode"],
+            type_="run.status_changed",
+            node=None,
+            payload={"from": prev_status, "to": "CANCELLED"},
+            dedupe_key=f"status:{prev_status}->CANCELLED",
+        )
+        await append_run_event(
+            session,
+            workspace_id=workspace_id,
+            run_id=run_id,
+            mode=locked_row["mode"],
+            type_="run.cancelled",
+            node=None,
+            payload={"status": "CANCELLED"},
+            dedupe_key="run.terminal",
+        )
+    return "CANCELLED"

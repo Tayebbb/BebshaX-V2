@@ -16,6 +16,7 @@ from bebshax.data.models.runs import Run
 from bebshax.data.models.studies import Study
 
 from .approve import approve_run
+from .cancel import cancel_run
 from .events import open_run_event_stream
 from .schemas import RunApproveRequest, RunCreate, RunOut, RunSummaryPageOut
 from .service import create_run, get_run, list_study_runs, parse_idempotency_key
@@ -112,6 +113,32 @@ async def approve_run_route(
         idempotency_key=parsed_key,
         expected_version=expected_version,
         payload=payload,
+        queue=queue,
+    )
+    response.headers["ETag"] = etag
+    return run_out
+
+
+@router.post("/runs/{id}:cancel", response_model=RunOut, status_code=202)
+async def cancel_run_route(
+    id: str,
+    request: Request,
+    response: Response,
+    access: Annotated[WorkspaceAccess, Depends(_require_run_write)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+    if_match: Annotated[str | None, Header(alias="If-Match")] = None,
+) -> RunOut:
+    """Cancel an active Run or request cooperative cancellation."""
+    parsed_key = parse_idempotency_key(idempotency_key)
+    expected_version = parse_if_match(if_match)
+    queue = getattr(request.app.state, "queue", None)
+    run_out, etag = await cancel_run(
+        session,
+        access,
+        id,
+        idempotency_key=parsed_key,
+        expected_version=expected_version,
         queue=queue,
     )
     response.headers["ETag"] = etag
