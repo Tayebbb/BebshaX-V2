@@ -13,6 +13,7 @@ from bebshax.domain.runs.events import TERMINAL_STATES
 
 PLAN_JOB_KIND = "run.plan"
 EXECUTE_JOB_KIND = "run.execute"
+REPLAY_JOB_KIND = "run.replay"
 
 _PHASE_ELIGIBLE_STATUSES: dict[str, frozenset[str]] = {
     "plan": frozenset({"PLANNING"}),

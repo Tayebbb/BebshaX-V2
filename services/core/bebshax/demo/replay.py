@@ -107,6 +107,13 @@ def _final_status(events: Sequence[dict[str, Any]]) -> str:
     return str(last.get("payload", {}).get("status", "UNKNOWN"))
 
 
+def validate_replay_source(source_events: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Sort and validate that `source_events` is a complete, non-REPLAY recording."""
+    events = sorted(source_events, key=lambda e: e.get("seq", 0))
+    _check_source(events)
+    return events
+
+
 def build_replay(
     source_events: Sequence[dict[str, Any]],
     new_run_id: str,
@@ -116,8 +123,7 @@ def build_replay(
     """Clone a finished run's events as a new REPLAY run. Pure; touches no store."""
     if not new_run_id.startswith("run_"):
         raise ReplayError("new_run_id must be a run id (run_…)")
-    events = sorted(source_events, key=lambda e: e.get("seq", 0))
-    _check_source(events)
+    events = validate_replay_source(source_events)
     source_run_id = str(events[0]["run_id"])
     if new_run_id == source_run_id:
         raise ReplayError("a replay needs its own run id")

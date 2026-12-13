@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncIterator
+from datetime import datetime
 import json
+import math
 from typing import Any
 
 from fastapi import Request
@@ -36,6 +38,27 @@ def _cursor_error(field: str, issue: str, message: str) -> ApiError:
         message,
         details=[{"field": field, "issue": issue, "message": message}],
     )
+
+
+def parse_replay_speed(speed: str | None) -> float:
+    """Parse and validate optional positive finite SSE replay speed multiplier."""
+    if speed is None:
+        return 1.0
+    try:
+        value = float(speed)
+    except ValueError as exc:
+        raise _cursor_error(
+            "query.speed",
+            "speed_invalid",
+            "speed must be a positive finite number.",
+        ) from exc
+    if not math.isfinite(value) or value <= 0:
+        raise _cursor_error(
+            "query.speed",
+            "speed_invalid",
+            "speed must be a positive finite number.",
+        )
+    return value
 
 
 def resolve_stream_cursor(
@@ -131,6 +154,7 @@ async def open_run_event_stream(
     run_id: str,
     last_event_id: str | None,
     after_seq: str | None,
+    speed: str | None = None,
 ) -> StreamingResponse:
     """Validate cursor and return a resumable SSE StreamingResponse."""
     run_state = await fetch_run_stream_state(
@@ -138,6 +162,9 @@ async def open_run_event_stream(
     )
     if run_state is None:
         raise ApiError(404, "NOT_FOUND", "Resource was not found.")
+
+    replay_speed = parse_replay_speed(speed)
+    is_replay = str(run_state["mode"]) == "REPLAY"
 
     cursor = resolve_stream_cursor(
         run_id,
@@ -165,6 +192,7 @@ async def open_run_event_stream(
         last_sent_seq = cursor
         loop = asyncio.get_running_loop()
         last_emit_at = loop.time()
+        prev_event_ts: datetime | None = None
 
         try:
             while True:
@@ -180,6 +208,27 @@ async def open_run_event_stream(
                 )
 
                 for event in events:
+                    if is_replay:
+                        event_ts = datetime.fromisoformat(str(event["ts"]).replace("Z", "+00:00"))
+                        if prev_event_ts is not None:
+                            gap_s = max(0.0, (event_ts - prev_event_ts).total_seconds()) / replay_speed
+                            if gap_s > 0:
+                                deadline = loop.time() + gap_s
+                                while True:
+                                    if await request.is_disconnected():
+                                        return
+                                    now = loop.time()
+                                    remaining = deadline - now
+                                    if remaining <= 0:
+                                        break
+                                    elapsed = now - last_emit_at
+                                    if elapsed >= heartbeat_s:
+                                        last_emit_at = now
+                                        yield SSE_HEARTBEAT
+                                        continue
+                                    await asyncio.sleep(min(remaining, max(0.0, heartbeat_s - elapsed)))
+                        prev_event_ts = event_ts
+
                     last_sent_seq = int(event["seq"])
                     last_emit_at = loop.time()
                     yield format_sse_event(event)

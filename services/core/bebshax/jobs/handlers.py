@@ -15,10 +15,11 @@ from bebshax.agents.ports import FakePublishGate, MemoryStore
 from bebshax.agents.runner import ResearchRunner
 from bebshax.agents.runtime import Deps
 from bebshax.data.models.runs import Run
-from bebshax.domain.runs.dispatch import EXECUTE_JOB_KIND, PLAN_JOB_KIND
+from bebshax.domain.runs.dispatch import EXECUTE_JOB_KIND, PLAN_JOB_KIND, REPLAY_JOB_KIND
 from bebshax.domain.runs.store import PostgresRunStore, cancel_run_in_worker
 from bebshax.jobs.queue import Job
 from bebshax.jobs.run_execute import run_execute_job
+from bebshax.jobs.run_replay import run_replay_job
 from bebshax.llm import Budget, Gateway, GatewayConfig, Mode, Route, RunContext, Tier
 from bebshax.tools.fakes import FakeTools
 
@@ -301,4 +302,5 @@ def default_handlers(
     if session_factory is not None:
         handlers[PLAN_JOB_KIND] = partial(run_plan_job, session_factory=session_factory, dsn=dsn, queue=queue)
         handlers[EXECUTE_JOB_KIND] = partial(run_execute_job, session_factory=session_factory, dsn=dsn, queue=queue)
+        handlers[REPLAY_JOB_KIND] = partial(run_replay_job, session_factory=session_factory, queue=queue)
     return handlers

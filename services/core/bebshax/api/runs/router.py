@@ -18,6 +18,7 @@ from bebshax.data.models.studies import Study
 from .approve import approve_run
 from .cancel import cancel_run
 from .events import open_run_event_stream
+from .replay import replay_run
 from .schemas import RunApproveRequest, RunCreate, RunOut, RunSummaryPageOut
 from .service import create_run, get_run, list_study_runs, parse_idempotency_key
 
@@ -145,6 +146,29 @@ async def cancel_run_route(
     return run_out
 
 
+@router.post("/runs/{id}:replay", response_model=RunOut, status_code=201)
+async def replay_run_route(
+    id: str,
+    request: Request,
+    response: Response,
+    access: Annotated[WorkspaceAccess, Depends(_require_run_write)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+) -> RunOut:
+    """Create a queued REPLAY Run from a complete terminal recording."""
+    parsed_key = parse_idempotency_key(idempotency_key)
+    queue = getattr(request.app.state, "queue", None)
+    run_out, etag = await replay_run(
+        session,
+        access,
+        id,
+        idempotency_key=parsed_key,
+        queue=queue,
+    )
+    response.headers["ETag"] = etag
+    return run_out
+
+
 @router.get("/runs/{id}/events", status_code=200)
 async def stream_run_events_route(
     id: str,
@@ -153,6 +177,7 @@ async def stream_run_events_route(
     session: Annotated[AsyncSession, Depends(get_db_session)],
     last_event_id: Annotated[str | None, Header(alias="Last-Event-ID")] = None,
     after_seq: str | None = Query(default=None),
+    speed: str | None = Query(default=None),
 ) -> StreamingResponse:
     """Stream C-02 RunEvents over resumable Server-Sent Events (SSE)."""
     return await open_run_event_stream(
@@ -162,4 +187,5 @@ async def stream_run_events_route(
         run_id=id,
         last_event_id=last_event_id,
         after_seq=after_seq,
+        speed=speed,
     )
