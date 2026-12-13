@@ -33,18 +33,23 @@ ps: ## Show container status
 	$(COMPOSE) ps
 
 readyz: ## Poll /readyz until the API reports ready (up to 60s)
-	@echo "Waiting for http://localhost:$(API_PORT)/readyz ..."
-	@for i in $$(seq 1 30); do \
-		if curl -fsS http://localhost:$(API_PORT)/readyz >/dev/null 2>&1; then \
+	@port="$(API_PORT)"; \
+	if [ -f .env ]; then \
+		env_port=$$(grep -E '^API_PORT=' .env | tail -n 1 | cut -d= -f2- | tr -d '[:space:]"'\'''); \
+		if [ -n "$$env_port" ]; then port="$$env_port"; fi; \
+	fi; \
+	echo "Waiting for http://localhost:$$port/readyz ..."; \
+	for i in $$(seq 1 30); do \
+		if curl -fsS "http://localhost:$$port/readyz" >/dev/null 2>&1; then \
 			echo ""; \
-			curl -sS http://localhost:$(API_PORT)/readyz; \
+			curl -sS "http://localhost:$$port/readyz"; \
 			echo ""; \
 			exit 0; \
 		fi; \
 		sleep 2; \
 	done; \
 	echo "Timed out waiting for /readyz"; \
-	curl -sS http://localhost:$(API_PORT)/readyz || true; \
+	curl -sS "http://localhost:$$port/readyz" || true; \
 	echo ""; \
 	exit 1
 
@@ -52,4 +57,4 @@ test: ## Run core unit tests inside the core container image
 	$(COMPOSE) run --rm --no-deps -v "$(CURDIR):/app:ro" api pytest -o cache_dir=/tmp/pytest_cache services/core/tests/unit
 
 seed: ## Verify DB connectivity (demo seed hook; full seed lands in INF-09)
-	$(COMPOSE) exec -T postgres psql -U $${POSTGRES_USER:-bebshax} -d $${POSTGRES_DB:-bebshax} -c "SELECT current_database(), extversion AS pgvector FROM pg_extension WHERE extname = 'vector';"
+	$(COMPOSE) exec -T postgres sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -c "SELECT current_database(), extversion AS pgvector FROM pg_extension WHERE extname = '\''vector'\'';"'
