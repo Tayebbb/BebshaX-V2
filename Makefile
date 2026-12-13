@@ -4,7 +4,7 @@ SHELL := /usr/bin/env bash
 COMPOSE := docker compose
 PORT ?= 8000
 
-.PHONY: help env up down logs ps readyz test test-integration reset-db
+.PHONY: help env up down logs ps readyz test test-integration reset-db lint fmt typecheck imports contracts suites check e2e evals-smoke evals load demo-seed demo-replay
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -64,3 +64,51 @@ test-integration: env ## Run application and queue PostgreSQL integration tests 
 reset-db: ## Wipe the local Postgres volume and restart the database cleanly
 	$(COMPOSE) down -v
 	$(COMPOSE) up -d postgres
+
+# ---- CI checks you can run locally (INF-02/03); need `pip install -r infra/requirements.ci.txt` ----
+PY ?= python
+FMT_PATHS := services/core/bebshax/demo services/core/bebshax/jobs services/core/bebshax/obs e2e evals/harness \
+	services/core/tests/unit/demo services/core/tests/unit/jobs services/core/tests/unit/obs services/core/tests/integration infra
+E2E_BASE_URL ?= http://localhost:$(PORT)
+E2E_DATABASE_URL ?= postgresql://bebshax:bebshax_dev@localhost:5432/bebshax
+EVAL_MODE ?= FAKE
+
+lint: ## ruff lint (whole repo) + format check (Sazid-owned paths)
+	ruff check .
+	ruff format --check $(FMT_PATHS)
+
+fmt: ## Apply ruff format to Sazid-owned paths
+	ruff format $(FMT_PATHS)
+
+typecheck: ## mypy on jobs/obs/demo (blocking in CI)
+	cd services/core && mypy --config-file ../../mypy.ini -p bebshax.jobs -p bebshax.obs -p bebshax.demo
+
+imports: ## import-linter module boundaries (04 §2)
+	PYTHONPATH=services/core lint-imports
+
+contracts: ## Contract checks: fixture schema + semantic validation (INF-03)
+	$(PY) contracts/validate.py
+
+suites: ## EV-04 edge, EV-06 chaos, EV-07 security suites (in-process, FAKE)
+	$(PY) -m pytest -c e2e/pytest.ini e2e/edge e2e/chaos e2e/security
+
+check: lint typecheck imports contracts suites ## Everything CI runs without Docker
+	PYTHONPATH=services/core $(PY) -m pytest -q services/core/tests/unit
+
+e2e: ## INF-08 backend E2E against the running stack (make up first)
+	E2E_BASE_URL=$(E2E_BASE_URL) E2E_DATABASE_URL=$(E2E_DATABASE_URL) $(PY) -m pytest -c e2e/pytest.ini e2e/api
+
+evals-smoke: ## EV-01 eval smoke: 3 golden studies in FAKE, report in evals/reports
+	$(PY) evals/harness/run_evals.py --suite smoke
+
+evals: ## EV-01 all golden studies (EVAL_MODE=LIVE needs provider keys)
+	$(PY) evals/harness/run_evals.py --suite golden --mode $(EVAL_MODE)
+
+load: ## EV-05: 3 concurrent demo-size FAKE runs (add API_BASE=url for API read p95)
+	$(PY) e2e/load/run_load.py $(if $(API_BASE),--api-base $(API_BASE),)
+
+demo-seed: ## INF-09: record the Bangla demo study (FAKE) and build its labelled REPLAY under .demo/
+	$(PY) infra/scripts/demo_seed.py
+
+demo-replay: ## INF-09: REPLAY copy of a recording: make demo-replay SOURCE=path.jsonl RUN_ID=run_X
+	PYTHONPATH=services/core $(PY) -m bebshax.demo.replay $(SOURCE) --run-id $(RUN_ID) --out .demo/replays/$(RUN_ID).events.jsonl --badge .demo/replays/$(RUN_ID).badge.json

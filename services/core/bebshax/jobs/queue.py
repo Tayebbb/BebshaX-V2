@@ -1,4 +1,5 @@
 """Postgres job queue using SELECT ... FOR UPDATE SKIP LOCKED (INF-05)."""
+
 from __future__ import annotations
 
 import uuid

@@ -1,4 +1,5 @@
 """Unit tests for the minimal health/readiness service (INF-04)."""
+
 from __future__ import annotations
 
 from fastapi.testclient import TestClient

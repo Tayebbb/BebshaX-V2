@@ -1,0 +1,47 @@
+# EV-01 / EV-05 on demand: full golden set + 3 concurrent demo-size runs, FAKE only (no keys in CI).
+# Reports are uploaded as an artifact; commit a report to evals/reports only when you cite it.
+name: Evals (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      latency:
+        description: "Seconds of injected latency per FAKE model call (EV-05)"
+        default: "0.5"
+      api_base:
+        description: "Optional API base URL for the read-latency p95 (e.g. staging)"
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    env:
+      EVAL_REPORT_DIR: ${{ github.workspace }}/eval-reports
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            services/core/bebshax/llm/requirements.txt
+            evals/requirements.txt
+            infra/requirements.core.txt
+      - run: >
+          pip install -r services/core/bebshax/llm/requirements.txt -r evals/requirements.txt
+          -r infra/requirements.core.txt pytest
+      - name: EV-01 golden set (FAKE)
+        run: python evals/harness/run_evals.py --suite golden
+      - name: EV-05 load (FAKE + injected latency)
+        if: always()
+        run: >
+          python e2e/load/run_load.py --latency "${{ inputs.latency }}"
+          ${{ inputs.api_base != '' && format('--api-base {0}', inputs.api_base) || '' }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-reports-${{ github.sha }}
+          path: eval-reports
