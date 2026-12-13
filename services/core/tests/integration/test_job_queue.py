@@ -23,7 +23,9 @@ from psycopg_pool import AsyncConnectionPool
 
 from bebshax.jobs import (
     DEFAULT_JOB_KIND,
+    CancelCheck,
     Job,
+    JobCancelledError,
     JobQueue,
     JobWorker,
     apply_migrations,
@@ -277,7 +279,8 @@ def test_app_lifespan_auto_migrates_starts_worker_and_processes_job(monkeypatch)
     monkeypatch.setenv("BEBSHAX_MODE", "FAKE")
     monkeypatch.delenv("BEBSHAX_DISABLE_WORKER", raising=False)
 
-    # Start from a clean unmigrated DB and verify /readyz reports 503 before startup
+    # Start from a clean unmigrated DB (rolling back twice verifies idempotent rollback on unmigrated DB)
+    rollback_migrations(DATABASE_URL)
     rollback_migrations(DATABASE_URL)
     raw_app = create_app()
     client_no_lifespan = TestClient(raw_app)
@@ -327,3 +330,134 @@ def test_app_lifespan_auto_migrates_starts_worker_and_processes_job(monkeypatch)
         assert result is not None
         assert result["status"] == "PUBLISHED"
         assert result["mode"] == "FAKE"
+
+
+def test_enqueue_idempotency_key_and_run_id():
+    async def _run() -> None:
+        async with _clean_queue() as queue:
+            first = await queue.enqueue(
+                DEFAULT_JOB_KIND,
+                {"lang": "en", "seed": 1},
+                idempotency_key="req-study-001",
+                run_id="run_abc123",
+            )
+            second = await queue.enqueue(
+                DEFAULT_JOB_KIND,
+                {"lang": "bn", "seed": 99},
+                idempotency_key="req-study-001",
+                run_id="run_different",
+            )
+            assert second.id == first.id
+            assert second.idempotency_key == "req-study-001"
+            assert second.run_id == "run_abc123"
+            assert second.payload == {"lang": "en", "seed": 1}
+
+            # Nullable idempotency_key allows multiple distinct jobs without keys
+            a = await queue.enqueue(DEFAULT_JOB_KIND, {"n": 1}, run_id="run_no_key_1")
+            b = await queue.enqueue(DEFAULT_JOB_KIND, {"n": 2}, run_id="run_no_key_2")
+            assert a.id != b.id
+            assert a.idempotency_key is None and b.idempotency_key is None
+            assert a.run_id == "run_no_key_1" and b.run_id == "run_no_key_2"
+
+    asyncio.run(_run())
+
+
+def test_cancel_queued_and_running_jobs():
+    async def _run() -> None:
+        async with _clean_queue() as queue:
+            # 1. Queued job -> cancelled immediately and skipped by claim()
+            queued = await queue.enqueue("test.cancel", {"step": 0})
+            cancelled = await queue.cancel(queued.id)
+            assert cancelled is not None
+            assert cancelled.status == "cancelled"
+            assert cancelled.cancel_requested is True
+            assert await queue.claim() is None
+
+            # 2. Running job -> cancel flag checked between steps -> cancelled cleanly
+            running = await queue.enqueue("test.multistep", {"step": 0})
+            step1_started = asyncio.Event()
+            proceed_to_check = asyncio.Event()
+            steps_executed: list[str] = []
+
+            async def multistep_handler(job: Job, is_cancelled: CancelCheck) -> dict:
+                steps_executed.append("step1")
+                step1_started.set()
+                await proceed_to_check.wait()
+                if await is_cancelled():
+                    raise JobCancelledError("cancelled between step1 and step2")
+                steps_executed.append("step2")
+                return {"done": True}
+
+            worker = JobWorker(queue=queue, handlers={"test.multistep": multistep_handler})
+            worker_task = asyncio.create_task(worker.run_once())
+
+            await asyncio.wait_for(step1_started.wait(), timeout=5.0)
+            flagged = await queue.cancel(running.id)
+            assert flagged is not None
+            assert flagged.status == "running"
+            assert flagged.cancel_requested is True
+
+            proceed_to_check.set()
+            assert await asyncio.wait_for(worker_task, timeout=5.0) is True
+
+            final = await queue.get(running.id)
+            assert final is not None
+            assert final.status == "cancelled"
+            assert final.cancel_requested is True
+            assert final.locked_at is None
+            assert steps_executed == ["step1"]
+
+            # 3. Late cancel right before complete() cannot be overwritten by succeeded
+            racing = await queue.enqueue("test.race_cancel", {"step": 0})
+            claimed = await queue.claim()
+            assert claimed is not None and claimed.id == racing.id
+            await queue.cancel(racing.id)
+            assert await queue.complete(racing.id, {"ok": True}, attempt=claimed.attempts) is False
+            still_running = await queue.get(racing.id)
+            assert still_running is not None and still_running.status == "running"
+            assert await queue.mark_cancelled(racing.id, attempt=claimed.attempts) is True
+            cancelled_row = await queue.get(racing.id)
+            assert cancelled_row is not None and cancelled_row.status == "cancelled"
+
+            # 4. Cancelled running job on its final attempt whose lock expires recovers as cancelled, not failed
+            stale_cancelled = await queue.enqueue("test.stale_cancel", {"step": 0}, max_attempts=1)
+            claimed_stale = await queue.claim()
+            assert claimed_stale is not None and claimed_stale.id == stale_cancelled.id
+            await queue.cancel(stale_cancelled.id)
+            async with queue._pool.connection() as conn:
+                async with conn.cursor() as cur:
+                    await cur.execute(
+                        "UPDATE jobs SET locked_at = NOW() - INTERVAL '5 minutes' WHERE id = %s",
+                        (stale_cancelled.id,),
+                    )
+                await conn.commit()
+            requeued, failed = await queue.recover_stale_jobs(stale_after_s=60.0)
+            assert (requeued, failed) == (0, 0)
+            recovered = await queue.get(stale_cancelled.id)
+            assert recovered is not None
+            assert recovered.status == "cancelled"
+            assert recovered.locked_at is None
+
+    asyncio.run(_run())
+
+
+def test_healthz_returns_503_when_in_process_worker_stops(monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", DATABASE_URL)
+    monkeypatch.setenv("BEBSHAX_MODE", "FAKE")
+    monkeypatch.delenv("BEBSHAX_DISABLE_WORKER", raising=False)
+
+    app = create_app()
+    with TestClient(app) as client:
+        assert client.get("/healthz").status_code == 200
+        # Simulate unexpected worker task stop
+        assert app.state.worker is not None
+        assert app.state.worker._task is not None
+        app.state.worker._task.cancel()
+        deadline = time.monotonic() + 5.0
+        while time.monotonic() < deadline and app.state.worker.is_running:
+            time.sleep(0.05)
+
+        resp = client.get("/healthz")
+        assert resp.status_code == 503
+        assert resp.json()["status"] == "unhealthy"
+        assert resp.json()["worker"] in {"stopped", "crashed"}

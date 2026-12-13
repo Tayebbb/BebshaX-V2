@@ -93,21 +93,37 @@ def create_app() -> FastAPI:
     )
 
     @app.get("/healthz")
-    def healthz() -> dict[str, Any]:
+    def healthz() -> JSONResponse:
         worker: JobWorker | None = getattr(app.state, "worker", None)
+        dsn = os.environ.get("DATABASE_URL", "").strip()
+        healthy = True
         if _worker_disabled():
             worker_state = "disabled"
-        elif worker is not None and worker.is_running:
-            worker_state = "running"
-        else:
+        elif worker is not None:
+            if worker.is_running:
+                worker_state = "running"
+            elif worker.has_crashed:
+                worker_state = "crashed"
+                healthy = False
+            else:
+                worker_state = "stopped"
+                healthy = False
+        elif dsn:
             worker_state = "stopped"
-        return {
-            "status": "ok",
-            "service": "bebshax-backend",
-            "mode": os.environ.get("BEBSHAX_MODE", "FAKE"),
-            "worker": worker_state,
-            "ts": datetime.now(timezone.utc).isoformat(),
-        }
+            healthy = False
+        else:
+            worker_state = "not_configured"
+
+        return JSONResponse(
+            status_code=200 if healthy else 503,
+            content={
+                "status": "ok" if healthy else "unhealthy",
+                "service": "bebshax-backend",
+                "mode": os.environ.get("BEBSHAX_MODE", "FAKE"),
+                "worker": worker_state,
+                "ts": datetime.now(timezone.utc).isoformat(),
+            },
+        )
 
     @app.get("/readyz")
     def readyz() -> JSONResponse:
