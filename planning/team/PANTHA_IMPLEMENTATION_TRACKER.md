@@ -10,7 +10,7 @@ The tracker starts with **15 planned tasks across nine chunks, estimated at 108 
 |---|---|---|---:|---|
 | 1 | API contract | C-01 | 8 h | Implemented locally. Review and merge to main pending. |
 | 2 | Database foundation | BE-01 | 10 h | Baseline and vector revisions implemented on `codex/chunk-2-database-foundation`. Review, CI, and merge pending. |
-| 3 | Auth and study APIs | BE-02 → BE-03 | 12 h | Pending |
+| 3 | Auth and study APIs | BE-02 → BE-03 | 12 h | Merged to `main` on 13 Dec 2026. CI and staging smoke passed. Reviewer sign-off unverified. |
 | 4 | Run lifecycle and live events | BE-04 → BE-05 | 14 h | Pending |
 | 5 | Evidence retrieval | BE-06 | 12 h | Pending |
 | 6 | Brief publishing | BE-07 | 6 h | Pending |
@@ -77,22 +77,24 @@ from existing LangGraph unit tests. Sazid’s review, CI, and merge are pending.
 
 ## 3. Auth and study APIs
 
+BE-02 and BE-03 merged together in [PR #8](https://github.com/Tayebbb/BebshaX-V2/pull/8) on 13 Dec 2026 (Asia/Dhaka). The merge commit `bae29e6` passed [CI](https://github.com/Tayebbb/BebshaX-V2/actions/runs/49141843162), including PostgreSQL integration, migration, and contract checks, and [staging smoke](https://github.com/Tayebbb/BebshaX-V2/actions/runs/49141843167). The PR has no recorded review submissions. Source creation in shared environments remains gated on BE-06 ingestion as specified.
+
 ### BE-02 · Authentication and workspaces
 
 **P0 · 6 h · Needs BE-01 · Reviewer Sazid**
 
-- [ ] Implement Firebase token verification and `GET /v1/me`. Provision personal and DEMO workspaces.
-- [ ] Verify expired or tampered tokens return `401`, foreign workspace resources return `404`, and DEMO mutations return `403 READ_ONLY_WORKSPACE`.
-- [ ] BE-02 complete · PR and evidence: _add link_
+- [x] Implement Firebase token verification and `GET /v1/me`. Provision personal and DEMO workspaces.
+- [x] Verify expired or tampered tokens return `401`, foreign workspace resources return `404`, and DEMO mutations return `403 READ_ONLY_WORKSPACE`.
+- [ ] BE-02 complete · Sazid’s review sign-off unverified.
 
 ### BE-03 · Studies, scenarios, and sources
 
 **P0 · 6 h · Needs BE-02 · Reviewer Tayeb**  
 Sources: [Contracts and data](../06_CONTRACTS_AND_DATA.md) §3–4 and [evaluation cases](../08_EVALUATION_AND_DEMO.md).
 
-- [ ] Implement workspace-scoped CRUD with BR-5 and BR-9 validation and the `lang` and `persona_pack` fields.
-- [ ] Implement `If-Match` for edits and cursor pagination for lists. Verify the API behavior in E1, E5 (API portion), E6, and E7.
-- [ ] BE-03 complete · PR and evidence: _add link_
+- [x] Implement workspace-scoped CRUD with BR-5 and BR-9 validation and the `lang` and `persona_pack` fields.
+- [x] Implement `If-Match` for edits and cursor pagination for lists. Verify the API behavior in E1, E5 (API portion), E6, and E7.
+- [ ] BE-03 complete · Tayeb’s review sign-off unverified.
 
 ## 4. Run lifecycle and live events
 

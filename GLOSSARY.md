@@ -28,8 +28,14 @@ An indexed text span extracted from a **Source** with exact character offsets us
 _Avoid_: Snippet, passage, fragment, segment
 
 **Run**:
-A single execution of a **Study** in a chosen mode (`LIVE`, `LOCAL`, `FAKE`, or `REPLAY`) that progresses from planning through verification to a terminal outcome.
+A single execution of a **Study** in `LIVE`, `LOCAL`, or `FAKE` mode, or a **Replay** of a prior execution.
 _Avoid_: Job, execution, workflow, session
+
+**Active Run**:
+A **Run** in `PLANNING`, `AWAITING_APPROVAL`, `QUEUED`, `RUNNING`, or `VERIFYING`. A **Workspace** can have at most one **Active Run**.
+
+**Replay**:
+A new **Run** in `REPLAY` mode that plays back the complete recording of a prior `LIVE`, `LOCAL`, or `FAKE` **Run** that reached a terminal outcome. Its recording can include a failure or cancellation.
 
 **Research Plan**:
 The editable set of hypotheses, **Panel** size and facet criteria, questions, evidence queries, and sensitivity checks proposed for a **Run** before user approval.
