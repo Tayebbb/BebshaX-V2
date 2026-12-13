@@ -335,3 +335,37 @@ async def test_outbox_dispatch_retry_produces_one_job() -> None:
     jid2 = await ensure_dispatched(session, queue, dispatch_row)  # type: ignore[arg-type]
     assert jid1 == jid2
     assert len(queue.jobs) == 1
+
+
+@pytest.mark.asyncio
+async def test_run_plan_passes_pinned_sources_and_pack_version_to_runner(monkeypatch: pytest.MonkeyPatch) -> None:
+    run_row = _sample_run()
+    run_row["study_snapshot"]["ready_source_ids"] = ["src_1", "src_2"]
+    run_row["study_snapshot"]["pack"] = {"id": "pack_1", "slug": "bn_in_proxy", "version": 7}
+    session = _WorkerSession(run_row)
+    saver = InMemorySaver()
+    job = _make_job(run_row)
+
+    captured: list[dict[str, Any]] = []
+    orig_start = ResearchRunner.start
+
+    async def _spy_start(self: ResearchRunner, initial_state: dict[str, Any]) -> Any:
+        captured.append(initial_state)
+        return await orig_start(self, initial_state)
+
+    monkeypatch.setattr(ResearchRunner, "start", _spy_start)
+
+    result = await run_plan_job(
+        job,
+        session_factory=_SessionFactory(session),
+        checkpointer=saver,
+    )
+    assert result["status"] == "AWAITING_APPROVAL"
+    assert len(captured) == 1
+    initial_state = captured[0]
+    assert initial_state["ready_source_ids"] == ["src_1", "src_2"]
+    assert initial_state["pack"] == {"id": "pack_1", "slug": "bn_in_proxy", "version": 7}
+    assert initial_state["persona_pack_version"] == 7
+    assert initial_state["study"]["ready_source_ids"] == ["src_1", "src_2"]
+    assert initial_state["study"]["pack"] == {"id": "pack_1", "slug": "bn_in_proxy", "version": 7}
+    assert initial_state["study"]["persona_pack_version"] == 7

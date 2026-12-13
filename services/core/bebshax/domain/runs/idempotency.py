@@ -8,7 +8,7 @@ import json
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -49,6 +49,19 @@ def canonical_request_hash(
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
+def _is_postgresql_session(session: AsyncSession) -> bool:
+    bind = getattr(session, "bind", None)
+    if bind is None:
+        get_bind = getattr(session, "get_bind", None)
+        if callable(get_bind):
+            try:
+                bind = get_bind()
+            except Exception:
+                bind = None
+    dialect = getattr(bind, "dialect", None)
+    return getattr(dialect, "name", None) == "postgresql"
+
+
 async def lookup_idempotency(
     session: AsyncSession,
     *,
@@ -61,6 +74,11 @@ async def lookup_idempotency(
 ) -> IdempotencyHit | None:
     """Return a stored response if an unexpired matching key exists, or raise on conflict."""
     current = now or datetime.now(timezone.utc)
+    if _is_postgresql_session(session):
+        await session.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:lock_key, 0))"),
+            {"lock_key": f"idempotency:{workspace_id}:{key}"},
+        )
     stmt = select(ApiIdempotency.__table__).where(
         ApiIdempotency.workspace_id == workspace_id,
         ApiIdempotency.key == key,

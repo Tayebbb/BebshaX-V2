@@ -577,9 +577,11 @@ paths:
         Starts a new Run in the `PLANNING` phase for the target Study.
         Requires an `Idempotency-Key` UUID header (replayed within 24 hours).
         Rejects requests when the Workspace already has an active Run (`PLANNING`..`VERIFYING`) with
-        `409 ACTIVE_RUN_EXISTS`, when the Workspace is read-only (`403 READ_ONLY_WORKSPACE`), when the
-        policy guard refuses the Study domain (`422 POLICY_REFUSED`), or when rate limits are exceeded
-        (`429 RATE_LIMITED` with `Retry-After`).
+        `409 ACTIVE_RUN_EXISTS`, when an `Idempotency-Key` is reused with different operation, target,
+        or payload (`409 INVALID_STATE` with `details[].issue: key_reused`), when the Workspace is
+        read-only (`403 READ_ONLY_WORKSPACE`), when the policy guard refuses the Study domain
+        (`422 POLICY_REFUSED`), when rate limits are exceeded (`429 RATE_LIMITED` with `Retry-After`),
+        or when the requested execution mode or Study persona pack is unavailable (`503 UNAVAILABLE`).
       tags:
         - Runs
       parameters:
@@ -888,9 +890,10 @@ paths:
         Approves the Run's Research Plan (optionally edited by the user) and transitions the Run
         from `AWAITING_APPROVAL` to `QUEUED` for execution.
         Requires both `Idempotency-Key` and `If-Match` matching the Run's current `version`.
-        Returns `409 VERSION_CONFLICT` for stale `If-Match`, `409 INVALID_STATE` if the Run is not
-        in `AWAITING_APPROVAL`, and `422 VALIDATION_FAILED` if `plan` violates ResearchPlan schema
-        or cross-field invariants.
+        Returns `409 VERSION_CONFLICT` for stale `If-Match` or `plan_version`, `409 INVALID_STATE`
+        if the Run is in read-only `REPLAY` mode, is not in `AWAITING_APPROVAL`, or reuses an
+        `Idempotency-Key` with different operation, target, or payload (`details[].issue: key_reused`),
+        and `422 VALIDATION_FAILED` if `plan` violates ResearchPlan schema or cross-field invariants.
       tags:
         - Runs
       parameters:
@@ -979,8 +982,9 @@ paths:
         Requests cooperative cancellation of an active Run (`PLANNING`..`VERIFYING`), setting
         `cancel_requested: true` and halting execution at the next checkpoint.
         Requires both `Idempotency-Key` and `If-Match` matching the Run's current `version`.
-        Returns `409 VERSION_CONFLICT` for stale `If-Match` and `409 INVALID_STATE` if the Run is
-        already in a terminal state.
+        Returns `409 VERSION_CONFLICT` for stale `If-Match`, and `409 INVALID_STATE` if the Run is
+        in read-only `REPLAY` mode, is already in a terminal state, or reuses an `Idempotency-Key`
+        with different operation, target, or payload (`details[].issue: key_reused`).
       tags:
         - Runs
       parameters:
@@ -3562,9 +3566,21 @@ components:
               value:
                 error:
                   code: INVALID_STATE
-                  message: Operation is not allowed in the current state.
+                  message: Operation is not allowed in the current state (including read-only REPLAY Runs).
                   details: []
                   request_id: req_01JH8K2M4N6P8Q0R2S4T6V8W0U
+                  retry_after_s: null
+            idempotencyKeyReused:
+              summary: Idempotency-Key reused with different operation, target, or payload
+              value:
+                error:
+                  code: INVALID_STATE
+                  message: Idempotency-Key was already used for a different operation, target, or request payload.
+                  details:
+                    - field: header.idempotency-key
+                      issue: key_reused
+                      message: Idempotency-Key was already used for a different operation, target, or request payload.
+                  request_id: req_01JH8K2M4N6P8Q0R2S4T6V8W0V
                   retry_after_s: null
             activeRunExists:
               summary: Workspace already has an active Run

@@ -12,17 +12,11 @@ from bebshax.api.db import transaction
 from bebshax.api.errors import ApiError
 from bebshax.api.studies.service import format_etag
 from bebshax.api.workspaces import WorkspaceAccess
-from bebshax.data.models.runs import Run, RunDispatch, RunEvent
-from bebshax.domain.runs.events import append_run_event
-from bebshax.domain.runs.idempotency import (
-    IdempotencyConflictError,
-    canonical_request_hash,
-    lookup_idempotency,
-    store_idempotency,
-)
-from bebshax.domain.runs.snapshots import compute_node_states
-from bebshax.domain.runs.store import TERMINAL_STATES
+from bebshax.data.models.runs import Run, RunDispatch
+from bebshax.domain.runs.idempotency import canonical_request_hash, store_idempotency
+from bebshax.domain.runs.store import TERMINAL_STATES, cancel_run_record
 
+from .helpers import fetch_run_node_states, lookup_run_idempotency
 from .schemas import RunOut
 from .service import to_run_out
 
@@ -87,22 +81,14 @@ async def cancel_run(
     )
 
     async with transaction(session):
-        try:
-            hit = await lookup_idempotency(
-                session,
-                workspace_id=access.workspace_id,
-                key=idempotency_key,
-                operation=_CANCEL_RUN_OP,
-                target_id=run_id,
-                request_hash=req_hash,
-            )
-        except IdempotencyConflictError as exc:
-            raise ApiError(
-                409,
-                "INVALID_STATE",
-                str(exc),
-                details=[{"field": "header.idempotency-key", "issue": "key_reused", "message": str(exc)}],
-            ) from exc
+        hit = await lookup_run_idempotency(
+            session,
+            workspace_id=access.workspace_id,
+            key=idempotency_key,
+            operation=_CANCEL_RUN_OP,
+            target_id=run_id,
+            request_hash=req_hash,
+        )
 
         if hit is not None:
             return RunOut(**hit.body), hit.etag or format_etag(hit.body["version"])
@@ -139,53 +125,31 @@ async def cancel_run(
         else:
             direct_cancel = False
 
-        update_values: dict[str, Any] = {
-            "cancel_requested": True,
-            "version": Run.version + 1,
-        }
         if direct_cancel:
-            update_values["status"] = "CANCELLED"
-            if run_row.get("terminal_at") is None:
-                update_values["terminal_at"] = datetime.now(timezone.utc)
-
-        upd_stmt = (
-            update(Run)
-            .where(Run.workspace_id == access.workspace_id, Run.id == run_id)
-            .values(**update_values)
-            .returning(Run.__table__)
-        )
-        updated_run = dict((await session.execute(upd_stmt)).mappings().one())
-
-        if direct_cancel:
-            await append_run_event(
+            updated_run = await cancel_run_record(
                 session,
                 workspace_id=access.workspace_id,
                 run_id=run_id,
-                mode=updated_run["mode"],
-                type_="run.status_changed",
-                node=None,
-                payload={"from": prev_status, "to": "CANCELLED"},
-                dedupe_key=f"status:{prev_status}->CANCELLED",
+                mode=run_row["mode"],
+                prev_status=prev_status,
+                terminal_at_is_none=run_row.get("terminal_at") is None,
+                returning=True,
             )
-            await append_run_event(
-                session,
-                workspace_id=access.workspace_id,
-                run_id=run_id,
-                mode=updated_run["mode"],
-                type_="run.cancelled",
-                node=None,
-                payload={"status": "CANCELLED"},
-                dedupe_key="run.terminal",
+            assert updated_run is not None
+        else:
+            upd_stmt = (
+                update(Run)
+                .where(Run.workspace_id == access.workspace_id, Run.id == run_id)
+                .values(cancel_requested=True, version=Run.version + 1)
+                .returning(Run.__table__)
             )
-            updated_run["event_seq"] = int(updated_run["event_seq"]) + 2
+            updated_run = dict((await session.execute(upd_stmt)).mappings().one())
 
-        ev_stmt = (
-            select(RunEvent.node, RunEvent.type)
-            .where(RunEvent.workspace_id == access.workspace_id, RunEvent.run_id == run_id)
-            .order_by(RunEvent.seq.asc())
+        node_states = await fetch_run_node_states(
+            session,
+            workspace_id=access.workspace_id,
+            run_id=run_id,
         )
-        events = [dict(row) for row in (await session.execute(ev_stmt)).mappings().all()]
-        node_states = compute_node_states(events)
         run_out = to_run_out(updated_run, node_states=node_states)
         etag = format_etag(run_out.version)
 

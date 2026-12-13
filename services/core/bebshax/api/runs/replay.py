@@ -16,14 +16,10 @@ from bebshax.data.models.runs import ACTIVE_STATES, Run, RunEvent
 from bebshax.demo.replay import ReplayError, validate_replay_source
 from bebshax.domain.runs.dispatch import REPLAY_JOB_KIND, create_dispatch, ensure_dispatched
 from bebshax.domain.runs.events import TERMINAL_STATES, serialize_run_event
-from bebshax.domain.runs.idempotency import (
-    IdempotencyConflictError,
-    canonical_request_hash,
-    lookup_idempotency,
-    store_idempotency,
-)
+from bebshax.domain.runs.idempotency import canonical_request_hash, store_idempotency
 from bebshax.domain.runs.snapshots import default_node_states, default_usage
 
+from .helpers import lookup_run_idempotency
 from .schemas import RunOut
 from .service import to_run_out
 
@@ -44,22 +40,14 @@ async def replay_run(
     dispatch_row: dict[str, Any] | None = None
 
     async with transaction(session):
-        try:
-            hit = await lookup_idempotency(
-                session,
-                workspace_id=access.workspace_id,
-                key=idempotency_key,
-                operation=_REPLAY_RUN_OP,
-                target_id=source_run_id,
-                request_hash=req_hash,
-            )
-        except IdempotencyConflictError as exc:
-            raise ApiError(
-                409,
-                "INVALID_STATE",
-                str(exc),
-                details=[{"field": "header.idempotency-key", "issue": "key_reused", "message": str(exc)}],
-            ) from exc
+        hit = await lookup_run_idempotency(
+            session,
+            workspace_id=access.workspace_id,
+            key=idempotency_key,
+            operation=_REPLAY_RUN_OP,
+            target_id=source_run_id,
+            request_hash=req_hash,
+        )
 
         if hit is not None:
             return RunOut(**hit.body), hit.etag or format_etag(hit.body["version"])

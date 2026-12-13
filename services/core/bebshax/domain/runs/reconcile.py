@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bebshax.data.models.runs import Run
 from bebshax.domain.runs.events import TERMINAL_STATES, append_run_event
+from bebshax.domain.runs.store import cancel_run_record
 
 
 def _sanitize_failure_message(last_error: str | None) -> str:
@@ -48,37 +49,13 @@ async def reconcile_terminal_job(
     mode = str(locked_row["mode"])
 
     if job_status == "cancelled" or bool(locked_row.get("cancel_requested")):
-        cancel_values: dict[str, Any] = {
-            "status": "CANCELLED",
-            "cancel_requested": True,
-            "version": Run.version + 1,
-        }
-        if locked_row.get("terminal_at") is None:
-            cancel_values["terminal_at"] = datetime.now(timezone.utc)
-        await session.execute(
-            update(Run)
-            .where(Run.workspace_id == ws_id, Run.id == run_id)
-            .values(**cancel_values)
-        )
-        await append_run_event(
+        await cancel_run_record(
             session,
             workspace_id=ws_id,
             run_id=run_id,
             mode=mode,
-            type_="run.status_changed",
-            node=None,
-            payload={"from": prev_status, "to": "CANCELLED"},
-            dedupe_key=f"status:{prev_status}->CANCELLED",
-        )
-        await append_run_event(
-            session,
-            workspace_id=ws_id,
-            run_id=run_id,
-            mode=mode,
-            type_="run.cancelled",
-            node=None,
-            payload={"status": "CANCELLED"},
-            dedupe_key="run.terminal",
+            prev_status=prev_status,
+            terminal_at_is_none=locked_row.get("terminal_at") is None,
         )
         return "CANCELLED"
 

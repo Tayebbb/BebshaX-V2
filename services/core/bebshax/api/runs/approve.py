@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import select, update
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bebshax.api.db import transaction
@@ -12,18 +12,13 @@ from bebshax.api.errors import ApiError
 from bebshax.api.studies.service import format_etag
 from bebshax.api.validation import validation_error
 from bebshax.api.workspaces import WorkspaceAccess
-from bebshax.data.models.runs import Run, RunEvent
+from bebshax.data.models.runs import Run
 from bebshax.domain.runs.dispatch import EXECUTE_JOB_KIND, create_dispatch, ensure_dispatched
 from bebshax.domain.runs.events import append_run_event
-from bebshax.domain.runs.idempotency import (
-    IdempotencyConflictError,
-    canonical_request_hash,
-    lookup_idempotency,
-    store_idempotency,
-)
+from bebshax.domain.runs.idempotency import canonical_request_hash, store_idempotency
 from bebshax.domain.runs.plan_validation import estimate_plan, plans_equal, validate_research_plan
-from bebshax.domain.runs.snapshots import compute_node_states
 
+from .helpers import fetch_run_node_states, lookup_run_idempotency
 from .schemas import RunApproveRequest, RunOut
 from .service import to_run_out
 
@@ -51,22 +46,14 @@ async def approve_run(
     dispatch_row: dict[str, Any] | None = None
 
     async with transaction(session):
-        try:
-            hit = await lookup_idempotency(
-                session,
-                workspace_id=access.workspace_id,
-                key=idempotency_key,
-                operation=_APPROVE_RUN_OP,
-                target_id=run_id,
-                request_hash=req_hash,
-            )
-        except IdempotencyConflictError as exc:
-            raise ApiError(
-                409,
-                "INVALID_STATE",
-                str(exc),
-                details=[{"field": "header.idempotency-key", "issue": "key_reused", "message": str(exc)}],
-            ) from exc
+        hit = await lookup_run_idempotency(
+            session,
+            workspace_id=access.workspace_id,
+            key=idempotency_key,
+            operation=_APPROVE_RUN_OP,
+            target_id=run_id,
+            request_hash=req_hash,
+        )
 
         if hit is not None:
             return RunOut(**hit.body), hit.etag or format_etag(hit.body["version"])
@@ -153,13 +140,11 @@ async def approve_run(
             },
         )
 
-        ev_stmt = (
-            select(RunEvent.node, RunEvent.type)
-            .where(RunEvent.workspace_id == access.workspace_id, RunEvent.run_id == run_id)
-            .order_by(RunEvent.seq.asc())
+        node_states = await fetch_run_node_states(
+            session,
+            workspace_id=access.workspace_id,
+            run_id=run_id,
         )
-        events = [dict(row) for row in (await session.execute(ev_stmt)).mappings().all()]
-        node_states = compute_node_states(events)
         run_out = to_run_out(updated_run, node_states=node_states)
         etag = format_etag(run_out.version)
 

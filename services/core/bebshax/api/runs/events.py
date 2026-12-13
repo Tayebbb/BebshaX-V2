@@ -111,6 +111,26 @@ def resolve_stream_cursor(
     return cursor
 
 
+async def _fetch_poll_batch(
+    poll_session: AsyncSession,
+    *,
+    workspace_id: str,
+    run_id: str,
+    after_seq: int,
+) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
+    run_state = await fetch_run_stream_state(
+        poll_session, workspace_id=workspace_id, run_id=run_id
+    )
+    events = await fetch_run_events_after(
+        poll_session,
+        workspace_id=workspace_id,
+        run_id=run_id,
+        after_seq=after_seq,
+        limit=_BATCH_SIZE,
+    )
+    return run_state, events
+
+
 async def _poll_once(
     *,
     session: AsyncSession,
@@ -121,29 +141,13 @@ async def _poll_once(
 ) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
     if session_factory is not None:
         async with session_factory() as poll_session:
-            run_state = await fetch_run_stream_state(
-                poll_session, workspace_id=workspace_id, run_id=run_id
+            return await _fetch_poll_batch(
+                poll_session, workspace_id=workspace_id, run_id=run_id, after_seq=after_seq
             )
-            events = await fetch_run_events_after(
-                poll_session,
-                workspace_id=workspace_id,
-                run_id=run_id,
-                after_seq=after_seq,
-                limit=_BATCH_SIZE,
-            )
-            return run_state, events
 
-    run_state = await fetch_run_stream_state(
-        session, workspace_id=workspace_id, run_id=run_id
+    return await _fetch_poll_batch(
+        session, workspace_id=workspace_id, run_id=run_id, after_seq=after_seq
     )
-    events = await fetch_run_events_after(
-        session,
-        workspace_id=workspace_id,
-        run_id=run_id,
-        after_seq=after_seq,
-        limit=_BATCH_SIZE,
-    )
-    return run_state, events
 
 
 async def open_run_event_stream(

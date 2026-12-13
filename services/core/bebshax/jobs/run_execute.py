@@ -1,32 +1,28 @@
 """Worker handler for resuming and completing an approved Run (`run.execute`)."""
 from __future__ import annotations
 
-from typing import Any, Awaitable, Callable
+from typing import Any
 
 from langgraph.checkpoint.memory import InMemorySaver
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from bebshax.agents.fake_llm import FakeLLM
-from bebshax.agents.ports import InsufficientData, MemoryStore
+from bebshax.agents.ports import InsufficientData
 from bebshax.agents.runner import ResearchRunner
-from bebshax.agents.runtime import Deps
 from bebshax.data.models.runs import Run
 from bebshax.domain.runs.fake_publish import PostgresFakePublishGate
-from bebshax.domain.runs.store import PostgresRunStore, cancel_run_in_worker
+from bebshax.domain.runs.store import cancel_run_in_worker
 from bebshax.jobs.queue import Job
-from bebshax.llm import Budget, Gateway, GatewayConfig, Mode, Route, RunContext, Tier
-from bebshax.tools.fakes import FakeTools
-
-LeaseCheck = Callable[[], Awaitable[bool]]
-CancelCheck = Callable[[], Awaitable[bool]]
-
-
-def _build_fake_gateway(fake_llm: FakeLLM | None = None) -> Gateway:
-    cfg = GatewayConfig()
-    for tier in Tier:
-        cfg.routes[(Mode.FAKE, tier)] = [Route("fake", f"fake-{tier.value}")]
-    return Gateway(config=cfg, providers={"fake": (fake_llm or FakeLLM()).provider()})
+from bebshax.jobs.run_common import (
+    CancelCheck,
+    LeaseCheck,
+    build_initial_state,
+    build_queue_lease_check,
+    build_usage_dict,
+    build_worker_runtime,
+)
+from bebshax.llm import Mode
 
 
 async def run_execute_job(
@@ -73,42 +69,19 @@ async def run_execute_job(
         if mode_name != Mode.FAKE.value:
             raise ValueError(f"Only FAKE mode is supported by the job worker right now (got {mode_name!r})")
 
-        budget_cfg = run["budget"]
-        usage_cfg = run["usage"]
-        budget = Budget(
-            max_calls=int(budget_cfg["max_calls"]),
-            max_tokens=int(budget_cfg["max_tokens"]),
-            used_calls=int(usage_cfg.get("calls", 0)),
-            used_tokens=int(usage_cfg.get("tokens_in", 0)) + int(usage_cfg.get("tokens_out", 0)),
-        )
-        ctx = RunContext(run_id=run_id, mode=Mode.FAKE, budget=budget)
-        store = PostgresRunStore(
-            session,
-            workspace_id=workspace_id,
-            run_id=run_id,
-            mode=mode_name,
-            initial_status=run["status"],
-        )
-
-        async def _forward_gateway_event(type_: str, event_payload: dict[str, Any]) -> None:
-            await store.emit(run_id, type_, None, event_payload, f"{type_}:{sorted(event_payload.items())}")
-
-        ctx.on_event = _forward_gateway_event
-        mem_data = MemoryStore()
         gate = PostgresFakePublishGate(
             workspace_id=workspace_id,
             study_id=run["study_id"],
             run_id=run_id,
             insufficient_data_exc=InsufficientData,
         )
-        deps = Deps(
-            run_id=run_id,
+        ctx, store, deps = build_worker_runtime(
+            session,
+            run,
             workspace_id=workspace_id,
-            gateway=_build_fake_gateway(fake_llm),
-            llm_ctx=ctx,
-            tools=FakeTools(mem_data).registry(),
-            store=store,  # type: ignore[arg-type]
-            data=mem_data,
+            run_id=run_id,
+            mode_name=mode_name,
+            fake_llm=fake_llm,
             gate=gate,
         )
 
@@ -127,22 +100,7 @@ async def run_execute_job(
             # Previous attempt finished the graph in the checkpointer but lost lease before DB flush.
             # Re-drive from initial_state while PostgresRunStore reuses any persisted steps.
             fresh_runner = ResearchRunner(deps, InMemorySaver())
-            snap = run["study_snapshot"]
-            start_outcome = await fresh_runner.start(
-                {
-                    "mode": mode_name,
-                    "seed": int(run["seed"]),
-                    "lang": snap["lang"],
-                    "persona_pack": snap["persona_pack"],
-                    "study": {
-                        "title": snap["title"],
-                        "decision_question": snap["decision_question"],
-                        "context": snap.get("context") or "",
-                        "market": snap["market"],
-                        "scenarios": snap["scenarios"],
-                    },
-                }
-            )
+            start_outcome = await fresh_runner.start(build_initial_state(run, mode_name=mode_name))
             if start_outcome.interrupted:
                 return await fresh_runner.approve(plan=approve_plan, plan_version=approve_version)
             return start_outcome
@@ -162,18 +120,8 @@ async def run_execute_job(
             (p.get("failure") for t, _, p, _ in store.pending_events if t == "run.failed"),
             None,
         )
-        final_usage = {
-            "calls": ctx.budget.used_calls,
-            "tokens_in": ctx.budget.used_tokens,
-            "tokens_out": 0,
-            "est_cost_usd": 0.0,
-        }
-
-        effective_lease_check = lease_check
-        if effective_lease_check is None and queue is not None:
-            async def _queue_lease_check() -> bool:
-                return bool(await queue.refresh_lock(job.id, attempt=job.attempts))
-            effective_lease_check = _queue_lease_check
+        final_usage = build_usage_dict(ctx)
+        effective_lease_check = build_queue_lease_check(job, queue=queue, lease_check=lease_check)
 
         async with session.begin():
             final_status = await store.flush(

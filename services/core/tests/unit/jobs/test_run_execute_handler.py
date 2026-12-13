@@ -371,3 +371,45 @@ async def test_cumulative_budget_exhaustion_reaches_durable_budget_exceeded() ->
     assert len(terminal_events) == 1
     assert terminal_events[0]["payload"]["status"] == "BUDGET_EXCEEDED"
     assert terminal_events[0]["payload"]["failure"]["code"] == "BUDGET_EXCEEDED"
+
+
+@pytest.mark.asyncio
+async def test_run_execute_redrive_passes_pinned_sources_and_pack_version_to_runner(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from bebshax.agents.runner import ResearchRunner
+
+    row = _run_row()
+    row["status"] = "QUEUED"
+    row["plan_version"] = 1
+    row["study_snapshot"]["ready_source_ids"] = ["src_a", "src_b"]
+    row["study_snapshot"]["pack"] = {"id": "pack_9", "slug": "bn_in_proxy", "version": 4}
+    session = _ExecuteSession(row)
+    factory = _SessionFactory(session)
+    # Fresh empty checkpointer forces run_execute_job through the re-drive start() path.
+    saver = InMemorySaver()
+
+    captured: list[dict[str, Any]] = []
+    orig_start = ResearchRunner.start
+
+    async def _spy_start(self: ResearchRunner, initial_state: dict[str, Any]) -> Any:
+        captured.append(initial_state)
+        return await orig_start(self, initial_state)
+
+    monkeypatch.setattr(ResearchRunner, "start", _spy_start)
+
+    exec_job = _make_job(
+        "run.execute",
+        "run_exec01",
+        {"run_id": "run_exec01", "workspace_id": "ws_1", "mode": "FAKE", "plan_version": 1, "plan_edited": False},
+    )
+    exec_res = await run_execute_job(exec_job, session_factory=factory, checkpointer=saver)
+    assert exec_res["status"] == "PUBLISHED"
+    assert len(captured) == 1
+    initial_state = captured[0]
+    assert initial_state["ready_source_ids"] == ["src_a", "src_b"]
+    assert initial_state["pack"] == {"id": "pack_9", "slug": "bn_in_proxy", "version": 4}
+    assert initial_state["persona_pack_version"] == 4
+    assert initial_state["study"]["ready_source_ids"] == ["src_a", "src_b"]
+    assert initial_state["study"]["pack"] == {"id": "pack_9", "slug": "bn_in_proxy", "version": 4}
+    assert initial_state["study"]["persona_pack_version"] == 4

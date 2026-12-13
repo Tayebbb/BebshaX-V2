@@ -16,27 +16,22 @@ from bebshax.api.studies.mutations import lock_study_for_update
 from bebshax.api.studies.service import format_etag
 from bebshax.api.validation import validation_error
 from bebshax.api.workspaces import WorkspaceAccess
-from bebshax.data.models.runs import ACTIVE_STATES, Run, RunEvent
+from bebshax.data.models.runs import ACTIVE_STATES, Run
 from bebshax.data.models.sources import Source
 from bebshax.data.models.studies import Scenario
 from bebshax.domain import policy
 from bebshax.domain.runs.dispatch import PLAN_JOB_KIND, create_dispatch, ensure_dispatched
-from bebshax.domain.runs.idempotency import (
-    IdempotencyConflictError,
-    canonical_request_hash,
-    lookup_idempotency,
-    store_idempotency,
-)
+from bebshax.domain.runs.idempotency import canonical_request_hash, store_idempotency
 from bebshax.domain.runs.persona_packs import is_mode_available, resolve_persona_pack
 from bebshax.domain.runs.quota import UserRunRateLimitExceeded, enforce_user_run_quota
 from bebshax.domain.runs.snapshots import (
     build_study_snapshot,
-    compute_node_states,
     default_node_states,
     default_usage,
     resolve_budget,
 )
 
+from .helpers import fetch_run_node_states, lookup_run_idempotency
 from .schemas import RunBudget, RunCreate, RunFailure, RunOut, RunSummaryOut, RunSummaryPageOut, RunUsage
 
 _CREATE_RUN_OP = "POST /v1/studies/{id}/runs"
@@ -103,22 +98,14 @@ async def create_run(
     dispatch_row: dict[str, Any] | None = None
 
     async with transaction(session):
-        try:
-            hit = await lookup_idempotency(
-                session,
-                workspace_id=access.workspace_id,
-                key=idempotency_key,
-                operation=_CREATE_RUN_OP,
-                target_id=study_id,
-                request_hash=req_hash,
-            )
-        except IdempotencyConflictError as exc:
-            raise ApiError(
-                409,
-                "INVALID_STATE",
-                str(exc),
-                details=[{"field": "header.idempotency-key", "issue": "key_reused", "message": str(exc)}],
-            ) from exc
+        hit = await lookup_run_idempotency(
+            session,
+            workspace_id=access.workspace_id,
+            key=idempotency_key,
+            operation=_CREATE_RUN_OP,
+            target_id=study_id,
+            request_hash=req_hash,
+        )
 
         if hit is not None:
             return RunOut(**hit.body), hit.etag or format_etag(hit.body["version"])
@@ -289,12 +276,10 @@ async def get_run(
     if run_row is None:
         raise ApiError(404, "NOT_FOUND", "Resource not found.")
 
-    ev_stmt = (
-        select(RunEvent.node, RunEvent.type)
-        .where(RunEvent.workspace_id == access.workspace_id, RunEvent.run_id == run_id)
-        .order_by(RunEvent.seq.asc())
+    node_states = await fetch_run_node_states(
+        session,
+        workspace_id=access.workspace_id,
+        run_id=run_id,
     )
-    events = [dict(row) for row in (await session.execute(ev_stmt)).mappings().all()]
-    node_states = compute_node_states(events)
     run_out = to_run_out(run_row, node_states=node_states)
     return run_out, format_etag(run_out.version)
