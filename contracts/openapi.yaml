@@ -125,6 +125,8 @@ paths:
           $ref: "#/components/responses/UnauthorizedError"
         "404":
           $ref: "#/components/responses/NotFoundError"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntityError"
     post:
       operationId: createStudy
       summary: Create a Study with 1 to 3 Scenarios
@@ -2193,6 +2195,9 @@ components:
         - description
       additionalProperties: false
       properties:
+        id:
+          type: string
+          description: Optional client-supplied ID; accepted and ignored because Scenario IDs are server-generated (BR-9).
         label:
           type: string
           minLength: 1
@@ -2238,6 +2243,9 @@ components:
         - scenarios
       additionalProperties: false
       properties:
+        id:
+          type: string
+          description: Optional client-supplied ID; accepted and ignored because Study IDs are server-generated (BR-9).
         title:
           type: string
           minLength: 1

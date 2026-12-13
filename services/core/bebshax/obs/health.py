@@ -107,6 +107,7 @@ def create_app() -> FastAPI:
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=["ETag"],
     )
     register_api_error_handling(app)
     app.include_router(v1_router)
