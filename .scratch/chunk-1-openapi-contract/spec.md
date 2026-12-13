@@ -163,8 +163,8 @@ Defined `ErrorCode` enum (matching `06 §3`):
 | Method & Path | Summary | Auth | Responses |
 |---|---|---|---|
 | `GET /v1/about` | Service version, models, persona packs, attribution & disclaimer | Optional / public | `200 About` |
-| `GET /healthz` | Process liveness | None (`security: []`) | `200 HealthStatus` |
-| `GET /readyz` | Readiness (DB, persona pack manifest, migration head, worker heartbeat) | None (`security: []`) | `200 ReadyStatus`, `503 ErrorResponse` (`UNAVAILABLE`) |
+| `GET /healthz` | Process liveness and in-process worker state | None (`security: []`) | `200 HealthStatus`, `503 HealthStatus` |
+| `GET /readyz` | Readiness (DB connectivity and jobs migration version) | None (`security: []`) | `200 ReadyStatus`, `503 ReadyStatus` |
 
 ---
 
