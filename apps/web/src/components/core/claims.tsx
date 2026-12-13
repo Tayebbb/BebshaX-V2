@@ -118,7 +118,7 @@ function CitationDetail({ citation }: { citation: ResolvedCitation }) {
   )
 }
 
-export function CitationViewer({ citation, label }: { citation: ResolvedCitation; label?: string }) {
+export function CitationViewer({ citation, label, primary = false }: { citation: ResolvedCitation; label?: string; primary?: boolean }) {
   const { t } = useI18n()
   const kindLabel = citation.target_kind === 'CHUNK'
     ? t('core.citation.chunk')
@@ -128,7 +128,7 @@ export function CitationViewer({ citation, label }: { citation: ResolvedCitation
   return (
     <Dialog
       trigger={(
-        <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-6 border border-border bg-surface px-3 text-14 font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink">
+        <button type="button" className={`ledger-control inline-flex min-h-11 items-center gap-2 rounded-full border border-border px-4 text-14 font-semibold ${primary ? 'study-primary' : 'bg-surface text-ink'}`}>
           <BookOpen size={16} strokeWidth={1.5} aria-hidden="true" />
           {label ?? t('core.citation.open')}
         </button>

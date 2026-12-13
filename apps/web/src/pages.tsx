@@ -1,21 +1,16 @@
-import { ArrowDownRight, ArrowRight, Check, FileCheck2, Search, ShieldCheck } from 'lucide-react'
+import { ArrowDownRight, ArrowRight, Check, ChevronRight, FileCheck2, Search, ShieldCheck } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useI18n } from './hooks'
 import { MarketingShell } from './components/shell'
-import { Button, Chip } from './components/ui'
+import { Chip } from './components/ui'
 import { ClaimStamp } from './components/core'
+import { useSession } from './session/context'
 import type { ClaimDetail } from './api/contract'
 import type { Language } from './i18n'
 
-const exampleSources: Record<Language, string> = {
-  en: 'Fictional operating note. The counter holds reservations for 15 minutes before releasing them to walk-ins.',
-  bn: 'কাল্পনিক পরিচালনা নোট। বুকিংয়ের বাক্স পনেরো মিনিট অপেক্ষার পর অন্য ক্রেতার জন্য ছেড়ে দেওয়া হয়।',
-}
-
-function exampleClaim(language: Language): ClaimDetail {
+function exampleClaim(language: Language, text: string): ClaimDetail {
   const suffix = language === 'bn' ? 'DemoBN' : 'DemoEN'
-  const text = exampleSources[language]
   const length = [...text].length
   const createdAt = '2026-12-11T09:00:00.000Z'
   const chunkId = `chk_${suffix}` as const
@@ -84,7 +79,10 @@ function ScrollReveal({
 
 export function LandingPage() {
   const { t, language } = useI18n()
-  const claim = exampleClaim(language)
+  const visitor = useSession().status === 'signed-out'
+  const primaryLink = 'study-primary inline-flex items-center gap-2 px-5 text-14 font-semibold'
+  const secondaryLink = 'inline-flex min-h-11 items-center gap-1 text-14 font-semibold underline decoration-border underline-offset-4 hover:decoration-ink'
+  const claim = exampleClaim(language, t('landing.example.quote'))
   const steps = [
     { title: t('landing.step1'), body: t('landing.step1.body'), icon: Search },
     { title: t('landing.step2'), body: t('landing.step2.body'), icon: ShieldCheck },
@@ -95,39 +93,38 @@ export function LandingPage() {
   return (
     <MarketingShell>
       <div className="mx-auto max-w-1200 px-4 md:px-6">
-        <section aria-labelledby="landing-title" className="grid gap-10 border-b border-border py-12 md:grid-cols-12 md:items-center md:gap-8 md:py-16">
-            <div className="md:col-span-6 md:pr-4">
-              <h1 id="landing-title" className="max-w-[12ch] font-display text-36 font-bold leading-[1.08] tracking-[-0.04em] text-ink md:text-48">
-                {t('landing.title')}
+        <section aria-labelledby="landing-title" className="grid gap-8 border-b border-border py-10 md:grid-cols-12 md:items-center md:gap-8 lg:gap-12 lg:py-20">
+            <div className="min-w-0 md:col-span-7">
+              <h1 id="landing-title" className="marketing-title font-display text-36 font-semibold tracking-[-0.055em] md:text-48 lg:text-64">
+                {t('landing.titleLead')}{' '}<em>{t('landing.titleEmphasis')}</em>
               </h1>
-              <p className="mt-6 max-w-[58ch] font-ui text-18 leading-7 text-ink-2">
+              <p className="mt-5 max-w-[49ch] font-ui text-18 text-ink-2 md:mt-6">
                 {t('landing.body')}
               </p>
               <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
-                <Link to="/studies">
-                  <Button>{t('action.openWorkspace')}<ArrowRight className="ml-2" size={18} strokeWidth={1.5} /></Button>
-                </Link>
-                <Link className="inline-flex min-h-11 items-center gap-1 text-14 font-semibold text-ink underline underline-offset-4 decoration-border hover:decoration-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink" to="/about">
-                  {t('landing.methodLink')}<ArrowDownRight size={16} strokeWidth={1.5} aria-hidden="true" />
-                </Link>
+                {visitor ? <Link to="/about" className={primaryLink}>
+                  {t('landing.methodLink')}<ChevronRight size={17} strokeWidth={1.5} aria-hidden="true" /></Link> : <>
+                  <Link to="/studies" className={primaryLink}>{t('action.openWorkspace')}<ChevronRight size={17} strokeWidth={1.5} aria-hidden="true" /></Link>
+                  <Link className={secondaryLink} to="/about">
+                    {t('landing.methodLink')}<ArrowDownRight size={16} strokeWidth={1.5} aria-hidden="true" /></Link>
+                </>}
               </div>
-              <p className="mt-6 max-w-[55ch] border-t border-border pt-4 text-14 leading-6 text-ink-2">
+              <p className="mt-6 max-w-[49ch] border-t border-border pt-4 text-14 text-ink-2">
                 {t('landing.disclosure')}
               </p>
             </div>
 
-            <article aria-labelledby="landing-example-title" className="border border-border bg-surface p-5 md:col-span-6 md:p-6">
-              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
-                <div>
-                  <h2 id="landing-example-title" className="font-display text-22 font-semibold text-ink">{t('landing.example.title')}</h2>
-                  <p className="mt-2 text-12 leading-5 text-ink-2">{t('landing.example.study')}</p>
-                </div>
+            <article aria-labelledby="landing-example-title" className="marketing-proof min-w-0 rounded-[24px] border border-border bg-surface p-4 sm:p-6 md:col-span-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+                <bdi className="font-mono text-12 text-ink-2">{claim.id}</bdi>
                 <Chip tone="synthetic">{t('prototype.label')}</Chip>
               </div>
-              <p className="py-4 text-14 leading-6 text-ink-2">{t('landing.example.question')}</p>
-              <div className="border-y border-border py-4">
+              <h2 id="landing-example-title" className="mt-4 text-22 font-semibold">{t('landing.example.title')}</h2>
+              <p className="mt-2 text-12 text-ink-2">{t('landing.example.study')}</p>
+              <p className="py-4 text-14 text-ink-2">{t('landing.example.question')}</p>
+              <div className="marketing-proof-quote rounded-r-lg bg-bg p-4">
                 <p className="mb-3 text-12 font-semibold text-ink-2">{t('landing.example.claimLabel')}</p>
-                <blockquote className="font-display text-22 leading-8 text-ink">{claim.text}</blockquote>
+                <blockquote className="text-18 font-medium text-ink">{claim.text}</blockquote>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-3 py-4">
                 <div className="flex items-center gap-2 text-14 font-semibold text-evidence">
@@ -137,7 +134,6 @@ export function LandingPage() {
                 <p className="text-12 text-ink-2">{t('landing.example.source')}</p>
               </div>
               <ClaimStamp claim={claim} />
-              <p className="mt-3 text-12 leading-5 text-ink-2">{t('landing.example.explainer')}</p>
             </article>
         </section>
 
@@ -154,7 +150,7 @@ export function LandingPage() {
                 {steps.map((step, index) => {
                   const Icon = step.icon
                   return (
-                    <li key={step.title} className={`flex gap-4 py-5 ${index > 1 ? 'border-t border-border' : ''} ${index % 2 === 1 ? 'md:border-l md:pl-6' : 'md:pr-6'} ${index === 2 ? 'md:border-t' : ''}`}>
+                    <li key={step.title} className={`flex gap-4 py-5 ${index > 0 ? 'border-t border-border' : ''} ${index % 2 === 1 ? 'md:border-l md:pl-6' : 'md:pr-6'} ${index === 1 ? 'md:border-t-0' : ''}`}>
                       <Icon className="mt-1 shrink-0 text-ink-2" size={20} strokeWidth={1.5} aria-hidden="true" />
                       <div>
                         <h3 className="font-display text-22 font-semibold text-ink">{step.title}</h3>
@@ -180,7 +176,9 @@ export function LandingPage() {
 }
 
 export function AboutPage() {
-  const { t } = useI18n()
+  const { t, language } = useI18n()
+  const visitor = useSession().status === 'signed-out'
+  const stepNumber = new Intl.NumberFormat(language, { minimumIntegerDigits: 2, useGrouping: false })
   const types = [
     { name: t('about.type.evidence'), description: t('about.type.evidence.body'), tone: 'evidence' as const },
     { name: t('about.type.synthetic'), description: t('about.type.synthetic.body'), tone: 'synthetic' as const },
@@ -203,10 +201,14 @@ export function AboutPage() {
   return (
     <MarketingShell>
       <article className="mx-auto max-w-1200 px-4 md:px-6">
-        <header className="max-w-720 border-b border-border py-12 md:py-16">
-          <h1 className="max-w-[16ch] font-display text-36 font-bold leading-[1.1] tracking-[-0.04em] text-ink md:text-48">{t('about.title')}</h1>
-          <p className="mt-6 font-ui text-18 leading-8 text-ink-2">{t('about.body')}</p>
-          <p className="mt-6 border-t border-border pt-4 text-14 font-semibold leading-6 text-ink">{t('about.coreLimit')}</p>
+        <header className="grid items-end gap-6 border-b border-border py-10 md:grid-cols-12 md:py-16">
+          <div className="min-w-0 space-y-5 md:col-span-8">
+            <h1 className="marketing-title font-display text-36 font-semibold tracking-[-0.048em] md:text-48 lg:text-64">
+              {t('about.titleLead')}{' '}<em>{t('about.titleEmphasis')}</em>
+            </h1>
+            <p className="max-w-720 font-ui text-18 text-ink-2">{t('about.body')}</p>
+          </div>
+          <p className="marketing-reference rounded-b-[14px] bg-surface px-4 py-4 text-14 font-semibold text-ink md:col-span-4 md:p-5">{t('about.coreLimit')}</p>
         </header>
 
         <ScrollReveal className="marketing-reveal--stagger">
@@ -218,8 +220,8 @@ export function AboutPage() {
             <ol className="divide-y divide-border border-y border-border md:col-span-8">
               {steps.map((step, index) => (
                 <li key={step} className="grid grid-cols-[2.5rem_1fr] gap-3 py-4 md:grid-cols-[3rem_1fr] md:gap-5">
-                  <span className="font-mono text-12 tabular-nums text-ink-2" aria-label={`${t('about.stepLabel')} ${index + 1}`}>
-                    {String(index + 1).padStart(2, '0')}
+                  <span className="font-mono text-14 tabular-nums text-ink-2" aria-hidden="true">
+                    {stepNumber.format(index + 1)}
                   </span>
                   <p className="max-w-[66ch] text-16 leading-7 text-ink">{step}</p>
                 </li>
@@ -254,7 +256,8 @@ export function AboutPage() {
         </section>
 
         <div className="border-t border-border py-8">
-          <Link to="/studies"><Button>{t('action.openWorkspace')}<ArrowRight className="ml-2" size={18} strokeWidth={1.5} /></Button></Link>
+          <Link to={visitor ? '/' : '/studies'} className="study-primary inline-flex items-center gap-2 px-5 text-14 font-semibold">
+            {t(visitor ? 'nav.product' : 'action.openWorkspace')}<ChevronRight size={17} strokeWidth={1.5} aria-hidden="true" /></Link>
         </div>
       </article>
     </MarketingShell>

@@ -13,10 +13,11 @@ import { ToastProvider } from './components/core'
 import { useSession } from './session/context'
 import { StudiesPage } from './pages/studies'
 import { StudyFormPage } from './pages/study-form'
+import { RouteSkeleton } from './pages/route-skeleton'
 import './pages/study.css'
 
 function Protected({ children }: { children: ReactNode }) {
-  return <AppShell><RequireSession>{children}</RequireSession></AppShell>
+  return <AppShell><RequireSession loading={<RouteSkeleton />}>{children}</RequireSession></AppShell>
 }
 
 function ProtectedStudy({ children }: { children: ReactNode }) {
@@ -38,7 +39,7 @@ function RouteFrame() {
 let router: ReturnType<typeof createBrowserRouter> | undefined
 function appRouter() {
   return router ??= createBrowserRouter(createRoutesFromElements(
-    <Route element={<RouteFrame />}>
+    <Route element={<RouteFrame />} hydrateFallbackElement={<><IntegrationStatus /><AppShell><RouteSkeleton /></AppShell></>}>
       <Route path="/" element={<LandingPage />} />
       <Route path="/about" element={<AboutPage />} />
       {import.meta.env.DEV && <Route path="/_gallery" element={<Protected><ComponentGallery /></Protected>} />}

@@ -3,11 +3,12 @@ import { useClaimDetails, useGetBrief, useGetBriefMarkdown, useGetPanelStats } f
 import { isRunActive } from '../api/progress'
 import { EmptyState, IntervalDisplay, TextSkeleton } from '../components/core'
 import { RequestFailure } from '../components/integration'
-import { Button, Chip } from '../components/ui'
+import { Chip } from '../components/ui'
 import { useI18n } from '../hooks'
 import { BriefClaim } from './run-claims'
 import { isFinding, reading, runCard, unlinked, useRunRecord } from './run-context'
 import { RunLoading, RunTitle } from './run-layout'
+import { StudyPrimaryButton } from './study-layout'
 
 export function RunBrief() {
   const { t } = useI18n()
@@ -132,7 +133,7 @@ function BriefDownload() {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
   return <div className="space-y-2">
-    <Button variant="secondary" disabled={file.isFetching} onClick={() => void download()}>{t('research.export')}</Button>
+    <StudyPrimaryButton disabled={file.isFetching} onClick={() => void download()}>{t('research.export')}</StudyPrimaryButton>
     {file.error && <RequestFailure error={file.error} retry={() => void download()} />}
   </div>
 }

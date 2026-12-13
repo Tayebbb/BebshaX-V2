@@ -3,20 +3,21 @@
 @tailwind utilities;
 
 @font-face {
-  font-family: "Newsreader";
-  src: url("/fonts/newsreader-latin.woff2") format("woff2");
-  font-style: normal;
+  font-family: Geist;
+  src: url("/fonts/geist-latin.woff2") format("woff2");
   font-weight: 400 700;
   font-display: swap;
 }
 
 @font-face {
-  font-family: "Inter";
-  src: url("/fonts/inter-latin.woff2") format("woff2");
-  font-style: normal;
-  font-weight: 400 700;
+  font-family: "Instrument Serif";
+  src: url("/fonts/instrument-serif-italic-latin.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 400;
   font-display: swap;
 }
+
+
 
 @font-face {
   font-family: "Noto Serif Bengali";
@@ -59,36 +60,49 @@
 }
 
 :root {
-  --bg: #F6F2EA;
-  --surface: #FBF9F4;
-  --surface-2: #EDE7DA;
-  --ink: #1B1A17;
-  --ink-2: #4D4A43;
-  --border: #D9D1C0;
-  --evidence: #1F6B4F;
+  --bg: #F6F7F3;
+  --surface: #FFFFFF;
+  --surface-2: #EEF0EA;
+  --ink: #0E100D;
+  --ink-2: #4A4F47;
+  --border: rgb(10 11 13 / 0.10);
+  --border-strong: rgb(10 11 13 / 0.49);
+  --surface-3: #E6EAE3;
+  --focus: #08743D;
+  color-scheme: light;
+  --accent: #08743D;
+  --accent-ink: #FFFFFF;
+  --evidence: #086175;
   --synthetic: #8F4A06;
   --assumption: #4A5A78;
-  --alarm: #B3261E;
-  color-scheme: light;
-  font-family: Inter, "Hind Siliguri", sans-serif;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  --alarm: #A1231B;
 }
 
-:root[data-theme="dark"] {
-  --bg: #14130F;
-  --surface: #1C1B16;
-  --surface-2: #26241E;
-  --ink: #F1ECE0;
-  --ink-2: #B9B2A2;
-  --border: #3A372E;
-  --evidence: #5FCB9A;
+:root[data-theme="dark"], :root:not([data-theme]) {
+  --bg: #0A0B0D;
+  --surface: #111214;
+  --surface-2: #17191C;
+  --ink: #F2F3EF;
+  --ink-2: #A4A8A0;
+  --border: rgb(255 255 255 / 0.08);
+  --border-strong: rgb(255 255 255 / 0.40);
+  --surface-3: #1E2024;
+  --focus: #A6FFB4;
+  color-scheme: dark;
+  --accent: #A6FFB4;
+  --accent-ink: #06140A;
+  --evidence: #5CC8E0;
   --synthetic: #E8A24B;
   --assumption: #9FB1D6;
   --alarm: #FF8A80;
-  color-scheme: dark;
+}
+
+:root {
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --card-highlight: color-mix(in srgb, var(--ink) 5%, transparent);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
 }
 
 * {
@@ -99,6 +113,7 @@ html {
   min-width: 320px;
   background: var(--bg);
   scroll-behavior: smooth;
+  scroll-padding-top: 5rem;
 }
 
 body {
@@ -107,7 +122,7 @@ body {
   min-height: 100vh;
   background: var(--bg);
   color: var(--ink);
-  font-family: Inter, "Hind Siliguri", sans-serif;
+  font-family: Geist, "Hind Siliguri", sans-serif;
   font-size: 16px;
   line-height: 1.5;
 }
@@ -120,15 +135,113 @@ html[data-language="bn"] .font-ui {
 
 html[data-language="bn"] .font-display,
 html[data-language="bn"] .font-bn-editorial {
-  line-height: 1.6;
   font-family: "Noto Serif Bengali", serif;
 }
+
+html[data-language="bn"] .text-12 { line-height: 1.5; }
+html[data-language="bn"] .text-14 { line-height: 1.55; }
+html[data-language="bn"] :is(.text-16, .text-18) { line-height: 1.6; }
+html[data-language="bn"] .text-22 { line-height: 1.45; }
+html[data-language="bn"] .text-28 { line-height: 1.35; }
 
 button,
 input,
 select,
 textarea {
   font: inherit;
+}
+
+input::placeholder, textarea::placeholder {
+  color: var(--ink-2);
+  opacity: 1;
+}
+
+:root :is(a, button, summary, input, select, textarea, [role="menuitem"]):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.ledger-control, .study-primary {
+  transition: opacity 150ms var(--motion-ease), transform 150ms var(--motion-ease);
+}
+
+.study-primary {
+  min-height: 48px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.study-primary:hover { opacity: 0.92; }
+.study-primary:active { transform: translateY(1px); }
+.study-primary:disabled { opacity: 0.5; }
+
+.ledger-skeleton {
+  animation: skeleton-fade 700ms var(--motion-ease) 2 alternate;
+}
+
+@keyframes skeleton-fade {
+  from { opacity: 1; }
+  to { opacity: 0.68; }
+}
+
+.ledger-chip[data-tone="evidence"] { --stamp-ink: var(--evidence); }
+.ledger-chip[data-tone="synthetic"] { --stamp-ink: var(--synthetic); }
+.ledger-chip[data-tone="assumption"] { --stamp-ink: var(--assumption); }
+.ledger-chip[data-tone="alarm"] { --stamp-ink: var(--alarm); }
+
+.ledger-chip {
+  color: var(--stamp-ink);
+  border-color: color-mix(in srgb, var(--stamp-ink) 32%, transparent);
+  background: color-mix(in srgb, var(--stamp-ink) 12%, transparent);
+}
+
+.marketing-title {
+  max-width: 16ch;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+
+.marketing-title em {
+  font-family: "Instrument Serif", serif;
+  font-weight: 400;
+}
+
+html[data-language="bn"] .marketing-title {
+  max-width: 19ch;
+  line-height: 1.2;
+}
+
+html[data-language="bn"] .marketing-title em {
+  font-family: inherit;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.marketing-proof {
+  box-shadow: inset 0 1px var(--card-highlight);
+}
+
+.marketing-proof-quote {
+  border-inline-start: 2px solid var(--evidence);
+}
+
+.marketing-reference {
+  border-top: 2px solid var(--evidence);
+}
+
+.marketing-page {
+  animation: marketing-enter 400ms var(--motion-ease) both;
+}
+
+@keyframes marketing-enter {
+  from { opacity: 0.84; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 767px) {
+  .marketing-page, .ledger-skeleton { animation: none; }
 }
 
 button,
@@ -163,8 +276,8 @@ a,
 
 .marketing-reveal--stagger li {
   transition:
-    opacity 350ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 350ms cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 350ms var(--motion-ease),
+    transform 350ms var(--motion-ease);
 }
 
 .marketing-reveal--stagger[data-reveal="waiting"] li {
@@ -203,7 +316,10 @@ time,
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
   }
+
+  .marketing-page, .ledger-skeleton { animation: none; }
 
   .marketing-reveal--stagger li {
     opacity: 1 !important;

@@ -83,16 +83,18 @@ function WorkspaceStudies({ workspace, writable }: { workspace: Workspace; writa
           const next = session.me?.workspaces.find(item => item.id === event.target.value)
           if (next) session.selectWorkspace(next.id)
         }}>
-          {session.me?.workspaces.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+          {session.me?.workspaces.map(item => <option key={item.id} value={item.id}>
+            {session.mode === 'mock' ? t(item.kind === 'PERSONAL' ? 'workspace.mock.personal' : 'workspace.mock.demo') : item.name}
+          </option>)}
         </select>
       </label>
       {filtered && <Button variant="ghost" onClick={clear}>{t('study.clear')}</Button>}
     </div>
     <div aria-busy={query.isPending || query.isFetchingNextPage} className="space-y-4">
-      {query.isPending && <div role="status"><span className="sr-only">{t('studies.loading')}</span><StudyListSkeleton /></div>}
+      {query.isPending && <StudyListSkeleton />}
       {studies?.length === 0 && !query.error && <EmptyState title={t(filtered ? 'study.noMatches' : 'studies.empty')}
         description={t(filtered ? 'study.noMatchesHelp' : writable ? 'studies.emptyBody' : 'study.readHelp')}
-        action={!filtered && writable && <StudyPrimaryLink to="/studies/new">{t('action.newStudy')}</StudyPrimaryLink>} />}
+      />}
       {!!studies?.length && <ul className="study-card divide-y divide-border overflow-hidden rounded-[14px] border border-border bg-surface" aria-label={t('studies.title')}>
         {studies.map(study => <StudyRow key={study.id} study={study} writable={writable} />)}
       </ul>}

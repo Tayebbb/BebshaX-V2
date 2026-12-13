@@ -16,11 +16,10 @@ export function Button({
   return (
     <button
       className={cn(
-        'inline-flex min-h-11 items-center justify-center rounded-6 px-4 text-14 font-semibold transition-[transform,opacity,background-color,border-color] duration-150 ledger',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-bg',
+        'ledger-control inline-flex min-h-11 items-center justify-center rounded-full px-4 text-14 font-semibold',
         'active:translate-y-px disabled:pointer-events-none disabled:opacity-50',
-        variant === 'primary' && 'border border-ink bg-ink text-bg hover:opacity-90',
-        variant === 'secondary' && 'border border-border bg-surface text-ink hover:border-ink',
+        variant === 'primary' && 'study-primary',
+        variant === 'secondary' && 'border border-border bg-transparent text-ink hover:border-ink',
         variant === 'ghost' && 'border border-transparent bg-transparent text-ink hover:bg-surface-2',
         className,
       )}
@@ -39,13 +38,9 @@ export function Chip({
   className?: string
 }) {
   return (
-    <span
+    <span data-tone={tone}
       className={cn(
-        'inline-flex min-h-6 items-center rounded-full border px-3 text-12 font-semibold',
-        tone === 'evidence' && 'border-evidence/30 bg-evidence/12 text-evidence',
-        tone === 'synthetic' && 'border-synthetic/30 bg-synthetic/12 text-synthetic',
-        tone === 'assumption' && 'border-assumption/30 bg-assumption/12 text-assumption',
-        tone === 'alarm' && 'border-alarm/30 bg-alarm/12 text-alarm',
+        'ledger-chip inline-flex min-h-6 max-w-full items-center rounded-full border px-3 text-12 font-semibold',
         className,
       )}
     >
@@ -79,7 +74,7 @@ export function LanguageToggle() {
       aria-label={t('language.toggle')}
       onClick={() => setLanguage(language === 'en' ? 'bn' : 'en')}
     >
-      {language === 'en' ? 'EN' : 'বাং'}
+      {t(language === 'en' ? 'language.short.en' : 'language.short.bn')}
     </Button>
   )
 }

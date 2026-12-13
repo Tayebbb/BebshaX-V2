@@ -1,16 +1,18 @@
 import type { ReactNode } from 'react'
 import { useState } from 'react'
-import { Link, NavLink, Outlet, useParams } from 'react-router-dom'
+import { LockKeyhole } from 'lucide-react'
+import { NavLink, Outlet, useParams } from 'react-router-dom'
 import type { Run } from '../api/contract'
 import { useGetStudy } from '../api/hooks'
 import { useRunProgress } from '../api/progress'
-import { PermissionState, RunLifecycleBadge, RunTimelineSkeleton } from '../components/core'
+import { RunLifecycleBadge } from '../components/core'
 import { RequestFailure } from '../components/integration'
 import { Chip } from '../components/ui'
 import { useI18n } from '../hooks'
 import { useSession } from '../session/context'
-import { StudyHeader, studyLink } from './study-layout'
+import { StudyHeader, StudyPrimaryLink, studyLink } from './study-layout'
 import { missing, runIdSchema, useRunRecord, type RunContext } from './run-context'
+import { PageSkeleton, RouteSkeleton } from './route-skeleton'
 
 export function RunRoute() {
   const { runId } = useParams()
@@ -25,7 +27,7 @@ function RunContent({ id }: { id: Run['id'] }) {
   const progress = useRunProgress(id, { replay })
   if (progress.snapshot.error) return <RequestFailure error={progress.snapshot.error} retry={progress.retry} />
   const record = progress.snapshot.data
-  if (!record || !progress.view) return <RunLoading />
+  if (!record || !progress.view) return <RouteSkeleton />
   const path = `/runs/${id}`
   const nav = [[path, 'research.overview'], [`${path}/brief`, 'research.brief'], [`${path}/evidence`, 'research.evidence']] as const
   const context: RunContext = { ...progress, record, view: progress.view, replay, play: () => setReplay(true) }
@@ -34,7 +36,10 @@ function RunContent({ id }: { id: Run['id'] }) {
       {nav.map(([href, label]) => <NavLink key={href} to={href} end className={({ isActive }) =>
         `${studyLink} ${isActive ? 'run-current bg-surface-2' : 'text-ink-2'}`}>{t(label)}</NavLink>)}
     </nav>
-    {!canWrite(record.workspace_id) && <PermissionState title={t('study.readTitle')} description={t('research.readonly')} />}
+    {!canWrite(record.workspace_id) && <aside className="flex items-start gap-2 border-b border-border pb-3 text-14 text-ink-2">
+      <LockKeyhole size={16} strokeWidth={1.5} className="mt-0.5 shrink-0" aria-hidden="true" />
+      <p>{t('research.readonly')}</p>
+    </aside>}
     {progress.streamError && <RequestFailure error={progress.streamError} retry={progress.retry} retryLabel="action.reconnect" />}
     <Outlet context={context} />
   </div>
@@ -61,12 +66,11 @@ export function RunTitle({ surface, action }: { surface: 'overview' | 'brief' | 
 }
 
 export function RunLoading() {
-  const { t } = useI18n()
-  return <div role="status" aria-busy="true"><span className="sr-only">{t('run.loading')}</span><RunTimelineSkeleton /></div>
+  return <PageSkeleton layout="document" bodyOnly />
 }
 
 export function PublishedLink() {
   const { record } = useRunRecord()
   const { t } = useI18n()
-  return <Link className={`study-primary ${studyLink}`} to={`/runs/${record.id}/brief`}>{t('research.openBrief')}</Link>
+  return <StudyPrimaryLink to={`/runs/${record.id}/brief`}>{t('research.openBrief')}</StudyPrimaryLink>
 }

@@ -9,7 +9,7 @@ function Brand({ compact = false }: { compact?: boolean }) {
   const { t } = useI18n()
   return (
     <Link to="/" className="flex min-h-11 items-center gap-2 min-[400px]:gap-3" aria-label={t('brand.name')}>
-      <span className="grid h-8 w-8 place-items-center rounded-6 border border-ink font-display text-18 font-bold text-ink">ব</span>
+      <span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-lg border border-ink font-bn-ui text-18 font-bold text-ink">{t('brand.mark')}</span>
       <span className={compact ? 'hidden leading-none min-[360px]:block' : 'leading-none'}>
         <span className="block font-ui text-16 font-bold text-ink">{t('brand.name')}</span>
         <span className="hidden text-12 text-ink-2 sm:block">{t('brand.tagline')}</span>
@@ -20,6 +20,7 @@ function Brand({ compact = false }: { compact?: boolean }) {
 
 export function MarketingShell({ children }: { children: ReactNode }) {
   const { t } = useI18n()
+  const { pathname } = useLocation()
   const [open, setOpen] = useState(false)
 
   return (
@@ -33,7 +34,7 @@ export function MarketingShell({ children }: { children: ReactNode }) {
           <nav className="hidden items-center gap-1 lg:flex" aria-label={t('nav.product')}>
             <NavLink to="/" className="ledger min-h-11 rounded-6 px-3 py-3 text-14 text-ink hover:bg-surface-2">{t('nav.product')}</NavLink>
             <NavLink to="/about" className="ledger min-h-11 rounded-6 px-3 py-3 text-14 text-ink hover:bg-surface-2">{t('nav.method')}</NavLink>
-            <Link to="/studies" className="ml-2"><Button variant="secondary">{t('action.openWorkspace')}</Button></Link>
+            <Link to="/studies" className="ml-2 inline-flex min-h-11 items-center rounded-full border border-border px-4 text-14 font-semibold hover:border-ink">{t('action.openWorkspace')}</Link>
           </nav>
           <div className="flex items-center gap-1 lg:hidden">
             <ThemeToggle />
@@ -52,12 +53,12 @@ export function MarketingShell({ children }: { children: ReactNode }) {
           <nav id="marketing-menu" hidden={!open} className="border-t border-border px-4 py-2 lg:hidden" aria-label={t('nav.product')}>
             <NavLink to="/" onClick={() => setOpen(false)} className="block min-h-11 py-3 text-14">{t('nav.product')}</NavLink>
             <NavLink to="/about" onClick={() => setOpen(false)} className="block min-h-11 py-3 text-14">{t('nav.method')}</NavLink>
-            <Link to="/studies" onClick={() => setOpen(false)} className="block py-2"><Button variant="secondary" className="w-full">{t('action.openWorkspace')}</Button></Link>
+            <Link to="/studies" onClick={() => setOpen(false)} className="flex min-h-11 items-center text-14 font-semibold">{t('action.openWorkspace')}</Link>
             <AccountControl />
           </nav>
         )}
       </header>
-      <main id="marketing-content">{children}</main>
+      <main id="marketing-content" tabIndex={-1} key={pathname} className="marketing-page">{children}</main>
       <footer className="border-t border-border bg-surface">
         <div className="mx-auto flex max-w-1200 flex-col gap-3 px-4 py-6 text-12 text-ink-2 sm:flex-row sm:items-center sm:justify-between md:px-6">
           <p>{t('marketing.footer')}</p>
@@ -76,22 +77,27 @@ export function AppShell({ children }: { children: ReactNode }) {
   const location = useLocation()
   const { runId } = useParams()
   const [open, setOpen] = useState(false)
-  const pageLabel = location.pathname.startsWith('/studies') ? t('app.studies') : t('app.overview')
+  const studyRoute = location.pathname.startsWith('/studies')
+  const pageLabel = studyRoute ? t('app.studies') : t('app.runs')
 
   const navItems = [
     { label: t('app.studies'), to: '/studies', key: 'studies' },
     ...(runId ? [
       { label: t('app.runs'), to: `/runs/${runId}`, key: 'runs' },
-      { label: t('app.evidence'), to: `/runs/${runId}/evidence`, key: 'evidence' },
+      ...(studyRoute ? [{ label: t('app.evidence'), to: `/runs/${runId}/evidence`, key: 'evidence' }] : []),
     ] : []),
   ]
 
   return (
     <div className="min-h-svh bg-bg text-ink">
+      <a className="sr-only z-50 rounded-lg bg-surface px-4 py-3 text-14 font-semibold text-ink focus:not-sr-only focus:fixed focus:left-4 focus:top-4" href="#app-content">
+        {t('nav.skipToContent')}
+      </a>
       <header className="sticky top-0 z-40 border-b border-border bg-surface">
         <div className="flex h-16 items-center justify-between px-2 min-[400px]:px-4 md:px-6">
           <div className="flex items-center gap-1 min-[400px]:gap-3">
-            <Button variant="ghost" className="w-11 px-0 md:hidden" aria-label={t('nav.product')} onClick={() => setOpen(!open)}>
+            <Button variant="ghost" className="w-11 px-0 md:hidden" aria-label={t(open ? 'nav.closeMenu' : 'nav.menu')}
+              aria-expanded={open} aria-controls="workspace-navigation" onClick={() => setOpen(!open)}>
               {open ? <X size={20} strokeWidth={1.5} /> : <Menu size={20} strokeWidth={1.5} />}
             </Button>
             <Brand compact />
@@ -104,7 +110,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
       <div className="mx-auto flex max-w-1200">
-        <aside className={`${open ? 'flex' : 'hidden'} fixed inset-x-0 bottom-0 top-16 z-30 border-r border-border bg-surface px-4 py-4 md:sticky md:top-16 md:flex md:h-[calc(100svh-4rem)] md:w-52 md:shrink-0 md:flex-col md:px-3`}>
+        <aside id="workspace-navigation" className={`${open ? 'flex' : 'hidden'} fixed inset-x-0 bottom-0 top-16 z-30 border-r border-border bg-surface px-4 py-4 md:sticky md:top-16 md:flex md:h-[calc(100svh-4rem)] md:w-44 md:shrink-0 md:flex-col md:px-3 xl:w-52`}>
           <nav className="flex flex-1 flex-col gap-1" aria-label={t('app.studies')}>
             {navItems.map((item) => (
               <NavLink
@@ -120,7 +126,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             ))}
           </nav>
         </aside>
-        <main className="min-w-0 flex-1 px-4 py-6 md:px-8 md:py-8">
+        <main id="app-content" tabIndex={-1} className="min-w-0 flex-1 px-4 py-6 md:px-6 md:py-8 xl:px-8">
           <nav className="mb-6 flex items-center gap-2 text-12 text-ink-2" aria-label={t('breadcrumbs.workspace')}>
             <Link to="/studies" className="hover:text-ink">{t('breadcrumbs.workspace')}</Link>
             <span aria-hidden="true">/</span>

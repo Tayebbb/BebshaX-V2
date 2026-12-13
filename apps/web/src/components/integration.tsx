@@ -38,10 +38,11 @@ export function AccountControl({ leaveSignInToGuard = false }: { leaveSignInToGu
   </div>
 }
 
-export function RequireSession({ children }: { children: ReactNode }) {
+export function RequireSession({ children, loading }: { children: ReactNode; loading?: ReactNode }) {
   const { t } = useI18n()
   const session = useSession()
   if (session.status === 'ready' && session.workspace) return children
+  if (session.status === 'loading' && loading) return loading
   return <section className="space-y-3 rounded-6 border border-border bg-surface p-5">
     {session.status === 'loading' && <p role="status">{t('auth.loading')}</p>}
     {session.status === 'signed-out' && <p>{t('auth.required')}</p>}

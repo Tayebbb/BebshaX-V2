@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
 import { createTranslator, type Language } from './i18n'
 import { I18nContext, ThemeContext, type Theme } from './contexts'
 
@@ -24,14 +24,15 @@ export function AppProviders({ children }: { children: ReactNode }) {
     return localStorage.getItem('bebshax-language') === 'bn' ? 'bn' : 'en'
   })
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme
     localStorage.setItem('bebshax-theme', theme)
   }, [theme])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.lang = language
     document.documentElement.dataset.language = language
+    document.title = createTranslator(language)('app.documentTitle')
     localStorage.setItem('bebshax-language', language)
   }, [language])
 

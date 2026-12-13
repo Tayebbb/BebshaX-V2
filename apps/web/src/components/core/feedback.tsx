@@ -130,7 +130,7 @@ export function PermissionState({
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div aria-hidden="true" className={cn('animate-pulse rounded-6 bg-surface-2', className)} />
+  return <div aria-hidden="true" className={cn('ledger-skeleton rounded-lg bg-surface-2', className)} />
 }
 
 export function TextSkeleton({ lines = 3, className }: { lines?: number; className?: string }) {
@@ -146,13 +146,12 @@ export function TextSkeleton({ lines = 3, className }: { lines?: number; classNa
 export function StudyListSkeleton() {
   const { t } = useI18n()
   return (
-    <div role="status" className="space-y-3" aria-label={t('studies.loading')}>
-      <TextSkeleton lines={1} className="max-w-40" />
+    <div role="status" className="divide-y divide-border rounded-[14px] border border-border bg-surface p-4 sm:p-6" aria-label={t('studies.loading')}>
       {[0, 1, 2].map(row => (
-        <div key={row} className="grid grid-cols-1 gap-3 border-y border-border py-3 sm:grid-cols-[2fr_1fr_1fr]">
-          <TextSkeleton lines={2} />
-          <Skeleton className="h-4 w-3/4" />
-          <Skeleton className="h-4 w-1/2" />
+        <div key={row} aria-hidden="true" className="grid gap-4 px-4 py-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_minmax(175px,0.32fr)_auto]">
+          <TextSkeleton lines={3} />
+          <Skeleton className="h-6 w-24 rounded-full" />
+          <Skeleton className="h-11 w-28 rounded-full" />
         </div>
       ))}
     </div>

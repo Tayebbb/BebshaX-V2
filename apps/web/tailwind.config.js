@@ -17,8 +17,8 @@ export default {
         alarm: 'var(--alarm)',
       },
       fontFamily: {
-        ui: ['Inter', 'Hind Siliguri', 'sans-serif'],
-        display: ['Newsreader', 'Noto Serif Bengali', 'serif'],
+        ui: ['Geist', 'Hind Siliguri', 'sans-serif'],
+        display: ['Geist', 'Noto Serif Bengali', 'sans-serif'],
         'bn-ui': ['Hind Siliguri', 'sans-serif'],
         'bn-editorial': ['Noto Serif Bengali', 'serif'],
         mono: ['JetBrains Mono', 'monospace'],
@@ -32,6 +32,8 @@ export default {
         28: ['28px', '1.25'],
         36: ['36px', '1.15'],
         48: ['48px', '1.05'],
+        64: ['64px', '1.04'],
+        80: ['80px', '1.02'],
       },
       borderRadius: {
         6: '6px',

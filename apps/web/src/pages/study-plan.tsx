@@ -14,6 +14,7 @@ import { useI18n } from '../hooks'
 import type { MessageKey } from '../i18n'
 import { useSession } from '../session/context'
 import { useOnline } from '../session/network'
+import { PageSkeleton } from './route-skeleton'
 import { StudyHeader, StudyPermission, StudyPrimaryButton, studyCard, studyGrid, studyInput, studyLink } from './study-layout'
 
 const studyId = resourceId('std')
@@ -34,7 +35,7 @@ function StudyPlan({ id, runId }: { id: Study['id']; runId: Run['id'] }) {
   const actions = useRunActions()
   const { snapshot, view, streamError, retry } = useRunProgress(runId)
   if (snapshot.error) return <RequestFailure error={snapshot.error} retry={retry} />
-  if (!snapshot.data || !view) return <div role="status"><span className="sr-only">{t('run.loading')}</span><TextSkeleton lines={5} /></div>
+  if (!snapshot.data || !view) return <PageSkeleton layout="plan" />
   const record = snapshot.data
   if (record.study_id !== id) return <RequestFailure error={notFound()} />
   const writable = session.canWrite(record.workspace_id)

@@ -23,12 +23,14 @@ export function Verification({ claim }: { claim: Claim }) {
   </div>
 }
 
-export function CitationLinks({ citation, runId, sources = [] }: { citation: ResolvedCitation; runId: Claim['run_id']; sources?: Source[] }) {
+export function CitationLinks({ citation, runId, sources = [], primary = false }: {
+  citation: ResolvedCitation; runId: Claim['run_id']; sources?: Source[]; primary?: boolean
+}) {
   const { t } = useI18n()
   const href = citation.target_kind === 'CHUNK' && citation.target
     ? safeLink(sources.find(item => item.id === citation.target?.source_id)?.uri) : undefined
   return <div className="flex flex-wrap gap-2">
-    <CitationViewer citation={citation} />
+    <CitationViewer citation={citation} primary={primary} />
     {citation.target_kind === 'RESPONSE' && citation.target && <Link className={studyLink} to={`/runs/${runId}/personas/${citation.target.persona_id}`}>
       {t('research.persona')}<ArrowUpRight size={16} aria-hidden="true" /></Link>}
     {href && <a className={studyLink} href={href} target="_blank" rel="noopener noreferrer">

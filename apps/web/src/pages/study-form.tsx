@@ -6,7 +6,8 @@ import { resourceId, StudyCreateSchema, StudyPatchSchema, type Study, type Works
 import { apiError, asAppError } from '../api/errors'
 import { useCreateStudy, useGetStudy, useListRuns, usePatchStudy } from '../api/hooks'
 import { useRunActions } from '../api/run-actions'
-import { Dialog, SuccessState, TextSkeleton, useToast } from '../components/core'
+import { Dialog, SuccessState, useToast } from '../components/core'
+import { PageSkeleton } from './route-skeleton'
 import { RequestFailure } from '../components/integration'
 import { Button } from '../components/ui'
 import { useI18n } from '../hooks'
@@ -82,10 +83,9 @@ export function StudyFormPage({ edit = false }: { edit?: boolean }) {
 }
 
 function EditStudy({ id }: { id: Study['id'] }) {
-  const { t } = useI18n()
   const query = useGetStudy({ path: { id } })
   if (query.error) return <RequestFailure error={query.error} retry={() => void query.refetch()} />
-  if (!query.data) return <div role="status"><span className="sr-only">{t('studies.loading')}</span><TextSkeleton lines={5} /></div>
+  if (!query.data) return <PageSkeleton layout="form" />
   return <StudyForm study={query.data} workspaceId={query.data.workspace_id} />
 }
 
