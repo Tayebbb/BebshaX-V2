@@ -406,6 +406,18 @@ def test_cancel_queued_and_running_jobs():
             assert final.locked_at is None
             assert steps_executed == ["step1"]
 
+            # 3. Late cancel right before complete() cannot be overwritten by succeeded
+            racing = await queue.enqueue("test.race_cancel", {"step": 0})
+            claimed = await queue.claim()
+            assert claimed is not None and claimed.id == racing.id
+            await queue.cancel(racing.id)
+            assert await queue.complete(racing.id, {"ok": True}, attempt=claimed.attempts) is False
+            still_running = await queue.get(racing.id)
+            assert still_running is not None and still_running.status == "running"
+            assert await queue.mark_cancelled(racing.id, attempt=claimed.attempts) is True
+            cancelled_row = await queue.get(racing.id)
+            assert cancelled_row is not None and cancelled_row.status == "cancelled"
+
     asyncio.run(_run())
 
 

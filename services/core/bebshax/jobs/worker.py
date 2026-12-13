@@ -192,8 +192,12 @@ class JobWorker:
                 await self.queue.mark_cancelled(job.id, attempt=job.attempts)
                 logger.info("Job %s (kind=%s) cancelled before completion", job.id, job.kind)
             else:
-                await self.queue.complete(job.id, result=result, attempt=job.attempts)
-                logger.info("Job %s (kind=%s) succeeded", job.id, job.kind)
+                completed = await self.queue.complete(job.id, result=result, attempt=job.attempts)
+                if completed:
+                    logger.info("Job %s (kind=%s) succeeded", job.id, job.kind)
+                elif await is_cancelled():
+                    await self.queue.mark_cancelled(job.id, attempt=job.attempts)
+                    logger.info("Job %s (kind=%s) cancelled during completion", job.id, job.kind)
         finally:
             done.set()
             heartbeat_task.cancel()

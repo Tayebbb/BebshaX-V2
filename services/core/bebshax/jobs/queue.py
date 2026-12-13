@@ -258,6 +258,7 @@ class JobQueue:
                             locked_at = NULL,
                             updated_at = NOW()
                         WHERE id = %s AND status = 'running' AND attempts = %s
+                          AND cancel_requested = FALSE
                         """,
                         (encoded, job_id, attempt),
                     )
@@ -271,6 +272,7 @@ class JobQueue:
                             locked_at = NULL,
                             updated_at = NOW()
                         WHERE id = %s AND status = 'running'
+                          AND cancel_requested = FALSE
                         """,
                         (encoded, job_id),
                     )
