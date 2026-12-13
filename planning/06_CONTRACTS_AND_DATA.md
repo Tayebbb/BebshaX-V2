@@ -35,7 +35,7 @@ erDiagram
 ## 2. Entities, constraints and indexes
 
 Shared conventions:
-- IDs are server-generated UUIDv7 (BR-9).
+- Domain IDs are server-generated, type-prefixed sortable strings per [ADR 0001](../docs/adr/0001-prefixed-resource-ids.md).
 - Every table carries `created_at timestamptz`.
 - `workspace_id` is denormalized onto every run-scoped table. This lets authorization filter in a single predicate, and Postgres RLS can be added later.
 
@@ -46,11 +46,10 @@ Shared conventions:
 | `study` | `id`, `workspace_id`, `title` (≤120), `decision_question` (15–500), `context` (≤4000), `market` jsonb {region, age_min, age_max, occupation_keywords[]}, `version` int | idx(`workspace_id`, `created_at` desc); check age 18–95 (BR-8) |
 | `scenario` | `id`, `study_id`, `position` 1..3, `label`, `description` | unique(`study_id`, `position`); unique(`study_id`, lower(`label`)) (L17-5) |
 | `source` | `id`, `workspace_id`, `study_id`, `kind` URL\|FILE\|SEARCH, `uri`, `title`, `content_hash`, `status` PENDING\|READY\|FAILED, `bytes`, `fetched_at` | unique(`study_id`, `content_hash`) |
-| `source_chunk` | `id`, `source_id`, `workspace_id`, `ordinal`, `text`, `char_start`, `char_end`, `tsv` tsvector, `embedding` vector(D) | GIN(`tsv`); HNSW(`embedding` vector_cosine_ops); D is fixed at C-00 when the embedding model is chosen |
-| `run` | `id`, `study_id`, `workspace_id`, `mode` LIVE\|LOCAL\|FAKE\|REPLAY, `status` (§4), `seed`, `plan` jsonb, `plan_version`, `budget` jsonb, `usage` jsonb, `degraded` bool, `failure` jsonb, `cancel_requested` bool, `replayed_from_run_id`, `version` | idx(`study_id`, `created_at` desc); partial unique(`workspace_id`) WHERE status IN active states (1 active run per workspace) |
+| `source_chunk` | `id`, `source_id`, `workspace_id`, `ordinal`, `text`, `char_start`, `char_end`, `tsv` tsvector, `embedding` vector(D) | GIN(`tsv`); add the nullable embedding column and HNSW index in a follow-up revision when C-00 confirms D |
+| `run` | `id`, `study_id`, `workspace_id`, `mode` LIVE\|LOCAL\|FAKE\|REPLAY, `status` (§4), `seed`, `plan` jsonb, `plan_version`, `budget` jsonb, `usage` jsonb, `degraded` bool, `failure` jsonb, `cancel_requested` bool, `replayed_from_run_id`, `version`, `event_seq` bigint | idx(`study_id`, `created_at` desc); partial unique(`workspace_id`) WHERE status IN active states (1 active run per workspace) |
 | `run_step` | PK(`run_id`, `step_key`), `node`, `status`, `attempt`, `output` jsonb, `started_at`, `finished_at` | Idempotency anchor (04 §5) |
 | `run_event` | PK(`run_id`, `seq` bigint), `type`, `ts`, `payload` jsonb | `seq` is assigned in the inserting transaction from `run.event_seq` |
-| `job` | `id`, `kind`, `run_id`, `status`, `attempts`, `lease_until`, `idempotency_key`, `last_error` | unique(`idempotency_key`); idx(`status`, `lease_until`) |
 | `api_idempotency` | PK(`workspace_id`, `key`), `endpoint`, `response_status`, `response_body`, `expires_at` | TTL 24 h |
 | `persona_pack` | `id`, `version`, `dataset_revision`, `manifest` jsonb, `uri`, `active` | partial unique(`active`) WHERE active |
 | `panel_member` | PK(`run_id`, `persona_id`), `pack_id`, `rank`, `score`, `card` jsonb (an immutable snapshot with field provenance), `selection_meta` jsonb | — |
@@ -66,6 +65,7 @@ Shared conventions:
 ### Migrations
 
 - Alembic starts from a single fresh baseline (`0001_baseline`). None of the 36 legacy migrations carry over (01 §4).
+- INF-05 owns `jobs` and `jobs_schema_migrations` through its [SQL migration runner](../services/core/bebshax/jobs/migrate.py). Keep both tables outside the application models and Alembic's autogenerate scope. The queue has an internal UUID job ID and a nullable text `run_id` without a foreign key. Queue deduplication uses a globally unique job key, while API idempotency stores responses by workspace and key.
 - Every migration must be reversible and is tested up and down in CI (INF-02).
 - Migrations run as a Cloud Run Job built from the release image (lesson P8).
 
@@ -141,7 +141,7 @@ Error codes:
 | `POST /v1/runs/{id}/personas/{pid}/interviews` | Start a simulated interview (published runs only) | `{probe}` → 201 `Interview` | P1 |
 | `POST /v1/interviews/{iid}/turns` | Ask a question; synchronous reply | `{text}` → 200 `InterviewTurn` (SYNTHETIC) | P1 |
 | `GET /v1/about` | Method, limitations, dataset attribution | → `About` | P0 |
-| `GET /healthz` / `GET /readyz` | Liveness / readiness (DB, persona pack manifest, migration head) | — | P0 |
+| `GET /healthz` / `GET /readyz` | Liveness includes worker state. Readiness currently checks DB connectivity and the jobs migration version. Application readiness targets also include Alembic head and the persona pack manifest. | — | P0 |
 
 ### Example: `StudyCreate`
 

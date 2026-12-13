@@ -42,9 +42,9 @@ rules:
             - required: ["examples"]
 
   bebshax-error-envelope:
-    description: Every 4xx/5xx JSON response must return the standard { error } envelope.
+    description: Every 4xx/5xx JSON response outside operational probes must return the standard { error } envelope.
     severity: error
-    given: "$.paths.*[get,post,put,patch,delete].responses[?(@property >= '400' && @property < '600')].content['application/json'].schema"
+    given: "$.paths[?(@property !== '/healthz' && @property !== '/readyz')][get,post,put,patch,delete].responses[?(@property >= '400' && @property < '600')].content['application/json'].schema"
     then:
       field: properties.error
       function: truthy

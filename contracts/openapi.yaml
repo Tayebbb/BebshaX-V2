@@ -1651,33 +1651,47 @@ paths:
     get:
       operationId: getHealthz
       summary: Process liveness check
-      description: Unauthenticated liveness probe confirming the HTTP API process is responsive.
+      description: Unauthenticated probe reporting process liveness and the configured in-process worker's state.
       tags:
         - Health
       security: []
       responses:
         "200":
-          description: Process is alive.
+          description: The backend is healthy.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
               example:
                 status: ok
+                service: bebshax-backend
+                mode: FAKE
+                worker: running
+                ts: "2026-12-13T12:00:00Z"
+        "503":
+          description: The configured worker stopped or crashed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+              example:
+                status: unhealthy
+                service: bebshax-backend
+                mode: FAKE
+                worker: crashed
+                ts: "2026-12-13T12:00:00Z"
 
   /readyz:
     get:
       operationId: getReadyz
       summary: Dependency readiness check
-      description: |
-        Unauthenticated readiness probe verifying database connectivity, Persona Pack manifest
-        availability, Alembic migration head alignment, and recent worker heartbeat (< 60 s).
+      description: Unauthenticated readiness probe verifying database connectivity and the jobs SQL migration version.
       tags:
         - Health
       security: []
       responses:
         "200":
-          description: All required dependencies are ready to serve traffic.
+          description: The database is reachable and the jobs schema is current.
           content:
             application/json:
               schema:
@@ -1685,12 +1699,25 @@ paths:
               example:
                 status: ready
                 checks:
-                  database: ok
-                  persona_pack: ok
-                  migration_head: ok
-                  worker_heartbeat: ok
+                  database:
+                    ok: true
+                  migrations:
+                    ok: true
+                    version: 0002_jobs_idempotency_and_cancel
         "503":
-          $ref: "#/components/responses/UnavailableError"
+          description: The database or jobs schema is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadyStatus"
+              example:
+                status: not_ready
+                checks:
+                  database:
+                    ok: true
+                  migrations:
+                    ok: false
+                    error: migration 0002_jobs_idempotency_and_cancel not applied
 
 components:
   securitySchemes:
@@ -3311,34 +3338,50 @@ components:
       type: object
       required:
         - status
+        - service
+        - mode
+        - worker
+        - ts
       additionalProperties: false
       properties:
         status:
           type: string
           enum:
             - ok
-    ReadinessCheckState:
-      type: string
-      enum:
+            - unhealthy
+        service:
+          type: string
+        mode:
+          type: string
+        worker:
+          type: string
+          enum: [running, stopped, crashed, disabled, not_configured]
+        ts:
+          type: string
+          format: date-time
+    ReadinessCheck:
+      type: object
+      required:
         - ok
-        - fail
+      additionalProperties: false
+      properties:
+        ok:
+          type: boolean
+        version:
+          type: string
+        error:
+          type: string
     ReadyChecks:
       type: object
       required:
         - database
-        - persona_pack
-        - migration_head
-        - worker_heartbeat
+        - migrations
       additionalProperties: false
       properties:
         database:
-          $ref: "#/components/schemas/ReadinessCheckState"
-        persona_pack:
-          $ref: "#/components/schemas/ReadinessCheckState"
-        migration_head:
-          $ref: "#/components/schemas/ReadinessCheckState"
-        worker_heartbeat:
-          $ref: "#/components/schemas/ReadinessCheckState"
+          $ref: "#/components/schemas/ReadinessCheck"
+        migrations:
+          $ref: "#/components/schemas/ReadinessCheck"
     ReadyStatus:
       type: object
       required:
@@ -3350,6 +3393,7 @@ components:
           type: string
           enum:
             - ready
+            - not_ready
         checks:
           $ref: "#/components/schemas/ReadyChecks"
 
@@ -3517,19 +3561,4 @@ components:
               message: An unexpected internal error occurred.
               details: []
               request_id: req_01JH8K2M4N6P8Q0R2S4T6V8W05
-              retry_after_s: null
-    UnavailableError:
-      description: Service dependency is unavailable or unready.
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/ErrorResponse"
-          example:
-            error:
-              code: UNAVAILABLE
-              message: Required backend dependency is not ready.
-              details:
-                - field: worker_heartbeat
-                  issue: heartbeat_stale
-              request_id: req_01JH8K2M4N6P8Q0R2S4T6V8W06
               retry_after_s: null

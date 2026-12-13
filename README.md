@@ -17,7 +17,7 @@ See [`planning/HANDOFF.md`](planning/HANDOFF.md) for the full team brief, archit
 make up
 ```
 
-This creates `.env` from `.env.example` (if missing), builds the Python 3.12 backend image, starts `postgres:16` (with a named volume `pgdata`) and `backend` in `FAKE` mode (no LLM API keys required), and waits until `/readyz` returns `200`.
+This creates `.env` from `.env.example` (if missing), builds the Python 3.12 backend image, starts Postgres 16 with pgvector binaries (`pgvector/pgvector:pg16`, with a named volume `pgdata`) and `backend` in `FAKE` mode (no LLM API keys required), and waits until `/readyz` returns `200` for database connectivity and the jobs migrations.
 
 ### Verify
 
@@ -34,4 +34,5 @@ curl http://localhost:8000/readyz
 | `make down` | Stop containers (preserves `pgdata` volume) |
 | `make logs` | Tail container logs |
 | `make test` | Run the core unit test suite (`pytest`) inside the container |
+| `make test-integration` | Run the Postgres integration suite against the dedicated local `bebshax_test` database |
 | `make reset-db` | Drop the local Postgres volume and start a fresh database |
