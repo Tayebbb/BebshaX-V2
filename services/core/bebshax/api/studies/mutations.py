@@ -50,6 +50,35 @@ async def lock_study_for_update(repo: WorkspaceRepository, study_id: str) -> dic
     return study_row
 
 
+async def _lock_and_validate_study(
+    repo: WorkspaceRepository,
+    study_id: str,
+    *,
+    expected_version: int,
+    active_run_message: str,
+) -> tuple[dict[str, Any], bool, str | None]:
+    """Lock the Study row, validate version, and ensure no Run is active."""
+    study_row = await lock_study_for_update(repo, study_id)
+
+    if study_row["version"] != expected_version:
+        raise ApiError(
+            409,
+            "VERSION_CONFLICT",
+            f"Study version {expected_version} does not match current version {study_row['version']}.",
+        )
+
+    run_state = await repo.study_run_state(study_id)
+    if run_state is None:
+        raise ApiError(404, "NOT_FOUND", "Resource not found.")
+
+    has_runs = bool(run_state["has_runs"])
+    active_run_id = run_state["active_run_id"]
+    if active_run_id is not None:
+        raise ApiError(409, "INVALID_STATE", active_run_message)
+
+    return study_row, has_runs, active_run_id
+
+
 async def patch_study(
     session: AsyncSession,
     access: WorkspaceAccess,
@@ -64,27 +93,12 @@ async def patch_study(
 
     tx = session.begin_nested() if session.in_transaction() else session.begin()
     async with tx:
-        study_row = await lock_study_for_update(repo, study_id)
-
-        if study_row["version"] != expected_version:
-            raise ApiError(
-                409,
-                "VERSION_CONFLICT",
-                f"Study version {expected_version} does not match current version {study_row['version']}.",
-            )
-
-        run_state = await repo.study_run_state(study_id)
-        if run_state is None:
-            raise ApiError(404, "NOT_FOUND", "Resource not found.")
-
-        has_runs = bool(run_state["has_runs"])
-        active_run_id = run_state["active_run_id"]
-        if active_run_id is not None:
-            raise ApiError(
-                409,
-                "INVALID_STATE",
-                "Cannot modify a Study while a Run is active.",
-            )
+        study_row, has_runs, active_run_id = await _lock_and_validate_study(
+            repo,
+            study_id,
+            expected_version=expected_version,
+            active_run_message="Cannot modify a Study while a Run is active.",
+        )
         if has_runs and (_RUN_LOCKED_FIELDS & updatable_fields):
             raise ApiError(
                 409,
@@ -133,3 +147,29 @@ async def patch_study(
         has_runs=has_runs,
         active_run_id=active_run_id,
     )
+
+
+async def delete_study(
+    session: AsyncSession,
+    access: WorkspaceAccess,
+    study_id: str,
+    *,
+    expected_version: int,
+) -> None:
+    """Cascade-delete an inactive Study after acquiring its row lock and checking version."""
+    repo = access.repository(session)
+
+    tx = session.begin_nested() if session.in_transaction() else session.begin()
+    async with tx:
+        await _lock_and_validate_study(
+            repo,
+            study_id,
+            expected_version=expected_version,
+            active_run_message="Cannot delete a Study while a Run is active.",
+        )
+        deleted = await repo.delete(Study, id=study_id)
+        if not deleted:
+            raise ApiError(404, "NOT_FOUND", "Resource not found.")
+
+    if session.in_transaction():
+        await session.commit()

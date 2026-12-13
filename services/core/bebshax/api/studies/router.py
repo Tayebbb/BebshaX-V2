@@ -18,7 +18,7 @@ from bebshax.api.workspaces import (
 )
 from bebshax.data.models.studies import Study
 
-from .mutations import parse_if_match, patch_study
+from .mutations import delete_study, parse_if_match, patch_study
 from .schemas import StudyCreate, StudyOut, StudyPatch, StudySummaryPageOut
 from .service import create_study, format_etag, get_study, list_studies
 
@@ -75,6 +75,24 @@ async def create_study_route(
     return study
 
 
+@router.delete("/studies/{id}", status_code=204)
+async def delete_study_route(
+    id: str,
+    request: Request,
+    access: WorkspaceAccess = Depends(_require_study_write),
+    session: AsyncSession = Depends(get_db_session),
+) -> Response:
+    """Cascade-delete a Study after access, If-Match version, and Run-state checks."""
+    expected_version = parse_if_match(request.headers.get("If-Match"))
+    await delete_study(
+        session,
+        access,
+        id,
+        expected_version=expected_version,
+    )
+    return Response(status_code=204)
+
+
 @router.get("/studies/{id}", response_model=StudyOut, status_code=200)
 async def get_study_route(
     id: str,
@@ -86,6 +104,24 @@ async def get_study_route(
     study = await get_study(session, access, id)
     response.headers["ETag"] = format_etag(study.version)
     return study
+
+
+@router.delete("/studies/{id}", status_code=204)
+async def delete_study_route(
+    id: str,
+    request: Request,
+    access: WorkspaceAccess = Depends(_require_study_write),
+    session: AsyncSession = Depends(get_db_session),
+) -> Response:
+    """Cascade-delete a Study after access, If-Match version, and Run-state checks."""
+    expected_version = parse_if_match(request.headers.get("If-Match"))
+    await delete_study(
+        session,
+        access,
+        id,
+        expected_version=expected_version,
+    )
+    return Response(status_code=204)
 
 
 @router.patch("/studies/{id}", response_model=StudyOut, status_code=200)
@@ -121,3 +157,21 @@ async def patch_study_route(
     )
     response.headers["ETag"] = format_etag(study.version)
     return study
+
+
+@router.delete("/studies/{id}", status_code=204)
+async def delete_study_route(
+    id: str,
+    request: Request,
+    access: WorkspaceAccess = Depends(_require_study_write),
+    session: AsyncSession = Depends(get_db_session),
+) -> Response:
+    """Cascade-delete a Study after access, If-Match version, and Run-state checks."""
+    expected_version = parse_if_match(request.headers.get("If-Match"))
+    await delete_study(
+        session,
+        access,
+        id,
+        expected_version=expected_version,
+    )
+    return Response(status_code=204)
