@@ -55,6 +55,11 @@
   padding-bottom: max(12px, env(safe-area-inset-bottom));
 }
 
+/* Tab scrolling must leave a focused field above either the study or review bar. */
+html:has(.study-action-bar) {
+  scroll-padding-bottom: 9rem;
+}
+
 .run-root {
   --run-editorial: "Instrument Serif", "Noto Serif Bengali", serif;
 }

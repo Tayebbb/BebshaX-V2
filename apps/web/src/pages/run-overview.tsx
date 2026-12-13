@@ -61,7 +61,7 @@ function RunGraph({ run }: { run: Run }) {
     <p className="text-14 text-ink-2">{t('research.workflowHelp')}</p>
     <ol className="divide-y divide-border sm:sr-only">{stages.map(name =>
       <li className="py-2" key={name}><StageLabel name={name} state={run.node_states[name] ?? 'PENDING'} /></li>)}</ol>
-    <div aria-hidden="true" className="study-graph hidden h-[252px] sm:block">
+    <div aria-hidden="true" inert className="study-graph hidden h-[252px] sm:block">
       <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} fitView fitViewOptions={{ padding: 0.12, maxZoom: 1 }}
         nodesDraggable={false} nodesConnectable={false} nodesFocusable={false} edgesFocusable={false} elementsSelectable={false}
         panOnDrag={false} zoomOnScroll={false} zoomOnPinch={false} zoomOnDoubleClick={false} />

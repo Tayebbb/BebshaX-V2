@@ -79,7 +79,8 @@ function ScrollReveal({
 
 export function LandingPage() {
   const { t, language } = useI18n()
-  const visitor = useSession().status === 'signed-out'
+  const { status, mode } = useSession()
+  const visitor = status === 'signed-out'
   const primaryLink = 'study-primary inline-flex items-center gap-2 px-5 text-14 font-semibold'
   const secondaryLink = 'inline-flex min-h-11 items-center gap-1 text-14 font-semibold underline decoration-border underline-offset-4 hover:decoration-ink'
   const claim = exampleClaim(language, t('landing.example.quote'))
@@ -117,7 +118,7 @@ export function LandingPage() {
             <article aria-labelledby="landing-example-title" className="marketing-proof min-w-0 rounded-[24px] border border-border bg-surface p-4 sm:p-6 md:col-span-5">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
                 <bdi className="font-mono text-12 text-ink-2">{claim.id}</bdi>
-                <Chip tone="synthetic">{t('prototype.label')}</Chip>
+                <Chip tone="synthetic">{t(mode === 'mock' ? 'prototype.label' : 'landing.example.fictional')}</Chip>
               </div>
               <h2 id="landing-example-title" className="mt-4 text-22 font-semibold">{t('landing.example.title')}</h2>
               <p className="mt-2 text-12 text-ink-2">{t('landing.example.study')}</p>

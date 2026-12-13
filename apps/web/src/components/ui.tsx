@@ -67,14 +67,15 @@ export function ThemeToggle() {
 
 export function LanguageToggle() {
   const { language, setLanguage, t } = useI18n()
+  const label = t(language === 'en' ? 'language.short.en' : 'language.short.bn')
   return (
     <Button
       variant="ghost"
       className="min-w-11 px-1 font-ui min-[400px]:px-3"
-      aria-label={t('language.toggle')}
+      aria-label={`${label} · ${t('language.toggle')}`}
       onClick={() => setLanguage(language === 'en' ? 'bn' : 'en')}
     >
-      {t(language === 'en' ? 'language.short.en' : 'language.short.bn')}
+      {label}
     </Button>
   )
 }

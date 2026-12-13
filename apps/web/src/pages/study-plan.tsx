@@ -253,7 +253,7 @@ function PlanGraph() {
   return <figure className={`${studyCard} space-y-2`}>
     <figcaption className="text-18 font-semibold">{t('study.planFlow')}</figcaption>
     <ol className="sr-only">{graph.map(([id, label]) => <li key={id}>{t(label)}</li>)}</ol>
-    <div className="study-graph h-64 overflow-hidden" aria-hidden="true">
+    <div className="study-graph h-64 overflow-hidden" aria-hidden="true" inert>
       <ReactFlow nodes={nodes} edges={edges} fitView fitViewOptions={{ padding: 0.1, maxZoom: 1 }}
         defaultEdgeOptions={{ type: 'straight', markerEnd: { type: MarkerType.ArrowClosed, color: 'var(--ink-2)' } }}
         nodesDraggable={false} nodesConnectable={false} nodesFocusable={false} edgesFocusable={false}

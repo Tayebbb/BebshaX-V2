@@ -23,7 +23,7 @@ export function Tabs({
   onValueChange?: (value: string) => void
 }) {
   return (
-    <TabsPrimitive.Root value={value} defaultValue={defaultValue ?? tabs[0]?.value ?? ''} onValueChange={onValueChange} aria-label={label} className="space-y-4">
+    <TabsPrimitive.Root value={value} defaultValue={defaultValue ?? tabs[0]?.value ?? ''} onValueChange={onValueChange} className="space-y-4">
       <TabsPrimitive.List className="flex flex-wrap gap-1 border-b border-border" aria-label={label}>
         {tabs.map(tab => (
           <TabsPrimitive.Trigger

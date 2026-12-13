@@ -122,10 +122,10 @@ function StudyRow({ study, writable }: { study: StudySummary; writable: boolean 
   const destination = latest ? (planning ? `/studies/${study.id}/plan/${latest.id}` : `/runs/${latest.id}`) : editing
   return <li className="grid gap-4 p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_minmax(175px,0.32fr)_auto]">
     <div className="min-w-0 space-y-2">
-      <h2 className="break-words text-18 font-semibold">
+      <h2 lang={study.lang} className="break-words text-18 font-semibold">
         <Link className="inline-flex items-center gap-2 hover:underline" to={destination}>{study.title}<ChevronRight size={16} className="shrink-0" aria-hidden="true" /></Link>
       </h2>
-      <p className="break-words text-14 text-ink-2">{study.decision_question}</p>
+      <p lang={study.lang} className="break-words text-14 text-ink-2">{study.decision_question}</p>
       <div className="flex flex-wrap gap-x-3 gap-y-1 text-12 text-ink-2">
         <span>{t(`study.${study.lang}`)}</span>
         <time dateTime={study.updated_at}>{new Intl.DateTimeFormat(language, { dateStyle: 'medium' }).format(new Date(study.updated_at))}</time>

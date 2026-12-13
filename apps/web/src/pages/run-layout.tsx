@@ -59,7 +59,7 @@ export function RunTitle({ surface, action }: { surface: 'overview' | 'brief' | 
     </div>
     <StudyHeader title={t(`research.${surface}`)} description={t(`research.${surface}Help`)} action={action} />
     <div className="flex flex-wrap justify-between gap-2 text-14 text-ink-2">
-      {study.data && <p className="break-words">{study.data.title}</p>}
+      {study.data && <p lang={study.data.lang} className="break-words">{study.data.title}</p>}
       <p>{t('research.seed')} <bdi className="font-mono tabular-nums text-ink">{new Intl.NumberFormat(language, { useGrouping: false }).format(record.seed)}</bdi></p>
     </div>
   </header>

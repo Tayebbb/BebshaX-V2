@@ -8,9 +8,9 @@ import { AccountControl } from './integration'
 function Brand({ compact = false }: { compact?: boolean }) {
   const { t } = useI18n()
   return (
-    <Link to="/" className="flex min-h-11 items-center gap-2 min-[400px]:gap-3" aria-label={t('brand.name')}>
+    <Link to="/" className="flex min-h-11 items-center gap-2 min-[400px]:gap-3">
       <span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-lg border border-ink font-bn-ui text-18 font-bold text-ink">{t('brand.mark')}</span>
-      <span className={compact ? 'hidden leading-none min-[360px]:block' : 'leading-none'}>
+      <span className={compact ? 'sr-only leading-none min-[360px]:not-sr-only' : 'leading-none'}>
         <span className="block font-ui text-16 font-bold text-ink">{t('brand.name')}</span>
         <span className="hidden text-12 text-ink-2 sm:block">{t('brand.tagline')}</span>
       </span>
@@ -109,8 +109,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
-      <div className="mx-auto flex max-w-1200">
-        <aside id="workspace-navigation" className={`${open ? 'flex' : 'hidden'} fixed inset-x-0 bottom-0 top-16 z-30 border-r border-border bg-surface px-4 py-4 md:sticky md:top-16 md:flex md:h-[calc(100svh-4rem)] md:w-44 md:shrink-0 md:flex-col md:px-3 xl:w-52`}>
+      <div className="mx-auto flex max-w-1200 flex-col md:flex-row">
+        <aside id="workspace-navigation" className={`${open ? 'flex' : 'hidden'} border-b border-border bg-surface px-4 py-2 md:sticky md:top-16 md:flex md:h-[calc(100svh-4rem)] md:w-44 md:shrink-0 md:flex-col md:border-b-0 md:border-r md:px-3 md:py-4 xl:w-52`}>
           <nav className="flex flex-1 flex-col gap-1" aria-label={t('app.studies')}>
             {navItems.map((item) => (
               <NavLink

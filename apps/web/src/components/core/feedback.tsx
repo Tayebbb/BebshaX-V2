@@ -24,7 +24,8 @@ export function Dialog({
       <DialogPrimitive.Trigger asChild>{trigger}</DialogPrimitive.Trigger>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-ink/35" />
-        <DialogPrimitive.Content className="fixed left-1/2 top-1/2 z-50 max-h-[min(85svh,48rem)] w-[calc(100vw-2rem)] max-w-720 -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-10 border border-border bg-surface p-5 text-ink focus:outline-none sm:p-6">
+        <DialogPrimitive.Content {...(!description ? { 'aria-describedby': undefined } : {})}
+          className="fixed left-1/2 top-1/2 z-50 max-h-[min(85svh,48rem)] w-[calc(100vw-2rem)] max-w-720 -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-10 border border-border bg-surface p-5 text-ink focus:outline-none sm:p-6">
           <header className="space-y-2 border-b border-border pb-4 pr-11">
             <DialogPrimitive.Title className="font-display text-22 font-semibold">{title}</DialogPrimitive.Title>
             {description && <DialogPrimitive.Description className="text-14 text-ink-2">{description}</DialogPrimitive.Description>}
