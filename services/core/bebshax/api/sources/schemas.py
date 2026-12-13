@@ -2,12 +2,56 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
+from urllib.parse import urlsplit
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from bebshax.api.validation import strip_html_and_trim
 
 SourceKind = Literal["URL", "FILE", "SEARCH"]
 SourceStatus = Literal["PENDING", "READY", "FAILED"]
+
+
+class SourceUrlCreate(BaseModel):
+    """JSON payload for attaching a URL Source; client-supplied id is ignored (BR-9)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: Any = Field(default=None, exclude=True)
+    kind: Literal["URL"]
+    uri: str = Field(min_length=1, max_length=2048)
+    title: str | None = Field(default=None, min_length=1, max_length=300)
+
+    @field_validator("uri", mode="before")
+    @classmethod
+    def _trim_uri(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            return value.strip()
+        return value
+
+    @field_validator("uri")
+    @classmethod
+    def _validate_http_url(cls, value: str) -> str:
+        if any(ch.isspace() or ord(ch) < 32 for ch in value):
+            raise ValueError("URL must not contain whitespace or control characters.")
+        parsed = urlsplit(value)
+        if parsed.scheme.lower() not in {"http", "https"}:
+            raise ValueError("URL scheme must be http or https.")
+        if not parsed.netloc or not parsed.hostname:
+            raise ValueError("URL must include a valid host.")
+        try:
+            _ = parsed.port
+        except ValueError as exc:
+            raise ValueError("URL port is invalid.") from exc
+        return value
+
+    @field_validator("title", mode="before")
+    @classmethod
+    def _clean_title(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            return strip_html_and_trim(value)
+        return value
 
 
 class SourceOut(BaseModel):

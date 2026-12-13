@@ -373,11 +373,16 @@ paths:
       operationId: createStudySource
       summary: Add a URL Source or upload a file Source
       description: |
-        Attaches a primary evidence Source to a Study and queues asynchronous extraction/chunking (`status: PENDING`).
+        Attaches a primary evidence Source to a Study and durably persists a `PENDING` Source
+        alongside its ingestion request in a single transaction before returning `202`.
         Accepts either an `application/json` payload with `{ kind: "URL", uri, title? }` or a
         `multipart/form-data` upload (`file`, `title?`) up to 10 MB for `.pdf`, `.txt`, or `.md` files.
         Returns `413 PAYLOAD_TOO_LARGE` when an uploaded file exceeds 10 MB, `422 VALIDATION_FAILED` for
-        unsupported file types or malformed URLs, and `422 SOURCE_FETCH_BLOCKED` when a URL is blocked by SSRF or `robots.txt` rules.
+        unsupported file types, duplicate upload bytes within the Study, or malformed URLs, and
+        `503 UNAVAILABLE` when Source ingestion is disabled in the environment.
+        Asynchronous URL fetch-policy blocks (SSRF or `robots.txt`) and post-fetch duplicate-content
+        discoveries transition the new Source to `status: FAILED` with a safe `error_message` while
+        leaving any existing Source intact.
       tags:
         - Sources
       requestBody:
@@ -442,6 +447,8 @@ paths:
           $ref: "#/components/responses/PayloadTooLargeError"
         "422":
           $ref: "#/components/responses/UnprocessableEntityError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
     get:
       operationId: listStudySources
       summary: List Sources attached to a Study
@@ -3577,4 +3584,17 @@ components:
               message: An unexpected internal error occurred.
               details: []
               request_id: req_01JH8K2M4N6P8Q0R2S4T6V8W05
+              retry_after_s: null
+    ServiceUnavailableError:
+      description: Service or feature is currently disabled or unavailable (`UNAVAILABLE`).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error:
+              code: UNAVAILABLE
+              message: Source ingestion is currently disabled.
+              details: []
+              request_id: req_01JH8K2M4N6P8Q0R2S4T6V8W06
               retry_after_s: null

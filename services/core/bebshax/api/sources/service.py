@@ -1,18 +1,89 @@
-"""Persistence services for listing Sources."""
+"""Persistence services for Sources and Source Chunks."""
 from __future__ import annotations
 
 from datetime import datetime
+from urllib.parse import urlsplit
 
 from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bebshax.api.errors import ApiError
 from bebshax.api.pagination import encode_cursor
+from bebshax.api.validation import strip_html_and_trim
 from bebshax.api.workspaces import WorkspaceAccess
-from bebshax.data.models.sources import Source, SourceChunk
+from bebshax.data.models.sources import Source, SourceChunk, SourceIngestionRequest
 from bebshax.data.models.studies import Study
 
-from .schemas import SourceChunkOut, SourceOut, SourcePageOut
+from .schemas import SourceChunkOut, SourceOut, SourcePageOut, SourceUrlCreate
+
+SOURCE_INGEST_JOB_KIND = "source.ingest"
+
+
+def derive_url_title(uri: str) -> str:
+    """Derive a safe plain-text fallback title (1..300 chars) from a validated HTTP(S) URL."""
+    parsed = urlsplit(uri)
+    path = parsed.path.rstrip("/")
+    raw = f"{parsed.netloc}{path}" if path else parsed.netloc
+    cleaned = strip_html_and_trim(raw)[:300].strip()
+    return cleaned or "Untitled URL Source"
+
+
+async def create_url_source(
+    session: AsyncSession,
+    access: WorkspaceAccess,
+    study_id: str,
+    payload: SourceUrlCreate,
+) -> SourceOut:
+    """Persist a PENDING URL Source and its durable BE-06 ingestion request in one transaction."""
+    repo = access.repository(session)
+    resolved_title = payload.title if payload.title is not None else derive_url_title(payload.uri)
+    tx = session.begin_nested() if session.in_transaction() else session.begin()
+    async with tx:
+        study_row = await repo.get(Study, id=study_id)
+        if study_row is None:
+            raise ApiError(404, "NOT_FOUND", "Resource not found.")
+
+        source_row = await repo.add(
+            Source,
+            study_id=study_id,
+            kind="URL",
+            uri=payload.uri,
+            title=resolved_title,
+            status="PENDING",
+        )
+        source_id = source_row["id"]
+        await repo.add(
+            SourceIngestionRequest,
+            source_id=source_id,
+            job_kind=SOURCE_INGEST_JOB_KIND,
+            idempotency_key=f"source-ingest:{source_id}",
+            status="PENDING",
+            payload={
+                "source_id": source_id,
+                "study_id": study_id,
+                "workspace_id": access.workspace_id,
+                "kind": "URL",
+                "uri": payload.uri,
+            },
+        )
+
+    if session.in_transaction():
+        await session.commit()
+
+    return SourceOut(
+        id=source_row["id"],
+        study_id=source_row["study_id"],
+        workspace_id=source_row["workspace_id"],
+        kind=source_row["kind"],
+        uri=source_row["uri"],
+        title=source_row["title"],
+        content_hash=source_row["content_hash"],
+        status=source_row["status"],
+        bytes=source_row["bytes"],
+        error_message=source_row["error_message"],
+        fetched_at=source_row["fetched_at"],
+        created_at=source_row["created_at"],
+    )
 
 
 async def list_study_sources(

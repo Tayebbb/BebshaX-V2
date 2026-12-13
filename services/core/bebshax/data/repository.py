@@ -11,7 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .models import (
     ApiIdempotency, Brief, Citation, Claim, Contradiction, ModelCall, PanelMember,
-    PanelResponse, PanelStat, Run, RunEvent, RunStep, Scenario, Source, SourceChunk, Study,
+    PanelResponse, PanelStat, Run, RunEvent, RunStep, Scenario, Source, SourceChunk,
+    SourceIngestionRequest, Study,
 )
 from .models.runs import ACTIVE_STATES
 
@@ -19,7 +20,8 @@ _TABLES = {
     model: model.__table__
     for model in (
         ApiIdempotency, Brief, Citation, Claim, Contradiction, ModelCall, PanelMember,
-        PanelResponse, PanelStat, Run, RunEvent, RunStep, Scenario, Source, SourceChunk, Study,
+        PanelResponse, PanelStat, Run, RunEvent, RunStep, Scenario, Source, SourceChunk,
+        SourceIngestionRequest, Study,
     )
 }
 
