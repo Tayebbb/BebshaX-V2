@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Coroutine
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,8 +15,8 @@ from .access import WorkspaceAccess, resolve_resource_workspace, resolve_workspa
 
 async def require_workspace_read(
     ws: str,
-    identity: VerifiedIdentity = Depends(require_identity),
-    session: AsyncSession = Depends(get_db_session),
+    identity: Annotated[VerifiedIdentity, Depends(require_identity)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> WorkspaceAccess:
     """Authorize read access to the path's `{ws}` Workspace."""
     return await resolve_workspace_access(session, identity, ws, writable=False)
@@ -24,8 +24,8 @@ async def require_workspace_read(
 
 async def require_workspace_write(
     ws: str,
-    identity: VerifiedIdentity = Depends(require_identity),
-    session: AsyncSession = Depends(get_db_session),
+    identity: Annotated[VerifiedIdentity, Depends(require_identity)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> WorkspaceAccess:
     """Authorize write access to the path's `{ws}` Workspace."""
     return await resolve_workspace_access(session, identity, ws, writable=True)
@@ -45,8 +45,8 @@ def require_resource_access(
 
     async def _dependency(
         request: Request,
-        identity: VerifiedIdentity = Depends(require_identity),
-        session: AsyncSession = Depends(get_db_session),
+        identity: Annotated[VerifiedIdentity, Depends(require_identity)],
+        session: Annotated[AsyncSession, Depends(get_db_session)],
     ) -> WorkspaceAccess:
         resource_id = request.path_params[id_param]
         filters = ()

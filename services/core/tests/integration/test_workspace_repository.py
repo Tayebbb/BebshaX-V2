@@ -1,6 +1,7 @@
 """Exercise Workspace persistence through the public repository interface."""
 
 import asyncio
+from uuid import uuid4
 
 import pytest
 from sqlalchemy import insert, text
@@ -13,7 +14,13 @@ STUDY = {"title": "Pricing Study", "decision_question": "Which price should we l
 
 
 async def _create_workspace(session, *, name):
-    return await session.scalar(insert(Workspace).values(kind="DEMO", name=name).returning(Workspace.id))
+    uid = uuid4().hex
+    user_id = await session.scalar(
+        insert(User).values(firebase_uid=f"uid-{uid}", email=f"{uid}@example.com", display_name=name).returning(User.id)
+    )
+    return await session.scalar(
+        insert(Workspace).values(kind="PERSONAL", name=name, owner_user_id=user_id).returning(Workspace.id)
+    )
 
 
 def test_studies_commit_rollback_and_workspace_isolation(baseline_sessions):

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import time
-from typing import Any
+from typing import Annotated, Any
 
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi import APIRouter, Body, Depends
@@ -98,7 +98,7 @@ def _build_test_client(session: _FakeAsyncSession) -> TestClient:
     probe = APIRouter(prefix="/v1/_test")
 
     @probe.get("/workspaces/{ws}")
-    async def read_ws(access: WorkspaceAccess = Depends(require_workspace_read)):
+    async def read_ws(access: Annotated[WorkspaceAccess, Depends(require_workspace_read)]):
         return {
             "workspace_id": access.workspace_id,
             "kind": access.kind,
@@ -108,31 +108,34 @@ def _build_test_client(session: _FakeAsyncSession) -> TestClient:
 
     @probe.post("/workspaces/{ws}/mutate")
     async def write_ws(
-        access: WorkspaceAccess = Depends(require_workspace_write),
-        payload: dict[str, Any] = Body(default={}),
+        access: Annotated[WorkspaceAccess, Depends(require_workspace_write)],
+        payload: Annotated[dict[str, Any] | None, Body()] = None,
     ):
         # Must not be reached when DEMO workspace is read-only.
-        if payload.get("invalid"):
+        if (payload or {}).get("invalid"):
             raise AssertionError("Route validation/logic ran before READ_ONLY_WORKSPACE check")
         return {"workspace_id": access.workspace_id, "read_only": access.read_only}
 
     @probe.patch("/studies/{id}")
     async def patch_study(
-        access: WorkspaceAccess = Depends(require_resource_access(Study, writable=True)),
+        access: Annotated[WorkspaceAccess, Depends(require_resource_access(Study, writable=True))],
     ):
         return {"workspace_id": access.workspace_id}
 
     @probe.get("/sources/{source_id}/chunks/{chunk_id}")
     async def get_chunk(
-        access: WorkspaceAccess = Depends(
-            require_resource_access(
-                SourceChunk,
-                writable=False,
-                id_param="chunk_id",
-                parent_param="source_id",
-                parent_column=SourceChunk.source_id,
-            )
-        ),
+        access: Annotated[
+            WorkspaceAccess,
+            Depends(
+                require_resource_access(
+                    SourceChunk,
+                    writable=False,
+                    id_param="chunk_id",
+                    parent_param="source_id",
+                    parent_column=SourceChunk.source_id,
+                )
+            ),
+        ],
     ):
         return {"workspace_id": access.workspace_id, "kind": access.kind}
 

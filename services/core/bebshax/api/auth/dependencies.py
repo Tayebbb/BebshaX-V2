@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+from typing import Annotated
 
 from fastapi import Depends, Request
 
@@ -21,7 +22,7 @@ def get_token_verifier(request: Request) -> FirebaseTokenVerifier:
 
 async def require_identity(
     request: Request,
-    verifier: FirebaseTokenVerifier = Depends(get_token_verifier),
+    verifier: Annotated[FirebaseTokenVerifier, Depends(get_token_verifier)],
 ) -> VerifiedIdentity:
     """Require a valid Firebase Bearer ID token on the Authorization header."""
     auth_header = request.headers.get("Authorization")

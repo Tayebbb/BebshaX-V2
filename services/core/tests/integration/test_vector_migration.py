@@ -3,6 +3,7 @@
 import asyncio
 
 from alembic import command
+from alembic.script import ScriptDirectory
 import psycopg
 from psycopg.errors import DataException
 import pytest
@@ -40,16 +41,17 @@ def _vector_schema(conn):
     return column, index
 
 
-def _assert_vector_schema(conn):
-    assert conn.execute("SELECT version_num FROM alembic_version").fetchone() == (VECTOR_REVISION,)
+def _assert_vector_schema(conn, expected_revision: str):
+    assert conn.execute("SELECT version_num FROM alembic_version").fetchone() == (expected_revision,)
     assert conn.execute("SELECT 1 FROM pg_extension WHERE extname = 'vector'").fetchone() == (1,)
     assert _vector_schema(conn) == (("vector(768)", False), ("hnsw", "vector_cosine_ops", "embedding"))
 
 
 def test_vector_schema_on_fresh_database(disposable_database, alembic_config):
+    head_revision = ScriptDirectory.from_config(alembic_config).get_current_head()
     command.upgrade(alembic_config, "head")
     with psycopg.connect(disposable_database) as conn:
-        _assert_vector_schema(conn)
+        _assert_vector_schema(conn, head_revision)
     command.check(alembic_config)
 
     async def exercise():
@@ -108,9 +110,10 @@ def test_vector_upgrade_and_downgrade_preserve_source_chunks(disposable_database
             )
         original_chunks = conn.execute("SELECT * FROM source_chunk ORDER BY ordinal").fetchall()
 
+    head_revision = ScriptDirectory.from_config(alembic_config).get_current_head()
     command.upgrade(alembic_config, "head")
     with psycopg.connect(disposable_database) as conn:
-        _assert_vector_schema(conn)
+        _assert_vector_schema(conn, head_revision)
         assert conn.execute("SELECT * FROM source_chunk ORDER BY ordinal").fetchall() == [
             (*chunk, None) for chunk in original_chunks
         ]

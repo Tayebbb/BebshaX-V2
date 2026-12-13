@@ -322,7 +322,6 @@ def test_patch_stale_version_returns_409_before_run_state_checks_and_locks_row()
 
 
 def test_patch_concurrent_edits_yield_one_success_and_one_version_conflict():
-    import pytest
     from bebshax.api.errors import ApiError
     from bebshax.api.studies.mutations import patch_study
     from bebshax.api.studies.schemas import StudyPatch

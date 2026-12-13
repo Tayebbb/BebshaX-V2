@@ -1,6 +1,8 @@
 """HTTP route for GET /v1/me."""
 from __future__ import annotations
 
+from typing import Annotated
+
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,8 +17,8 @@ router = APIRouter(tags=["Identity"])
 
 @router.get("/me", response_model=MeResponse)
 async def get_me(
-    identity: VerifiedIdentity = Depends(require_identity),
-    session: AsyncSession = Depends(get_db_session),
+    identity: Annotated[VerifiedIdentity, Depends(require_identity)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> MeResponse:
     """Return the authenticated User and accessible Workspaces, provisioning on first sign-in."""
     return await provision_or_refresh_me(session, identity)

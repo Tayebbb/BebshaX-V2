@@ -1,6 +1,8 @@
 """HTTP routes for Studies and Scenarios."""
 from __future__ import annotations
 
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -26,10 +28,10 @@ _require_study_write = require_resource_access(Study, writable=True)
 
 @router.get("/workspaces/{ws}/studies", response_model=StudySummaryPageOut, status_code=200)
 async def list_studies_route(
+    access: Annotated[WorkspaceAccess, Depends(require_workspace_read)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
     limit: str | None = Query(default=None),
     cursor: str | None = Query(default=None),
-    access: WorkspaceAccess = Depends(require_workspace_read),
-    session: AsyncSession = Depends(get_db_session),
 ) -> StudySummaryPageOut:
     """List Study summaries in a Workspace using keyset pagination."""
     parsed_limit = parse_limit(limit)
@@ -50,8 +52,8 @@ async def list_studies_route(
 async def create_study_route(
     request: Request,
     response: Response,
-    access: WorkspaceAccess = Depends(require_workspace_write),
-    session: AsyncSession = Depends(get_db_session),
+    access: Annotated[WorkspaceAccess, Depends(require_workspace_write)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> StudyOut:
     """Create a new Study and its initial 1 to 3 Scenarios."""
     payload = await parse_json_model(request, StudyCreate)
@@ -65,8 +67,8 @@ async def create_study_route(
 async def get_study_route(
     id: str,
     response: Response,
-    access: WorkspaceAccess = Depends(_require_study_read),
-    session: AsyncSession = Depends(get_db_session),
+    access: Annotated[WorkspaceAccess, Depends(_require_study_read)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> StudyOut:
     """Return full Study detail with ordered Scenarios, Run state, and ETag."""
     study = await get_study(session, access, id)
@@ -79,8 +81,8 @@ async def patch_study_route(
     id: str,
     request: Request,
     response: Response,
-    access: WorkspaceAccess = Depends(_require_study_write),
-    session: AsyncSession = Depends(get_db_session),
+    access: Annotated[WorkspaceAccess, Depends(_require_study_write)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> StudyOut:
     """Partially update Study fields or replace Scenarios with optimistic concurrency."""
     expected_version = parse_if_match(request.headers.get("If-Match"))
@@ -101,8 +103,8 @@ async def patch_study_route(
 async def delete_study_route(
     id: str,
     request: Request,
-    access: WorkspaceAccess = Depends(_require_study_write),
-    session: AsyncSession = Depends(get_db_session),
+    access: Annotated[WorkspaceAccess, Depends(_require_study_write)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> Response:
     """Cascade-delete a Study after access, If-Match version, and Run-state checks."""
     expected_version = parse_if_match(request.headers.get("If-Match"))

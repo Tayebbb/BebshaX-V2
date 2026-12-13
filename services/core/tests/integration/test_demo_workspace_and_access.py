@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio
 import json
 import time
-from typing import Any
+from typing import Annotated
 
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi import APIRouter, Depends
@@ -74,30 +74,33 @@ def _test_app(sessions):
     probe = APIRouter(prefix="/v1/_probe")
 
     @probe.get("/workspaces/{ws}/studies")
-    async def list_studies(access: WorkspaceAccess = Depends(require_workspace_read)):
+    async def list_studies(access: Annotated[WorkspaceAccess, Depends(require_workspace_read)]):
         return {"workspace_id": access.workspace_id, "read_only": access.read_only}
 
     @probe.post("/workspaces/{ws}/studies")
-    async def create_study(access: WorkspaceAccess = Depends(require_workspace_write)):
+    async def create_study(access: Annotated[WorkspaceAccess, Depends(require_workspace_write)]):
         return {"workspace_id": access.workspace_id}
 
     @probe.patch("/studies/{id}")
     async def patch_study(
-        access: WorkspaceAccess = Depends(require_resource_access(Study, writable=True)),
+        access: Annotated[WorkspaceAccess, Depends(require_resource_access(Study, writable=True))],
     ):
         return {"workspace_id": access.workspace_id}
 
     @probe.get("/sources/{source_id}/chunks/{chunk_id}")
     async def get_chunk(
-        access: WorkspaceAccess = Depends(
-            require_resource_access(
-                SourceChunk,
-                writable=False,
-                id_param="chunk_id",
-                parent_param="source_id",
-                parent_column=SourceChunk.source_id,
-            )
-        ),
+        access: Annotated[
+            WorkspaceAccess,
+            Depends(
+                require_resource_access(
+                    SourceChunk,
+                    writable=False,
+                    id_param="chunk_id",
+                    parent_param="source_id",
+                    parent_column=SourceChunk.source_id,
+                )
+            ),
+        ],
     ):
         return {"workspace_id": access.workspace_id, "read_only": access.read_only}
 
@@ -131,7 +134,7 @@ def test_demo_bootstrap_is_idempotent_and_visible_to_all_users(baseline_sessions
             # CLI bootstrap preserves the same ID as well.
             cli_demo = await bootstrap_demo_workspace()
             assert cli_demo.id == demo1.id
-            assert bootstrap_main([]) == 0
+            assert await asyncio.to_thread(bootstrap_main, []) == 0
 
             async with sessions() as verify_session:
                 demo_rows = (

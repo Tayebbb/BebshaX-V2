@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -45,8 +46,8 @@ _require_chunk_read = require_resource_access(
 async def create_study_source_route(
     id: str,
     request: Request,
-    access: WorkspaceAccess = Depends(_require_study_write),
-    session: AsyncSession = Depends(get_db_session),
+    access: Annotated[WorkspaceAccess, Depends(_require_study_write)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> SourceOut:
     """Attach a URL or multipart file Source to a Study with durable BE-06 handoff."""
     content_type = (request.headers.get("content-type") or "").split(";", 1)[0].strip().lower()
@@ -75,10 +76,10 @@ async def create_study_source_route(
 @router.get("/studies/{id}/sources", response_model=SourcePageOut, status_code=200)
 async def list_study_sources_route(
     id: str,
+    access: Annotated[WorkspaceAccess, Depends(_require_study_read)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
     limit: str | None = Query(default=None),
     cursor: str | None = Query(default=None),
-    access: WorkspaceAccess = Depends(_require_study_read),
-    session: AsyncSession = Depends(get_db_session),
 ) -> SourcePageOut:
     """List Sources attached to a Study using keyset pagination."""
     parsed_limit = parse_limit(limit)
@@ -100,8 +101,8 @@ async def list_study_sources_route(
 async def get_source_chunk_route(
     id: str,
     chunk_id: str,
-    access: WorkspaceAccess = Depends(_require_chunk_read),
-    session: AsyncSession = Depends(get_db_session),
+    access: Annotated[WorkspaceAccess, Depends(_require_chunk_read)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> SourceChunkOut:
     """Return text and character offsets for a Source Chunk belonging to the Source."""
     return await get_source_chunk(session, access, id, chunk_id)
@@ -110,8 +111,8 @@ async def get_source_chunk_route(
 @router.delete("/sources/{id}", status_code=204)
 async def delete_source_route(
     id: str,
-    access: WorkspaceAccess = Depends(_require_source_write),
-    session: AsyncSession = Depends(get_db_session),
+    access: Annotated[WorkspaceAccess, Depends(_require_source_write)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> Response:
     """Delete a Source and its Chunks unless its parent Study has an active Run."""
     await delete_source(session, access, id)
