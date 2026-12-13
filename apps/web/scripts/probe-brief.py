@@ -107,6 +107,41 @@ async def main() -> int:
         results.append({"check": "plain stepper names the four stages", "text": stepper[:200], "pass": stages_ok})
         results.append({"check": "plain stepper says the page can be left", "pass": can_leave})
 
+        # --- Interval chart ------------------------------------------------
+        # The chart lives in a collapsed section. Open it and confirm the bars
+        # paint and that the axis carries option names rather than raw ids.
+        await page.goto(f"{BASE}/runs/run_DemoEN/brief?role=judge&state=dark-en", wait_until="networkidle")
+        await page.wait_for_selector("main h1", timeout=15000)
+        summary = page.locator("summary", has_text="Simulated panel intervals").first
+        if await summary.count():
+            await summary.click()
+            await page.wait_for_timeout(1200)
+        chart = await page.evaluate("""() => {
+          const bars = [...document.querySelectorAll('.recharts-bar-rectangle')];
+          const painted = bars.filter(b => {
+            const r = b.getBoundingClientRect();
+            return r.width > 0 && r.height > 0;
+          });
+          // Recharts renders the category tick values straight into the
+          // surface, so read them from the svg rather than a wrapper group.
+          const svg = document.querySelector('svg.recharts-surface');
+          const ticks = svg
+            ? [...svg.querySelectorAll('text.recharts-cartesian-axis-tick-value')]
+              .map(t => t.textContent.trim()).filter(Boolean)
+            : [];
+          const numeric = new Set();
+          const axis = ticks.filter(label => {
+            if (/^-?\\d+(\\.\\d+)?$/.test(label)) { numeric.add(label); return false; }
+            return true;
+          });
+          return { bars: bars.length, painted: painted.length, axis };
+        }""")
+        chart_ok = bool(chart) and chart["painted"] > 0 and bool(chart["axis"])
+        # A raw id on the axis means the option name was not resolved.
+        axis_readable = all(not label.startswith(("scn_", "st_", "q")) for label in chart["axis"]) if chart and chart["axis"] else False
+        results.append({"check": "interval chart paints bars", "chart": chart, "pass": chart_ok})
+        results.append({"check": "interval chart axis names options, not raw ids", "axis": chart["axis"][:6] if chart else [], "pass": axis_readable})
+
         results.append({"check": "no page errors", "errors": errors[:10], "pass": not errors})
         await browser.close()
 

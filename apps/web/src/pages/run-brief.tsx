@@ -1,5 +1,5 @@
 import type { Brief, Claim, ClaimDetail } from '../api/contract'
-import { useClaimDetails, useGetBrief, useGetBriefMarkdown, useGetPanelStats } from '../api/hooks'
+import { useClaimDetails, useGetBrief, useGetBriefMarkdown, useGetPanelStats, useGetStudy } from '../api/hooks'
 import { isRunActive } from '../api/progress'
 import { EmptyState, IntervalDisplay, TextSkeleton } from '../components/core'
 import { IntervalChart } from '../components/core/brief-visuals'
@@ -152,12 +152,18 @@ function PanelIntervals() {
   const { record } = useRunRecord()
   const { t, language } = useI18n()
   const query = useGetPanelStats({ path: { id: record.id } })
+  const study = useGetStudy({ path: { id: record.study_id } })
   const number = new Intl.NumberFormat(language)
   if (query.error) return <RequestFailure error={query.error} retry={() => void query.refetch()} />
   if (!query.data) return <TextSkeleton lines={2} />
   const stats = query.data.stats.filter(stat => stat.run_id === record.id && stat.workspace_id === record.workspace_id &&
     (stat.kind === 'CI' || stat.kind === 'DELTA'))
   if (!stats.length) return null
+  // The study carries the readable option names. Without it the chart axis
+  // would show internal ids, which no reader can act on.
+  const optionNames = new Map<string, string>(
+    (study.data?.scenarios ?? []).map(scenario => [scenario.id, scenario.label])
+  )
   const chartIntervals = stats.flatMap(stat => {
     if (stat.kind !== 'CI' && stat.kind !== 'DELTA') return []
     // Recharts uses the category value as its own React key, so the label has
@@ -166,7 +172,13 @@ function PanelIntervals() {
     const label = stat.kind === 'DELTA'
       ? `${stat.value.a} → ${stat.value.b} · ${stat.id}`
       : `${stat.scenario_id ?? stat.question_id} · ${stat.question_id} · ${stat.id}`
-    return [{ id: stat.id, label, interval: stat.value }]
+    const nameOf = (id?: string | null) => (id ? optionNames.get(id) : undefined)
+    const option = nameOf(stat.scenario_id)
+    // A delta compares two options, so both names belong on the axis.
+    const axisLabel = stat.kind === 'DELTA'
+      ? [nameOf(stat.value.a) ?? stat.value.a, nameOf(stat.value.b) ?? stat.value.b].join(' → ')
+      : option ? `${option} · ${stat.question_id}` : stat.question_id
+    return [{ id: stat.id, label, axisLabel, interval: stat.value }]
   })
   return <details className={runCard}>
     <summary className="flex min-h-11 cursor-pointer items-center run-editorial text-28">{t('research.intervals')}</summary>

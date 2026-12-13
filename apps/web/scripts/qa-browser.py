@@ -388,8 +388,11 @@ async def main():
     async with async_playwright() as p:
         chrome = os.getenv("BEBSHAX_QA_CHROMIUM")
         b = await p.chromium.launch(**({"executable_path": chrome} if chrome else {}))
-        cases = [(w, t) for w in (320, 1200) for t in ("dark-en", "light-en")]
-        cases.extend([(320, "dark-bn"), (320, "light-bn")])
+        # The final QA matrix covers the three widths the brief asks for, in
+        # both themes and both languages.
+        widths = (390, 768, 1440)
+        states = ("dark-en", "light-en", "dark-bn", "light-bn")
+        cases = [(w, t) for w in widths for t in states]
         nested = await asyncio.gather(*(run(b, w, t) for w, t in cases))
         rows = [r for group in nested for r in group]
         report.write_text(

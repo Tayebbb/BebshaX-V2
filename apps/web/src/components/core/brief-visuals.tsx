@@ -16,14 +16,18 @@ export function IntervalChart({
   intervals,
   className = '',
 }: {
-  intervals: { id: string; label: string; interval: Interval }[]
+  intervals: { id: string; label: string; axisLabel?: string; interval: Interval }[]
   className?: string
 }) {
   const { t, language } = useI18n()
   const number = new Intl.NumberFormat(language, { maximumFractionDigits: 2 })
   if (!intervals.length) return null
   const chartData = intervals.map(entry => ({
-    label: entry.label,
+    // The axis needs a short label. The full identifiers are printed in the
+    // list under the chart, so nothing is lost by shortening them here.
+    label: entry.axisLabel ?? entry.label,
+    fullLabel: entry.label,
+    key: entry.id,
     lo: entry.interval.lo,
     hi: entry.interval.hi,
     span: Math.max(0, entry.interval.hi - entry.interval.lo),
@@ -45,8 +49,8 @@ export function IntervalChart({
             stroke="var(--ink-3)"
             tick={{ fontSize: 11, fill: 'var(--ink-2)' }}
           />
-          <YAxis type="category" dataKey="label" width={104} stroke="var(--ink-3)"
-            tick={{ fontSize: 11, fill: 'var(--ink-2)' }} />
+          <YAxis type="category" dataKey="label" width={132} stroke="var(--ink-3)"
+            tick={{ fontSize: 11, fill: 'var(--ink-2)' }} interval={0} />
           <ReferenceLine x={0} stroke="var(--border)" />
           <Bar dataKey="base" stackId="interval" fill="transparent" isAnimationActive={false} />
           <Bar dataKey="span" stackId="interval" fill="var(--accent)" radius={[4, 4, 4, 4]}
@@ -57,8 +61,8 @@ export function IntervalChart({
       </ResponsiveContainer>
     </div>
     <ul className="space-y-1 text-12 text-ink-2">
-      {chartData.map(entry => <li key={entry.label} className="flex flex-wrap items-baseline gap-x-2">
-        <span className="font-semibold text-ink">{entry.label}</span>
+      {chartData.map(entry => <li key={entry.key} className="flex flex-wrap items-baseline gap-x-2">
+        <span className="font-semibold text-ink">{entry.fullLabel}</span>
         <span className="font-mono tabular-nums" data-numeric="true">
           {number.format(entry.lo)}–{number.format(entry.hi)}
         </span>

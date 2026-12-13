@@ -7,6 +7,11 @@ their rendered-content assertions").
 Legend: **Done** = meets the requirement today. **Partial** = present but short of the
 requirement. **Missing** = absent. No code was changed while producing this audit.
 
+> **Closed.** Every Partial and Missing item below was fixed in Stages 3, 4 and 5.
+> See `GAP_AUDIT_CLOSURE.md` for the resolution of each item and the evidence that
+> closes it. The tables below are left as they were written at the audit point so
+> the gap stays legible.
+
 ---
 
 ## 1. SIMPLICITY RULES
