@@ -128,7 +128,7 @@ def test_vector_upgrade_and_downgrade_preserve_source_chunks(disposable_database
 
     command.upgrade(alembic_config, "head")
     with psycopg.connect(disposable_database) as conn:
-        _assert_vector_schema(conn)
+        _assert_vector_schema(conn, head_revision)
         assert conn.execute("SELECT * FROM source_chunk ORDER BY ordinal").fetchall() == [
             (*chunk, None) for chunk in original_chunks
         ]

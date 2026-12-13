@@ -120,9 +120,10 @@ def test_study_delete_cascades_dependent_graph_and_rejects_preserve_it(baseline_
                     )
 
             access = WorkspaceAccess(
-                user_id=user,
                 workspace_id=ws_id,
-                workspace_kind="PERSONAL",
+                kind="PERSONAL",
+                read_only=False,
+                user_id=user,
             )
 
             # Active Run blocks deletion and preserves the entire graph
