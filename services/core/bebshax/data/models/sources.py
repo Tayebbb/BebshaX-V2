@@ -1,7 +1,10 @@
 """Ingested Sources, full-text search vectors, and optional embeddings."""
 
 from pgvector.sqlalchemy import VECTOR
-from sqlalchemy import BigInteger, CheckConstraint, Computed, DateTime, Index, Integer, String, UniqueConstraint, text
+from sqlalchemy import (
+    BigInteger, CheckConstraint, Computed, DateTime, Index, Integer, LargeBinary, String,
+    UniqueConstraint, text,
+)
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import mapped_column
 
@@ -80,4 +83,21 @@ class SourceIngestionRequest(Created, Updated, Scoped, Base):
         allowed("status", "PENDING DISPATCHED"),
         CheckConstraint("length(job_kind) >= 1", name="job_kind"),
         CheckConstraint("length(idempotency_key) >= 1", name="idempotency_key"),
+    )
+
+
+class SourceStagedUpload(Created, Scoped, Base):
+    """Private PostgreSQL staging bytes for uploaded file Sources awaiting BE-06."""
+
+    __tablename__ = "source_staged_upload"
+
+    id = resource_id("ssu")
+    source_id = mapped_column(String(40), nullable=False)
+    content_type = mapped_column(String(128), nullable=False)
+    content = mapped_column(LargeBinary, nullable=False)
+    __table_args__ = (
+        reference("workspace_id source_id", "source", "workspace_id id", cascade=True),
+        UniqueConstraint("source_id"),
+        CheckConstraint("length(content_type) >= 1", name="content_type"),
+        CheckConstraint("octet_length(content) <= 10485760", name="max_bytes"),
     )

@@ -8,3 +8,4 @@ SQLAlchemy>=2.0.40,<2.1
 alembic>=1.13,<2
 pgvector>=0.4.1,<0.5
 PyJWT[crypto]>=2.9,<3
+python-multipart>=0.0.12,<1

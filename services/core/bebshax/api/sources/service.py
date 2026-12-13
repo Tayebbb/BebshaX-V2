@@ -2,19 +2,27 @@
 from __future__ import annotations
 
 from datetime import datetime
+import hashlib
 from urllib.parse import urlsplit
 
 from sqlalchemy import and_, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bebshax.api.errors import ApiError
 from bebshax.api.pagination import encode_cursor
-from bebshax.api.validation import strip_html_and_trim
+from bebshax.api.validation import strip_html_and_trim, validation_error
 from bebshax.api.workspaces import WorkspaceAccess
-from bebshax.data.models.sources import Source, SourceChunk, SourceIngestionRequest
+from bebshax.data.models.sources import (
+    Source,
+    SourceChunk,
+    SourceIngestionRequest,
+    SourceStagedUpload,
+)
 from bebshax.data.models.studies import Study
 
 from .schemas import SourceChunkOut, SourceOut, SourcePageOut, SourceUrlCreate
+from .upload import derive_file_title
 
 SOURCE_INGEST_JOB_KIND = "source.ingest"
 
@@ -26,6 +34,106 @@ def derive_url_title(uri: str) -> str:
     raw = f"{parsed.netloc}{path}" if path else parsed.netloc
     cleaned = strip_html_and_trim(raw)[:300].strip()
     return cleaned or "Untitled URL Source"
+
+
+def _is_duplicate_study_content_hash_error(exc: IntegrityError) -> bool:
+    orig = getattr(exc, "orig", None)
+    diag = getattr(orig, "diag", None)
+    if getattr(diag, "constraint_name", None) == "uq_source_study_id_content_hash":
+        return True
+    detail = f"{orig or exc}".lower()
+    return "uq_source_study_id_content_hash" in detail or (
+        "study_id" in detail and "content_hash" in detail
+    )
+
+
+def _source_out(row: dict) -> SourceOut:
+    return SourceOut(
+        id=row["id"],
+        study_id=row["study_id"],
+        workspace_id=row["workspace_id"],
+        kind=row["kind"],
+        uri=row["uri"],
+        title=row["title"],
+        content_hash=row["content_hash"],
+        status=row["status"],
+        bytes=row["bytes"],
+        error_message=row["error_message"],
+        fetched_at=row["fetched_at"],
+        created_at=row["created_at"],
+    )
+
+
+async def create_file_source(
+    session: AsyncSession,
+    access: WorkspaceAccess,
+    study_id: str,
+    *,
+    filename: str,
+    media_type: str,
+    content: bytes,
+    title: str | None,
+) -> SourceOut:
+    """Persist a PENDING file Source, staged bytes, and BE-06 ingestion request in one transaction."""
+    repo = access.repository(session)
+    resolved_title = title if title is not None else derive_file_title(filename)
+    content_hash = f"sha256:{hashlib.sha256(content).hexdigest()}"
+    tx = session.begin_nested() if session.in_transaction() else session.begin()
+    try:
+        async with tx:
+            study_row = await repo.get(Study, id=study_id)
+            if study_row is None:
+                raise ApiError(404, "NOT_FOUND", "Resource not found.")
+
+            source_row = await repo.add(
+                Source,
+                study_id=study_id,
+                kind="FILE",
+                uri=None,
+                title=resolved_title,
+                content_hash=content_hash,
+                status="PENDING",
+                bytes=len(content),
+            )
+            source_id = source_row["id"]
+            await repo.add(
+                SourceStagedUpload,
+                source_id=source_id,
+                content_type=media_type,
+                content=content,
+            )
+            await repo.add(
+                SourceIngestionRequest,
+                source_id=source_id,
+                job_kind=SOURCE_INGEST_JOB_KIND,
+                idempotency_key=f"source-ingest:{source_id}",
+                status="PENDING",
+                payload={
+                    "source_id": source_id,
+                    "study_id": study_id,
+                    "workspace_id": access.workspace_id,
+                    "kind": "FILE",
+                    "content_hash": content_hash,
+                    "bytes": len(content),
+                    "content_type": media_type,
+                    "filename": filename,
+                },
+            )
+    except IntegrityError as exc:
+        if _is_duplicate_study_content_hash_error(exc):
+            if session.in_transaction():
+                await session.rollback()
+            raise validation_error(
+                "file",
+                "duplicate_source",
+                "A Source with identical content already exists in this Study.",
+            ) from exc
+        raise
+
+    if session.in_transaction():
+        await session.commit()
+
+    return _source_out(source_row)
 
 
 async def create_url_source(
@@ -70,20 +178,7 @@ async def create_url_source(
     if session.in_transaction():
         await session.commit()
 
-    return SourceOut(
-        id=source_row["id"],
-        study_id=source_row["study_id"],
-        workspace_id=source_row["workspace_id"],
-        kind=source_row["kind"],
-        uri=source_row["uri"],
-        title=source_row["title"],
-        content_hash=source_row["content_hash"],
-        status=source_row["status"],
-        bytes=source_row["bytes"],
-        error_message=source_row["error_message"],
-        fetched_at=source_row["fetched_at"],
-        created_at=source_row["created_at"],
-    )
+    return _source_out(source_row)
 
 
 async def list_study_sources(
@@ -131,23 +226,7 @@ async def list_study_sources(
     has_more = len(rows) > limit
     page_rows = rows[:limit]
 
-    items = [
-        SourceOut(
-            id=row["id"],
-            study_id=row["study_id"],
-            workspace_id=row["workspace_id"],
-            kind=row["kind"],
-            uri=row["uri"],
-            title=row["title"],
-            content_hash=row["content_hash"],
-            status=row["status"],
-            bytes=row["bytes"],
-            error_message=row["error_message"],
-            fetched_at=row["fetched_at"],
-            created_at=row["created_at"],
-        )
-        for row in page_rows
-    ]
+    items = [_source_out(row) for row in page_rows]
     next_cursor = (
         encode_cursor(
             collection="sources",

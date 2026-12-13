@@ -381,10 +381,10 @@ paths:
         Attaches a primary evidence Source to a Study and durably persists a `PENDING` Source
         alongside its ingestion request in a single transaction before returning `202`.
         Accepts either an `application/json` payload with `{ kind: "URL", uri, title? }` or a
-        `multipart/form-data` upload (`file`, `title?`) up to 10 MB for `.pdf`, `.txt`, or `.md` files.
-        Returns `413 PAYLOAD_TOO_LARGE` when an uploaded file exceeds 10 MB, `422 VALIDATION_FAILED` for
-        unsupported file types, duplicate upload bytes within the Study, or malformed URLs, and
-        `503 UNAVAILABLE` when Source ingestion is disabled in the environment.
+        `multipart/form-data` upload (`file`, `title?`) up to 10 MiB (10,485,760 bytes) for `.pdf`, `.txt`, or `.md` files.
+        Returns `413 PAYLOAD_TOO_LARGE` when an uploaded file exceeds 10 MiB, `422 VALIDATION_FAILED` for
+        unsupported file types, duplicate upload bytes within the Study (remove a terminal `FAILED` Source to re-upload),
+        or malformed URLs, and `503 UNAVAILABLE` when Source ingestion is disabled in the environment.
         Asynchronous URL fetch-policy blocks (SSRF or `robots.txt`) and post-fetch duplicate-content
         discoveries transition the new Source to `status: FAILED` with a safe `error_message` while
         leaving any existing Source intact.

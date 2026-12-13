@@ -17,7 +17,14 @@ from bebshax.data.models.sources import Source, SourceChunk
 from bebshax.data.models.studies import Study
 
 from .schemas import SourceChunkOut, SourceOut, SourcePageOut, SourceUrlCreate
-from .service import create_url_source, delete_source, get_source_chunk, list_study_sources
+from .service import (
+    create_file_source,
+    create_url_source,
+    delete_source,
+    get_source_chunk,
+    list_study_sources,
+)
+from .upload import parse_multipart_source_upload
 
 router = APIRouter(tags=["Sources"])
 _require_study_read = require_resource_access(Study, writable=False)
@@ -43,7 +50,22 @@ async def create_study_source_route(
     access: WorkspaceAccess = Depends(_require_study_write),
     session: AsyncSession = Depends(get_db_session),
 ) -> SourceOut:
-    """Attach a URL Source to a Study with a durable BE-06 ingestion request."""
+    """Attach a URL or multipart file Source to a Study with durable BE-06 handoff."""
+    content_type = (request.headers.get("content-type") or "").split(";", 1)[0].strip().lower()
+    if content_type == "multipart/form-data":
+        upload = await parse_multipart_source_upload(request)
+        if not _is_source_ingestion_enabled():
+            raise ApiError(503, "UNAVAILABLE", "Source ingestion is currently disabled.")
+        return await create_file_source(
+            session,
+            access,
+            id,
+            filename=upload.filename,
+            media_type=upload.media_type,
+            content=upload.content,
+            title=upload.title,
+        )
+
     try:
         raw_body = await request.json()
     except (json.JSONDecodeError, ValueError) as exc:
