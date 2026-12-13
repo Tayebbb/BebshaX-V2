@@ -166,19 +166,30 @@ class JobQueue:
             await conn.commit()
         return Job.from_row(row) if row else None
 
-    async def refresh_lock(self, job_id: uuid.UUID) -> bool:
+    async def refresh_lock(self, job_id: uuid.UUID, *, attempt: int | None = None) -> bool:
         """Refresh `locked_at` on a running job so it is not reclaimed as stale."""
         async with self._pool.connection() as conn:
             async with conn.cursor() as cur:
-                await cur.execute(
-                    """
-                    UPDATE jobs
-                    SET locked_at = NOW(),
-                        updated_at = NOW()
-                    WHERE id = %s AND status = 'running'
-                    """,
-                    (job_id,),
-                )
+                if attempt is not None:
+                    await cur.execute(
+                        """
+                        UPDATE jobs
+                        SET locked_at = NOW(),
+                            updated_at = NOW()
+                        WHERE id = %s AND status = 'running' AND attempts = %s
+                        """,
+                        (job_id, attempt),
+                    )
+                else:
+                    await cur.execute(
+                        """
+                        UPDATE jobs
+                        SET locked_at = NOW(),
+                            updated_at = NOW()
+                        WHERE id = %s AND status = 'running'
+                        """,
+                        (job_id,),
+                    )
                 updated = cur.rowcount == 1
             await conn.commit()
         return updated
@@ -187,22 +198,39 @@ class JobQueue:
         self,
         job_id: uuid.UUID,
         result: dict[str, Any] | None = None,
+        *,
+        attempt: int | None = None,
     ) -> bool:
         """Mark a running job as succeeded and store its JSON result."""
+        encoded = Jsonb(result) if result is not None else None
         async with self._pool.connection() as conn:
             async with conn.cursor() as cur:
-                await cur.execute(
-                    """
-                    UPDATE jobs
-                    SET status = 'succeeded',
-                        result = %s,
-                        last_error = NULL,
-                        locked_at = NULL,
-                        updated_at = NOW()
-                    WHERE id = %s AND status = 'running'
-                    """,
-                    (Jsonb(result) if result is not None else None, job_id),
-                )
+                if attempt is not None:
+                    await cur.execute(
+                        """
+                        UPDATE jobs
+                        SET status = 'succeeded',
+                            result = %s,
+                            last_error = NULL,
+                            locked_at = NULL,
+                            updated_at = NOW()
+                        WHERE id = %s AND status = 'running' AND attempts = %s
+                        """,
+                        (encoded, job_id, attempt),
+                    )
+                else:
+                    await cur.execute(
+                        """
+                        UPDATE jobs
+                        SET status = 'succeeded',
+                            result = %s,
+                            last_error = NULL,
+                            locked_at = NULL,
+                            updated_at = NOW()
+                        WHERE id = %s AND status = 'running'
+                        """,
+                        (encoded, job_id),
+                    )
                 updated = cur.rowcount == 1
             await conn.commit()
         return updated
@@ -212,6 +240,7 @@ class JobQueue:
         job_id: uuid.UUID,
         error: BaseException | str,
         *,
+        attempt: int | None = None,
         retryable: bool = True,
         base_backoff_s: float = DEFAULT_BASE_BACKOFF_S,
         max_backoff_s: float = DEFAULT_MAX_BACKOFF_S,
@@ -220,15 +249,26 @@ class JobQueue:
         err_text = _format_error(error)
         async with self._pool.connection() as conn:
             async with conn.cursor(row_factory=dict_row) as cur:
-                await cur.execute(
-                    """
-                    SELECT attempts, max_attempts
-                    FROM jobs
-                    WHERE id = %s AND status = 'running'
-                    FOR UPDATE
-                    """,
-                    (job_id,),
-                )
+                if attempt is not None:
+                    await cur.execute(
+                        """
+                        SELECT attempts, max_attempts
+                        FROM jobs
+                        WHERE id = %s AND status = 'running' AND attempts = %s
+                        FOR UPDATE
+                        """,
+                        (job_id, attempt),
+                    )
+                else:
+                    await cur.execute(
+                        """
+                        SELECT attempts, max_attempts
+                        FROM jobs
+                        WHERE id = %s AND status = 'running'
+                        FOR UPDATE
+                        """,
+                        (job_id,),
+                    )
                 row = await cur.fetchone()
                 if row is None:
                     await conn.commit()
