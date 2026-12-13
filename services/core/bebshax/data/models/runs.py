@@ -107,10 +107,18 @@ class RunEvent(Created, Scoped, Base):
     type = mapped_column(Text, nullable=False)
     node = mapped_column(String(32))
     payload = mapped_column(JSONB, nullable=False)
+    dedupe_key = mapped_column(Text)
     __table_args__ = (
         run_reference(),
         allowed("mode", MODES),
         allowed("node", NODES),
+        Index(
+            "uq_run_event_dedupe",
+            run_id,
+            dedupe_key,
+            unique=True,
+            postgresql_where=text("dedupe_key IS NOT NULL"),
+        ),
         CheckConstraint("seq >= 1 AND schema_version = 1", name="envelope"),
         CheckConstraint("type ~ '^[a-z_]+[.][a-z_]+$'", name="type"),
         CheckConstraint("jsonb_typeof(payload) = 'object'", name="payload"),
@@ -128,11 +136,35 @@ class ApiIdempotency(Created, Scoped, Base):
     key = mapped_column(UUID(as_uuid=True), primary_key=True)
     study_id = mapped_column(String(40), nullable=False)
     endpoint = mapped_column(Text, nullable=False)
+    request_hash = mapped_column(String(64), nullable=False, server_default="")
     response_status = mapped_column(Integer, nullable=False)
     response_body = mapped_column(JSONB, nullable=False)
+    response_etag = mapped_column(String(32))
     expires_at = mapped_column(DateTime(timezone=True), nullable=False, index=True)
     __table_args__ = (
         study_reference(),
         Index("ix_api_idempotency_study", study_id),
         CheckConstraint("response_status BETWEEN 100 AND 599", name="response_status"),
+    )
+
+
+class RunDispatch(Created, Scoped, Base):
+    __tablename__ = "run_dispatch"
+
+    id = resource_id("rdp")
+    run_id = mapped_column(String(40), nullable=False)
+    phase = mapped_column(String(32), nullable=False)
+    job_kind = mapped_column(String(64), nullable=False)
+    idempotency_key = mapped_column(Text, nullable=False)
+    payload = mapped_column(JSONB, nullable=False)
+    job_id = mapped_column(UUID(as_uuid=True))
+    dispatched_at = mapped_column(DateTime(timezone=True))
+    __table_args__ = (
+        run_reference(),
+        UniqueConstraint("idempotency_key"),
+        Index(
+            "ix_run_dispatch_pending",
+            "created_at",
+            postgresql_where=text("dispatched_at IS NULL"),
+        ),
     )

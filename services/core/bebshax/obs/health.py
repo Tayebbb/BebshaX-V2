@@ -74,7 +74,10 @@ def create_app() -> FastAPI:
                 app.state.session_factory = async_sessionmaker(db_engine, expire_on_commit=False)
 
                 if not _worker_disabled():
-                    worker = JobWorker(queue=queue, handlers=default_handlers())
+                    worker = JobWorker(
+                        queue=queue,
+                        handlers=default_handlers(session_factory=app.state.session_factory, dsn=dsn),
+                    )
                     worker.start()
                     app.state.worker = worker
             else:

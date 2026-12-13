@@ -1,0 +1,57 @@
+"""Persona Pack fixture resolution and mode availability checks."""
+from __future__ import annotations
+
+import os
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from bebshax.data.models.runs import PersonaPack
+
+FAKE_ENVS = frozenset({"test", "testing", "staging", "dev", "development", "local"})
+
+
+def is_fake_mode_allowed() -> bool:
+    """Allow explicit FAKE mode in test, dev, and staging environments."""
+    env = os.environ.get("BEBSHAX_ENV", "test").strip().lower()
+    return env in FAKE_ENVS
+
+
+def is_mode_available(mode: str) -> bool:
+    """Check whether the requested execution mode is available in this runtime."""
+    if mode == "FAKE":
+        return is_fake_mode_allowed()
+    if mode == "LIVE":
+        return os.environ.get("BEBSHAX_LIVE_AVAILABLE", "").strip().lower() in {"1", "true", "yes"}
+    if mode == "LOCAL":
+        return os.environ.get("BEBSHAX_LOCAL_AVAILABLE", "").strip().lower() in {"1", "true", "yes"}
+    return False
+
+
+async def resolve_persona_pack(
+    session: AsyncSession,
+    *,
+    slug: str,
+    mode: str,
+) -> dict[str, Any] | None:
+    """Resolve the active PersonaPack row for `slug` and execution `mode`."""
+    stmt = select(PersonaPack.__table__).where(
+        PersonaPack.slug == slug,
+        PersonaPack.active.is_(True),
+    )
+    res = await session.execute(stmt)
+    row = res.mappings().one_or_none()
+    if row is None:
+        return None
+    pack = dict(row)
+    if mode == "FAKE":
+        manifest = pack.get("manifest") or {}
+        is_fake_fixture = (
+            manifest.get("mode") == "FAKE"
+            or manifest.get("fixture") is True
+            or str(pack.get("dataset_revision", "")).startswith("fake")
+        )
+        if not is_fake_fixture:
+            return None
+    return pack
