@@ -28,6 +28,7 @@ from bebshax.domain.runs.idempotency import (
     store_idempotency,
 )
 from bebshax.domain.runs.persona_packs import is_mode_available, resolve_persona_pack
+from bebshax.domain.runs.quota import UserRunRateLimitExceeded, enforce_user_run_quota
 from bebshax.domain.runs.snapshots import (
     build_study_snapshot,
     compute_node_states,
@@ -146,6 +147,15 @@ async def create_run(
         sc = policy.screen(*policy.study_texts({**study_row, "scenarios": scenario_rows}))
         if sc.hard:
             raise ApiError(422, "POLICY_REFUSED", policy.refusal_for_hard(sc))
+
+        if access.user_id is not None:
+            try:
+                await enforce_user_run_quota(session, user_id=access.user_id)
+            except UserRunRateLimitExceeded as exc:
+                raise ApiError(
+                    429, "RATE_LIMITED", str(exc),
+                    retry_after_s=exc.retry_after_s, headers={"Retry-After": str(exc.retry_after_s)},
+                ) from exc
 
         ready_stmt = select(Source.id).where(
             Source.workspace_id == access.workspace_id,
