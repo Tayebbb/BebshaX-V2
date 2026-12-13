@@ -1,0 +1,18 @@
+* text=auto eol=lf
+
+# Binary assets keep their bytes exactly as they are.
+*.avif binary
+*.webp binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.pdf binary
+
+# Windows scripts must keep their CRLF endings to run.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
