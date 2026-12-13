@@ -13,7 +13,7 @@ from psycopg_pool import AsyncConnectionPool
 DEFAULT_MAX_ATTEMPTS = 3
 DEFAULT_BASE_BACKOFF_S = 2.0
 DEFAULT_MAX_BACKOFF_S = 60.0
-DEFAULT_STALE_AFTER_S = 120.0
+DEFAULT_STALE_AFTER_S = 60.0
 
 
 def compute_backoff_s(
@@ -42,6 +42,9 @@ class Job:
     created_at: datetime
     updated_at: datetime
     locked_at: datetime | None
+    idempotency_key: str | None = None
+    run_id: str | None = None
+    cancel_requested: bool = False
 
     @classmethod
     def from_row(cls, row: dict[str, Any]) -> Job:
@@ -61,6 +64,9 @@ class Job:
             created_at=row["created_at"],
             updated_at=row["updated_at"],
             locked_at=row["locked_at"],
+            idempotency_key=row.get("idempotency_key"),
+            run_id=row.get("run_id"),
+            cancel_requested=bool(row.get("cancel_requested", False)),
         )
 
 
@@ -83,23 +89,60 @@ class JobQueue:
         *,
         max_attempts: int = DEFAULT_MAX_ATTEMPTS,
         run_after: datetime | None = None,
+        idempotency_key: str | None = None,
+        run_id: str | None = None,
     ) -> Job:
         if max_attempts < 1:
             raise ValueError("max_attempts must be >= 1")
+        if idempotency_key is not None and not idempotency_key.strip():
+            raise ValueError("idempotency_key must be non-empty when provided")
         job_id = uuid.uuid4()
         scheduled = run_after or datetime.now(timezone.utc)
 
         async with self._pool.connection() as conn:
             async with conn.cursor(row_factory=dict_row) as cur:
-                await cur.execute(
-                    """
-                    INSERT INTO jobs (id, kind, payload, status, attempts, max_attempts, run_after)
-                    VALUES (%s, %s, %s, 'queued', 0, %s, %s)
-                    RETURNING *
-                    """,
-                    (job_id, kind, Jsonb(payload or {}), max_attempts, scheduled),
-                )
-                row = await cur.fetchone()
+                if idempotency_key is not None:
+                    await cur.execute(
+                        """
+                        INSERT INTO jobs (
+                            id, kind, payload, status, attempts, max_attempts,
+                            run_after, idempotency_key, run_id
+                        )
+                        VALUES (%s, %s, %s, 'queued', 0, %s, %s, %s, %s)
+                        ON CONFLICT (idempotency_key) WHERE idempotency_key IS NOT NULL
+                        DO NOTHING
+                        RETURNING *
+                        """,
+                        (
+                            job_id,
+                            kind,
+                            Jsonb(payload or {}),
+                            max_attempts,
+                            scheduled,
+                            idempotency_key,
+                            run_id,
+                        ),
+                    )
+                    row = await cur.fetchone()
+                    if row is None:
+                        await cur.execute(
+                            "SELECT * FROM jobs WHERE idempotency_key = %s",
+                            (idempotency_key,),
+                        )
+                        row = await cur.fetchone()
+                else:
+                    await cur.execute(
+                        """
+                        INSERT INTO jobs (
+                            id, kind, payload, status, attempts, max_attempts,
+                            run_after, run_id
+                        )
+                        VALUES (%s, %s, %s, 'queued', 0, %s, %s, %s)
+                        RETURNING *
+                        """,
+                        (job_id, kind, Jsonb(payload or {}), max_attempts, scheduled, run_id),
+                    )
+                    row = await cur.fetchone()
             await conn.commit()
         assert row is not None
         return Job.from_row(row)
@@ -312,6 +355,96 @@ class JobQueue:
                     new_status = "failed"
             await conn.commit()
         return new_status
+
+    async def cancel(self, job_id: uuid.UUID | str) -> Job | None:
+        """Cancel a queued job immediately, or flag a running job for cooperative cancellation."""
+        uid = job_id if isinstance(job_id, uuid.UUID) else uuid.UUID(str(job_id))
+        async with self._pool.connection() as conn:
+            async with conn.cursor(row_factory=dict_row) as cur:
+                await cur.execute("SELECT * FROM jobs WHERE id = %s FOR UPDATE", (uid,))
+                row = await cur.fetchone()
+                if row is None:
+                    await conn.commit()
+                    return None
+                status = row["status"]
+                if status == "queued":
+                    await cur.execute(
+                        """
+                        UPDATE jobs
+                        SET status = 'cancelled',
+                            cancel_requested = TRUE,
+                            locked_at = NULL,
+                            updated_at = NOW()
+                        WHERE id = %s
+                        RETURNING *
+                        """,
+                        (uid,),
+                    )
+                    row = await cur.fetchone()
+                elif status == "running":
+                    await cur.execute(
+                        """
+                        UPDATE jobs
+                        SET cancel_requested = TRUE,
+                            updated_at = NOW()
+                        WHERE id = %s
+                        RETURNING *
+                        """,
+                        (uid,),
+                    )
+                    row = await cur.fetchone()
+            await conn.commit()
+        assert row is not None
+        return Job.from_row(row)
+
+    async def is_cancel_requested(self, job_id: uuid.UUID | str) -> bool:
+        """Return True if cancellation has been requested (or already completed) for `job_id`."""
+        uid = job_id if isinstance(job_id, uuid.UUID) else uuid.UUID(str(job_id))
+        async with self._pool.connection() as conn:
+            async with conn.cursor() as cur:
+                await cur.execute(
+                    "SELECT cancel_requested OR status = 'cancelled' FROM jobs WHERE id = %s",
+                    (uid,),
+                )
+                row = await cur.fetchone()
+        return bool(row and row[0])
+
+    async def mark_cancelled(
+        self,
+        job_id: uuid.UUID,
+        *,
+        attempt: int | None = None,
+    ) -> bool:
+        """Transition a running job to terminal `cancelled`, fenced by attempt when provided."""
+        async with self._pool.connection() as conn:
+            async with conn.cursor() as cur:
+                if attempt is not None:
+                    await cur.execute(
+                        """
+                        UPDATE jobs
+                        SET status = 'cancelled',
+                            cancel_requested = TRUE,
+                            locked_at = NULL,
+                            updated_at = NOW()
+                        WHERE id = %s AND status = 'running' AND attempts = %s
+                        """,
+                        (job_id, attempt),
+                    )
+                else:
+                    await cur.execute(
+                        """
+                        UPDATE jobs
+                        SET status = 'cancelled',
+                            cancel_requested = TRUE,
+                            locked_at = NULL,
+                            updated_at = NOW()
+                        WHERE id = %s AND status = 'running'
+                        """,
+                        (job_id,),
+                    )
+                updated = cur.rowcount == 1
+            await conn.commit()
+        return updated
 
     async def recover_stale_jobs(
         self,

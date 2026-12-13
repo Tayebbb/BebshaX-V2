@@ -11,7 +11,15 @@ import psycopg
 logger = logging.getLogger("bebshax.jobs.migrate")
 
 MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
-LATEST_MIGRATION_VERSION = "0001_jobs"
+MIGRATION_FILES = (
+    "0001_jobs.sql",
+    "0002_jobs_idempotency_and_cancel.sql",
+)
+ROLLBACK_FILES = (
+    "0002_jobs_idempotency_and_cancel_down.sql",
+    "0001_jobs_down.sql",
+)
+LATEST_MIGRATION_VERSION = "0002_jobs_idempotency_and_cancel"
 
 
 def _read_sql(filename: str) -> str:
@@ -19,20 +27,20 @@ def _read_sql(filename: str) -> str:
 
 
 def apply_migrations(dsn: str) -> None:
-    """Apply the jobs schema idempotently."""
-    sql = _read_sql("0001_jobs.sql")
+    """Apply all jobs schema migrations in order idempotently."""
     with psycopg.connect(dsn, connect_timeout=5) as conn:
         with conn.cursor() as cur:
-            cur.execute(sql)
+            for filename in MIGRATION_FILES:
+                cur.execute(_read_sql(filename))
         conn.commit()
 
 
 def rollback_migrations(dsn: str) -> None:
-    """Drop the jobs schema (for up/down migration verification)."""
-    sql = _read_sql("0001_jobs_down.sql")
+    """Roll back all jobs schema migrations in reverse order."""
     with psycopg.connect(dsn, connect_timeout=5) as conn:
         with conn.cursor() as cur:
-            cur.execute(sql)
+            for filename in ROLLBACK_FILES:
+                cur.execute(_read_sql(filename))
         conn.commit()
 
 

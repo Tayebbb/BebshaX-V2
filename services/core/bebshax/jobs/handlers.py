@@ -17,7 +17,8 @@ from bebshax.tools.fakes import FakeTools
 
 DEFAULT_JOB_KIND = "research.run"
 
-JobHandler = Callable[[Job], Awaitable[dict[str, Any] | None]]
+CancelCheck = Callable[[], Awaitable[bool]]
+JobHandler = Callable[..., Awaitable[dict[str, Any] | None]]
 
 DEFAULT_STUDY: dict[str, Any] = {
     "title": "Dhaka D2C subscription validation",
@@ -57,19 +58,30 @@ def _normalize_study(raw: Any) -> dict[str, Any]:
     return study
 
 
-async def run_research_job(job: Job) -> dict[str, Any]:
+async def run_research_job(
+    job: Job,
+    is_cancelled: CancelCheck | None = None,
+) -> dict[str, Any]:
     """Execute a research study through ResearchRunner in FAKE mode.
 
     Preserves every claim's provenance label (EVIDENCE / SYNTHETIC / ASSUMPTION / REPLAY)
     exactly as produced by the agent core.
     """
+    from bebshax.jobs.worker import JobCancelledError
+
+    async def _check_cancelled() -> None:
+        if is_cancelled is not None and await is_cancelled():
+            raise JobCancelledError(f"Job {job.id} cancelled")
+
+    await _check_cancelled()
+
     payload = job.payload or {}
     mode_name = str(payload.get("mode") or os.environ.get("BEBSHAX_MODE", "FAKE")).upper()
     if mode_name != Mode.FAKE.value:
         raise ValueError(f"Only FAKE mode is supported by the job worker right now (got {mode_name!r})")
 
     mode = Mode.FAKE
-    run_id = str(payload.get("run_id") or f"run_{job.id.hex[:12]}")
+    run_id = str(job.run_id or payload.get("run_id") or f"run_{job.id.hex[:12]}")
     workspace_id = str(payload.get("workspace_id") or "ws_default")
     lang = str(payload.get("lang") or "en")
     seed = int(payload.get("seed", 42))
@@ -101,8 +113,10 @@ async def run_research_job(job: Job) -> dict[str, Any]:
             "study": study,
         }
     )
+    await _check_cancelled()
     if auto_approve and outcome.status == "AWAITING_APPROVAL":
         outcome = await runner.approve()
+    await _check_cancelled()
 
     claims = await store.claims(run_id)
     syn = await store.get_step(run_id, "synthesizer")

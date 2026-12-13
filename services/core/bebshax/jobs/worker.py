@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+import inspect
 import logging
 import time
-from typing import Mapping
+from typing import Awaitable, Callable, Mapping
 
-from bebshax.jobs.handlers import JobHandler
+from bebshax.jobs.handlers import CancelCheck, JobHandler
 from bebshax.jobs.queue import (
     DEFAULT_BASE_BACKOFF_S,
     DEFAULT_MAX_BACKOFF_S,
@@ -18,9 +19,31 @@ from bebshax.jobs.queue import (
 
 logger = logging.getLogger(__name__)
 
+DEFAULT_LOCK_REFRESH_INTERVAL_S = 20.0
+
 
 class NonRetryableJobError(Exception):
     """Raised when a job should transition directly to failed without retries."""
+
+
+class JobCancelledError(Exception):
+    """Raised when a running job observes a cancellation request between steps."""
+
+
+def _handler_accepts_cancel_check(handler: JobHandler) -> bool:
+    try:
+        sig = inspect.signature(handler)
+    except (TypeError, ValueError):
+        return False
+    params = list(sig.parameters.values())
+    if "is_cancelled" in sig.parameters:
+        return True
+    positional = [
+        p
+        for p in params
+        if p.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
+    ]
+    return len(positional) >= 2 or any(p.kind == inspect.Parameter.VAR_POSITIONAL for p in params)
 
 
 class JobWorker:
@@ -33,8 +56,8 @@ class JobWorker:
         *,
         kinds: tuple[str, ...] | None = None,
         poll_interval_s: float = 0.5,
-        lock_refresh_interval_s: float = 30.0,
-        stale_recovery_interval_s: float = 30.0,
+        lock_refresh_interval_s: float = DEFAULT_LOCK_REFRESH_INTERVAL_S,
+        stale_recovery_interval_s: float = DEFAULT_LOCK_REFRESH_INTERVAL_S,
         stale_after_s: float = DEFAULT_STALE_AFTER_S,
         base_backoff_s: float = DEFAULT_BASE_BACKOFF_S,
         max_backoff_s: float = DEFAULT_MAX_BACKOFF_S,
@@ -56,6 +79,15 @@ class JobWorker:
     @property
     def is_running(self) -> bool:
         return self._task is not None and not self._task.done()
+
+    @property
+    def has_crashed(self) -> bool:
+        return (
+            self._task is not None
+            and self._task.done()
+            and not self._task.cancelled()
+            and self._task.exception() is not None
+        )
 
     def start(self) -> asyncio.Task[None]:
         if self.is_running:
@@ -113,15 +145,29 @@ class JobWorker:
             )
             return True
 
+        async def is_cancelled() -> bool:
+            return await self.queue.is_cancel_requested(job.id)
+
+        if job.cancel_requested or await is_cancelled():
+            await self.queue.mark_cancelled(job.id, attempt=job.attempts)
+            logger.info("Job %s (kind=%s) cancelled before start", job.id, job.kind)
+            return True
+
         done = asyncio.Event()
         heartbeat_task = asyncio.create_task(
             self._refresh_lock_loop(job, done),
             name=f"bebshax-job-lock-{job.id}",
         )
         try:
-            result = await handler(job)
+            if _handler_accepts_cancel_check(handler):
+                result = await handler(job, is_cancelled)  # type: ignore[call-arg]
+            else:
+                result = await handler(job)
         except asyncio.CancelledError:
             raise
+        except JobCancelledError:
+            await self.queue.mark_cancelled(job.id, attempt=job.attempts)
+            logger.info("Job %s (kind=%s) cancelled cleanly", job.id, job.kind)
         except NonRetryableJobError as exc:
             logger.warning("Job %s failed permanently: %s", job.id, exc)
             await self.queue.fail(job.id, exc, attempt=job.attempts, retryable=False)
@@ -142,8 +188,12 @@ class JobWorker:
                 max_backoff_s=self.max_backoff_s,
             )
         else:
-            await self.queue.complete(job.id, result=result, attempt=job.attempts)
-            logger.info("Job %s (kind=%s) succeeded", job.id, job.kind)
+            if await is_cancelled():
+                await self.queue.mark_cancelled(job.id, attempt=job.attempts)
+                logger.info("Job %s (kind=%s) cancelled before completion", job.id, job.kind)
+            else:
+                await self.queue.complete(job.id, result=result, attempt=job.attempts)
+                logger.info("Job %s (kind=%s) succeeded", job.id, job.kind)
         finally:
             done.set()
             heartbeat_task.cancel()
