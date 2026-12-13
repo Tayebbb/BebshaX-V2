@@ -92,6 +92,12 @@ async def run_research_job(
     store = MemoryStore()
     store.register_run(run_id, mode.value)
     ctx = RunContext(run_id=run_id, mode=mode, budget=Budget(max_calls=400, max_tokens=2_000_000))
+
+    async def _forward_gateway_event(type_: str, event_payload: dict[str, Any]) -> None:
+        # Gateway events (model.degraded, BR-11) must reach the run's event stream, never be silent.
+        await store.emit(run_id, type_, None, event_payload, f"{type_}:{sorted(event_payload.items())}")
+
+    ctx.on_event = _forward_gateway_event
     deps = Deps(
         run_id=run_id,
         workspace_id=workspace_id,

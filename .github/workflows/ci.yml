@@ -1,0 +1,219 @@
+# INF-02 / INF-03 required checks (07 §2), plus the eval smoke (EV-01) and the stack E2E (INF-08).
+# Free GitHub-hosted runners only; FAKE mode only; no secrets are needed or read.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.12"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  BEBSHAX_MODE: FAKE
+
+jobs:
+  lint:
+    name: Lint and format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install -r infra/requirements.ci.txt
+      - run: ruff check . --output-format github
+      - run: make lint
+
+  python:
+    name: Unit tests, types, import boundaries, suites
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: |
+            services/core/bebshax/llm/requirements.txt
+            evals/requirements.txt
+            infra/requirements.core.txt
+            infra/requirements.ci.txt
+      - name: Install
+        run: >
+          pip install -r services/core/bebshax/llm/requirements.txt -r evals/requirements.txt
+          -r infra/requirements.core.txt -r infra/requirements.ci.txt
+      - name: Unit tests
+        run: PYTHONPATH=services/core pytest -q services/core/tests/unit
+      - name: Types (blocking - jobs, obs, demo)
+        run: make typecheck
+      - name: Import boundaries (import-linter)
+        run: make imports
+      - name: EV-04 edge, EV-06 chaos, EV-07 security suites
+        run: make suites
+      - name: Types (report only - llm, tools strict; owner backlog)
+        continue-on-error: true
+        working-directory: services/core
+        run: mypy --config-file ../../mypy.ini --strict -p bebshax.llm -p bebshax.tools
+
+  contracts:
+    name: Contracts (INF-03)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install "jsonschema>=4.18"
+      - name: Fixture schema + semantic validation
+        run: python contracts/validate.py
+      - name: OpenAPI lint (spectral)
+        run: |
+          if [ -f contracts/openapi.yaml ]; then
+            npx --yes @stoplight/spectral-cli@6 lint contracts/openapi.yaml --fail-severity=error \
+              $( [ -f contracts/.spectral.yaml ] && echo "--ruleset contracts/.spectral.yaml" || echo "--ruleset spectral:oas" )
+          else
+            echo "::notice::contracts/openapi.yaml not present yet (C-01, Pantha); spectral lint skipped"
+          fi
+      - name: Generated TS types drift
+        run: |
+          if [ -f apps/web/package.json ] && grep -q '"gen:api"' apps/web/package.json; then
+            cd apps/web && npm ci && npm run gen:api && git diff --exit-code -- . \
+              || { echo "::error::Generated API types are out of date: run 'npm run gen:api' in apps/web and commit"; exit 1; }
+          else
+            echo "::notice::apps/web with a gen:api script not on main yet (FE-01, Tayeb); TS drift check skipped"
+          fi
+
+  secrets:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install gitleaks
+        env:
+          GITLEAKS_VERSION: 8.30.1
+        run: |
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            | tar -xz -C /usr/local/bin gitleaks
+          gitleaks version
+      - name: Scan full history
+        run: gitleaks git --redact --verbose --exit-code 1 .
+
+  dependencies:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install -r infra/requirements.ci.txt
+      - name: pip-audit (any known vulnerability fails)
+        run: >
+          pip-audit --progress-spinner off
+          -r services/core/bebshax/llm/requirements.txt -r evals/requirements.txt -r infra/requirements.core.txt
+      - name: npm audit (high/critical fails)
+        run: |
+          if [ -f apps/web/package-lock.json ]; then
+            cd apps/web && npm audit --omit=dev --audit-level=high
+          else
+            echo "::notice::apps/web/package-lock.json not on main yet; npm audit skipped"
+          fi
+
+  integration:
+    name: Integration + migrations up/down (Postgres 16 + pgvector)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: bebshax
+          POSTGRES_PASSWORD: bebshax_dev
+          POSTGRES_DB: bebshax_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U bebshax -d bebshax_test" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      DATABASE_URL: postgresql://bebshax:bebshax_dev@localhost:5432/bebshax_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: |
+            services/core/bebshax/llm/requirements.txt
+            evals/requirements.txt
+            infra/requirements.core.txt
+            infra/requirements.ci.txt
+      - run: >
+          pip install -r services/core/bebshax/llm/requirements.txt -r evals/requirements.txt
+          -r infra/requirements.core.txt -r infra/requirements.ci.txt
+      - name: Job queue integration tests (incl. migrations up -> down -> up)
+        run: PYTHONPATH=services/core pytest -q services/core/tests/integration
+
+  eval-smoke:
+    name: Eval smoke (EV-01, FAKE, 3 golden studies)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: |
+            services/core/bebshax/llm/requirements.txt
+            evals/requirements.txt
+      - run: pip install -r services/core/bebshax/llm/requirements.txt -r evals/requirements.txt
+      - name: Run
+        env:
+          EVAL_REPORT_DIR: ${{ runner.temp }}/eval-reports
+        run: python evals/harness/run_evals.py --suite smoke
+      - name: Demo replay builds and is event-identical (INF-09)
+        run: python infra/scripts/demo_seed.py --out ${{ runner.temp }}/demo
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-smoke-report
+          path: ${{ runner.temp }}/eval-reports
+
+  stack:
+    name: Docker build + stack E2E (INF-08)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: |
+            services/core/bebshax/llm/requirements.txt
+            evals/requirements.txt
+            infra/requirements.core.txt
+            infra/requirements.ci.txt
+      - name: Build image and start Postgres + backend (make up)
+        run: make up
+      - name: Install test deps (the FAKE-run test enqueues through bebshax.jobs)
+        run: >
+          pip install -r services/core/bebshax/llm/requirements.txt -r evals/requirements.txt
+          -r infra/requirements.core.txt -r infra/requirements.ci.txt
+      - name: Backend E2E (health, readiness, FAKE run through queue + worker)
+        env:
+          E2E_BASE_URL: http://localhost:8000
+          E2E_DATABASE_URL: postgresql://bebshax:bebshax_dev@localhost:5432/bebshax
+        run: make e2e
+      - name: Stack logs
+        if: failure()
+        run: docker compose logs --no-color --tail 300
+      - if: always()
+        run: docker compose down -v

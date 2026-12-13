@@ -1,0 +1,34 @@
+# INF-08 post-deploy smoke against staging (Render free + Neon). Read-only GETs; no secrets.
+# Render deploys main itself; this waits out the free-tier cold start (~90 s) and checks the
+# deployed process. Full FAKE-run E2E on staging needs the runs API (BE-04) and is added then.
+name: Staging smoke
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-smoke
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    env:
+      E2E_BASE_URL: ${{ vars.STAGING_BASE_URL || 'https://bebshax-backend-staging.onrender.com' }}
+      E2E_WAKE_TIMEOUT_S: "300"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Give Render time to roll out the new commit
+        if: github.event_name == 'push'
+        run: sleep 240
+      - run: pip install pytest httpx
+      - name: healthz + readyz
+        run: python -m pytest -c e2e/pytest.ini e2e/api -k "healthz or readyz" -v
