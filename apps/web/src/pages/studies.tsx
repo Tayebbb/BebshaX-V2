@@ -1,4 +1,4 @@
-import { ChevronRight, Search, Trash2 } from 'lucide-react'
+import { ChevronRight, Play, Search, Trash2 } from 'lucide-react'
 import { useDeferredValue, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { RunStatusSchema, StudyListQuerySchema, type StudyListQuery, type StudySummary, type Workspace } from '../api/contract'
@@ -11,11 +11,21 @@ import { RequestFailure } from '../components/integration'
 import { Button, Chip } from '../components/ui'
 import { useI18n } from '../hooks'
 import { useSession } from '../session/context'
+import { useStartDecision } from './start-decision'
 import { useOnline } from '../session/network'
+import { SampleDecisionLink } from '../components/app-nav'
 import { StudyHeader, StudyPermission, studyInput, studyLink } from './study-layout'
+
+/**
+ * THE APP, Today: with no decisions the page offers one big "Start your first
+ * decision" plus "Try a sample". With decisions it shows a "Continue" card for
+ * the latest one, carrying its JourneyTracker, and at most three recent
+ * decisions underneath.
+ */
 
 const orders = { updated_at: 'study.updated', created_at: 'study.created', title: 'study.byTitle' } as const
 const active = new Set(['PLANNING', 'AWAITING_APPROVAL', 'QUEUED', 'RUNNING', 'VERIFYING'])
+const RECENT_LIMIT = 3
 
 export function StudiesPage() {
   const { t } = useI18n()
@@ -25,13 +35,13 @@ export function StudiesPage() {
   if (!workspace) return null
   const writable = session.canWrite(workspace.id)
   return <section className="space-y-6">
-    <StudyHeader title={t('studies.title')} description={t('study.listHelp')}
+    <StudyHeader title={t('today.title')} description={t('today.subtitle')}
       action={writable && <Button variant="primary" className="gap-2" onClick={() => setWizardOpen(true)}>
         {t('action.newStudy')}<ChevronRight size={16} strokeWidth={1.5} aria-hidden="true" />
       </Button>} />
     {!writable && <StudyPermission />}
     <WorkspaceStudies key={workspace.id} workspace={workspace} writable={writable} />
-    {writable && <NewDecisionWizard open={wizardOpen} onOpenChange={setWizardOpen} />}
+    {writable && <NewDecisionWizard open={wizardOpen} onOpenChange={setWizardOpen} workspaceId={workspace.id} />}
   </section>
 }
 
@@ -39,10 +49,14 @@ export function StudiesPage() {
  * NewDecisionWizard is the modal form of the New decision flow. It runs the same
  * DecisionWizard as /studies/new, so the two entry points never drift apart.
  */
-export function NewDecisionWizard({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+export function NewDecisionWizard({ open, onOpenChange, workspaceId }: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  workspaceId: Workspace['id']
+}) {
   const { t } = useI18n()
   const [step, setStep] = useState(1)
-  const navigate = useNavigate()
+  const decision = useStartDecision()
   return <WizardDialog
     open={open}
     onOpenChange={next => {
@@ -55,11 +69,10 @@ export function NewDecisionWizard({ open, onOpenChange }: { open: boolean; onOpe
       step={step}
       onStepChange={setStep}
       onClose={() => onOpenChange(false)}
-      onSubmit={() => {
-        onOpenChange(false)
-        void navigate('/studies/new')
-      }}
+      onSubmit={draft => void decision.start(draft, workspaceId)}
+      submitting={decision.working}
     />
+    {decision.error != null && <RequestFailure error={decision.error} />}
   </WizardDialog>
 }
 
@@ -71,15 +84,31 @@ function WorkspaceStudies({ workspace, writable }: { workspace: Workspace; writa
   const [lang, setLang] = useState<StudyListQuery['lang']>()
   const [sort, setSort] = useState<NonNullable<StudyListQuery['sort']>>('updated_at')
   const term = useDeferredValue(search.trim())
-  const query = useStudyPages(workspace.id, { search: term || undefined, status, lang, sort, limit: 3 })
-  const studies = query.data?.pages.flatMap(page => page.items)
+  const query = useStudyPages(workspace.id, { search: term || undefined, status, lang, sort, limit: RECENT_LIMIT })
+  const decisions = query.data?.pages.flatMap(page => page.items) ?? []
   const filtered = Boolean(term || status || lang)
+  const latest = decisions[0]
   function clear() {
     setSearch('')
     setStatus(undefined)
     setLang(undefined)
   }
   return <>
+    {query.isPending && <StudyListSkeleton />}
+    {query.error != null && <RequestFailure error={query.error} retry={() => void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())} />}
+    {!query.isPending && query.error == null && decisions.length === 0 && !filtered && <TodayEmpty writable={writable} workspaceId={workspace.id} />}
+    {!!decisions.length && <div className="space-y-6">
+      {latest && <ContinueCard study={latest} />}
+      {decisions.length > 1 && <section className="space-y-3" aria-label={t('today.recent.title')}>
+        <div className="space-y-1">
+          <h2 className="text-20 font-semibold">{t('today.recent.title')}</h2>
+          <p className="text-14 text-ink-2">{t('today.recent.help')}</p>
+        </div>
+        <ul className="study-card divide-y divide-border overflow-hidden rounded-[14px] border border-border bg-surface" aria-label={t('today.recent.title')}>
+          {decisions.slice(1).map(study => <StudyRow key={study.id} study={study} writable={writable} />)}
+        </ul>
+      </section>}
+    </div>}
     <div role="group" aria-label={t('study.filters')} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(210px,2fr)_repeat(3,minmax(115px,1fr))]">
       <label className="space-y-1 text-12 font-semibold text-ink-2">
         {t('study.search')}
@@ -124,20 +153,56 @@ function WorkspaceStudies({ workspace, writable }: { workspace: Workspace; writa
       </label>
       {filtered && <Button variant="ghost" onClick={clear}>{t('study.clear')}</Button>}
     </div>
-    <div aria-busy={query.isPending || query.isFetchingNextPage} className="space-y-4">
-      {query.isPending && <StudyListSkeleton />}
-      {studies?.length === 0 && !query.error && <EmptyState title={t(filtered ? 'study.noMatches' : 'studies.empty')}
-        description={t(filtered ? 'study.noMatchesHelp' : writable ? 'studies.emptyBody' : 'study.readHelp')}
-      />}
-      {!!studies?.length && <ul className="study-card divide-y divide-border overflow-hidden rounded-[14px] border border-border bg-surface" aria-label={t('studies.title')}>
-        {studies.map(study => <StudyRow key={study.id} study={study} writable={writable} />)}
-      </ul>}
-      {query.error != null && <RequestFailure error={query.error} retry={() => void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())} />}
-      {query.hasNextPage && !query.isFetchNextPageError && <Button variant="secondary" disabled={query.isFetching} onClick={() => void query.fetchNextPage()}>
-        {t(query.isFetchingNextPage ? 'studies.loading' : 'studies.loadMore')}
-      </Button>}
-    </div>
+    {filtered && decisions.length === 0 && !query.isPending && <EmptyState title={t('study.noMatches')} description={t('study.noMatchesHelp')} />}
   </>
+}
+
+function TodayEmpty({ writable, workspaceId }: { writable: boolean; workspaceId: Workspace['id'] }) {
+  const { t } = useI18n()
+  const [wizardOpen, setWizardOpen] = useState(false)
+  return <div className="study-card space-y-5 p-6 sm:p-8">
+    <div className="space-y-2">
+      <h2 className="text-24 font-semibold">{t('today.empty.title')}</h2>
+      <p className="max-w-[52ch] text-16 text-ink-2">{t('today.empty.help')}</p>
+    </div>
+    <div className="flex flex-wrap items-center gap-3">
+      {writable && <Button variant="primary" className="gap-2" onClick={() => setWizardOpen(true)}>
+        {t('today.empty.title')}<ChevronRight size={16} strokeWidth={1.5} aria-hidden="true" />
+      </Button>}
+      <SampleDecisionLink className={studyLink}>{t('today.sample.label')}</SampleDecisionLink>
+    </div>
+    <p className="text-12 text-ink-2">{t('today.sample.help')}</p>
+    {writable && <NewDecisionWizard open={wizardOpen} onOpenChange={setWizardOpen} workspaceId={workspaceId} />}
+  </div>
+}
+
+function ContinueCard({ study }: { study: StudySummary }) {
+  const { t, language } = useI18n()
+  const latest = study.latest_run
+  const editing = `/studies/${study.id}/edit`
+  const planning = latest?.status === 'AWAITING_APPROVAL' || latest?.status === 'PLANNING'
+  const destination = latest ? (planning ? `/studies/${study.id}/plan/${latest.id}` : `/runs/${latest.id}`) : editing
+  return <section className="study-card space-y-4 p-5 sm:p-6" aria-label={t('today.continue.title')}>
+    <div className="space-y-1">
+      <h2 className="text-20 font-semibold">{t('today.continue.title')}</h2>
+      <p className="text-14 text-ink-2">{t('today.continue.help')}</p>
+    </div>
+    <div className="space-y-2">
+      <h3 lang={study.lang} className="break-words text-18 font-semibold">
+        <Link className="inline-flex items-center gap-2 hover:underline" to={destination}>{study.title}<ChevronRight size={16} className="shrink-0" aria-hidden="true" /></Link>
+      </h3>
+      <p lang={study.lang} className="break-words text-14 text-ink-2">{study.decision_question}</p>
+      <div className="flex flex-wrap gap-x-3 gap-y-1 text-12 text-ink-2">
+        <span>{t(`study.${study.lang}`)}</span>
+        <time dateTime={study.updated_at}>{new Intl.DateTimeFormat(language, { dateStyle: 'medium' }).format(new Date(study.updated_at))}</time>
+      </div>
+    </div>
+    {latest && <JourneyTracker current={journeyStageFor(latest.status)} className="max-w-[34rem] pt-1" />}
+    <div className="flex flex-wrap items-center gap-2">
+      {latest && <><RunLifecycleBadge status={latest.status} /><Chip>{t(`mode.${latest.mode}`)}</Chip></>}
+      <Link className={studyLink} to={destination}><Play size={15} aria-hidden="true" />{t('today.continue.title')}</Link>
+    </div>
+  </section>
 }
 
 function StudyRow({ study, writable }: { study: StudySummary; writable: boolean }) {
@@ -156,9 +221,9 @@ function StudyRow({ study, writable }: { study: StudySummary; writable: boolean 
   const destination = latest ? (planning ? `/studies/${study.id}/plan/${latest.id}` : `/runs/${latest.id}`) : editing
   return <li className="grid gap-4 p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_minmax(175px,0.32fr)_auto]">
     <div className="min-w-0 space-y-2">
-      <h2 lang={study.lang} className="break-words text-18 font-semibold">
+      <h3 lang={study.lang} className="break-words text-18 font-semibold">
         <Link className="inline-flex items-center gap-2 hover:underline" to={destination}>{study.title}<ChevronRight size={16} className="shrink-0" aria-hidden="true" /></Link>
-      </h2>
+      </h3>
       <p lang={study.lang} className="break-words text-14 text-ink-2">{study.decision_question}</p>
       <div className="flex flex-wrap gap-x-3 gap-y-1 text-12 text-ink-2">
         <span>{t(`study.${study.lang}`)}</span>

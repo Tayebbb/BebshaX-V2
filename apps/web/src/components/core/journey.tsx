@@ -75,12 +75,14 @@ export function NextStepBar({
       aria-label={t('nextStep.label')}
       data-next-step={kind}
     >
-      <div className="next-step-bar-copy">
-        <p className="next-step-bar-label">{t('nextStep.label')}</p>
-        <p className="next-step-bar-title">{t(copy.title)}</p>
-        <p className="next-step-bar-help">{t(copy.help)}</p>
+      <div className="next-step-bar-inner">
+        <div className="next-step-bar-copy">
+          <p className="next-step-bar-label">{t('nextStep.label')}</p>
+          <p className="next-step-bar-title">{t(copy.title)}</p>
+          <p className="next-step-bar-help">{t(copy.help)}</p>
+        </div>
+        {action && <div className="next-step-bar-action">{action}</div>}
       </div>
-      {action && <div className="next-step-bar-action">{action}</div>}
     </aside>
   )
 }

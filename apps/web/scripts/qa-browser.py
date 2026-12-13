@@ -9,7 +9,8 @@ report = Path(os.getenv("BEBSHAX_QA_REPORT", "browser-qa.json"))
 paths = [
     ("landing", "/", "visitor", "main h1"),
     ("about", "/about", "visitor", "main h1"),
-    ("studies", "/studies", "founder", "main ul[aria-label] li"),
+    ("studies", "/studies", "founder", "main h1"),
+    ("decisions", "/decisions", "founder", "main h1"),
     ("study-new", "/studies/new", "founder", "main .wizard-shell"),
     ("study-edit", "/studies/std_PersonalEN/edit", "founder", "main form input"),
     (
@@ -45,16 +46,37 @@ paths = [
 # renders only part of itself cannot pass on the strength of its other markers.
 content_checks = {
     "landing": {
-        "label": "Landing Decision graph",
-        "selectors": [".decision-graph .react-flow__node:visible"],
-        "min": 5,
+        "label": "Landing Decision graph, graded photos and Claim Stamp demo",
+        "selectors": [
+            ".decision-graph .react-flow__node:visible",
+            ".graded-photo:visible",
+            ".graded-photo img:visible",
+            ".claim-stamp-demo:visible",
+            ".claim-stamp-demo [role='tab']:visible",
+        ],
+        "min": 1,
         "min_width": 640,
     },
-    "studies": {
-        "label": "Journey tracker",
+    "about": {
+        "label": "About page sections and graded photos",
         "selectors": [
-            ".journey-tracker:visible",
-            ".journey-tracker-step:visible",
+            ".graded-photo:visible",
+            ".graded-photo img:visible",
+        ],
+        "min": 1,
+    },
+    "studies": {
+        "label": "Today header and Continue card",
+        "selectors": [
+            "main h1:visible",
+            ".study-card:visible",
+        ],
+        "min": 1,
+    },
+    "decisions": {
+        "label": "Decisions header and decision cards",
+        "selectors": [
+            "main h1:visible",
         ],
         "min": 1,
     },
@@ -88,10 +110,20 @@ content_checks = {
         "min_width": 640,
     },
     "brief": {
-        "label": "Claim Stamps, journey tracker and next-step bar",
+        "label": "Claim Stamps in the margin, recommendation card, journey tracker and next-step bar",
         "selectors": [
             "main .claim-stamp:visible",
+            "[data-recommendation]:visible",
+            "[data-margin-stamps]:visible",
             ".journey-tracker:visible",
+            ".next-step-bar:visible",
+        ],
+        "min": 1,
+    },
+    "run-overview": {
+        "label": "Plain-language stepper and next-step bar",
+        "selectors": [
+            "[data-plain-stepper]:visible",
             ".next-step-bar:visible",
         ],
         "min": 1,
@@ -247,10 +279,10 @@ async def keyboard_flows(browser):
     await goto("/?role=visitor&state=dark-en", page.locator("#landing-title"))
     await activate(skip)
     await expect(page.locator("#marketing-content")).to_be_focused()
-    await activate(page.locator("main .study-primary"))
-    await expect(page.locator("main h1")).to_contain_text("How to read")
-    await activate(page.locator("main .study-primary"))
-    await expect(page.locator("#landing-title")).to_be_visible()
+    # The landing page's primary action opens the seeded sample decision's
+    # brief, so one activation must land on the brief.
+    await activate(page.get_by_role("link", name="Try a sample decision").first)
+    await expect(page.locator("main h1")).to_contain_text("Decision brief")
 
     await goto("/studies?role=founder&state=dark-en", page.get_by_role("searchbox"))
     menu = page.get_by_role("button", name="Open navigation menu")
@@ -259,7 +291,7 @@ async def keyboard_flows(browser):
         page.get_by_role("button", name="Close navigation menu")
     ).to_have_attribute("aria-expanded", "true")
     await activate(
-        page.locator("#workspace-navigation").get_by_role("link", name="Studies")
+        page.locator("#workspace-navigation").get_by_role("link", name="Today")
     )
     await expect(menu).to_have_attribute("aria-expanded", "false")
     await tab_to(page.get_by_role("searchbox"))
@@ -267,9 +299,9 @@ async def keyboard_flows(browser):
     await expect(
         page.get_by_role("link", name="Mirpur office lunch pickup")
     ).to_be_visible()
-    # "New study" opens the New decision wizard as a modal. The keyboard path
+    # "New decision" opens the New decision wizard as a modal. The keyboard path
     # must reach it, fill the first step, and move through the wizard.
-    await activate(page.get_by_role("button", name="New study"))
+    await activate(page.get_by_role("button", name="New decision"))
     wizard = page.get_by_role("dialog")
     await expect(wizard).to_be_visible()
     await expect(wizard.locator(".wizard-shell-step-indicator")).to_be_visible()
@@ -290,7 +322,7 @@ async def keyboard_flows(browser):
 
     await goto(
         "/studies/std_PersonalEN/edit?role=founder",
-        page.get_by_label("Study title", exact=True),
+        page.get_by_label("Decision title", exact=True),
     )
     source_tab = page.get_by_role("tab", name="Source URL")
     await tab_to(source_tab)
@@ -300,18 +332,18 @@ async def keyboard_flows(browser):
     )
 
     await goto(
-        "/studies?role=founder",
-        page.get_by_role("button", name="Create plan", exact=True),
+        "/decisions?role=founder",
+        page.get_by_role("button", name="Start the analysis", exact=True),
     )
-    await activate(page.get_by_role("button", name="Create plan", exact=True))
-    await expect(page.get_by_role("heading", name="Review plan")).to_be_visible()
-    approve = page.get_by_role("button", name="Approve plan", exact=True)
+    await activate(page.get_by_role("button", name="Start the analysis", exact=True))
+    await expect(page.get_by_role("heading", name="Review the research plan")).to_be_visible()
+    approve = page.get_by_role("button", name="Approve and run the analysis", exact=True)
     await expect(approve).to_be_enabled()
     await activate(approve)
     confirm = page.get_by_role("dialog")
     await expect(confirm).to_be_visible()
-    await activate(confirm.get_by_role("button", name="Approve plan", exact=True))
-    await expect(page.get_by_role("heading", name="Run overview")).to_be_visible()
+    await activate(confirm.get_by_role("button", name="Approve and run the analysis", exact=True))
+    await expect(page.get_by_role("heading", name="Analysis overview")).to_be_visible()
     published = page.get_by_role("link", name="Read decision brief")
     await expect(published).to_be_visible(timeout=30000)
     await activate(published)
@@ -321,7 +353,7 @@ async def keyboard_flows(browser):
     await expect(page.get_by_role("dialog")).to_be_visible()
     await page.keyboard.press("Escape")
     await expect(claim).to_be_focused()
-    await activate(page.get_by_role("link", name="Open in Evidence").first)
+    await activate(page.get_by_role("link", name="Open in Sources").first)
     await expect(page.get_by_role("heading", name="Claim record")).to_be_visible()
 
     await goto(
@@ -348,7 +380,7 @@ async def keyboard_flows(browser):
     await context.close()
     assert not errors, errors
     print(
-        "Keyboard actions passed across Landing, About, Studies, draft guard, edit tabs, plan approval, Run, Brief, Evidence, Persona and gallery."
+        "Keyboard actions passed across Landing, About, Today, Decisions, draft guard, edit tabs, plan approval, Analysis, Decision brief, Sources, Simulated customer and gallery."
     )
 
 

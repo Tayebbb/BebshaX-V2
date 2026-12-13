@@ -2,12 +2,15 @@ import type { Brief, Claim, ClaimDetail } from '../api/contract'
 import { useClaimDetails, useGetBrief, useGetBriefMarkdown, useGetPanelStats } from '../api/hooks'
 import { isRunActive } from '../api/progress'
 import { EmptyState, IntervalDisplay, TextSkeleton } from '../components/core'
+import { IntervalChart } from '../components/core/brief-visuals'
+import { RecommendationCard } from '../components/core/recommendation'
 import { RequestFailure } from '../components/integration'
 import { Chip } from '../components/ui'
 import { useI18n } from '../hooks'
 import { BriefClaim } from './run-claims'
 import { isFinding, reading, runCard, unlinked, useRunRecord } from './run-context'
 import { RunLoading, RunJourney, RunTitle } from './run-layout'
+import { StudyPrimaryLink } from './study-layout'
 import { StudyPrimaryButton } from './study-layout'
 
 export function RunBrief() {
@@ -17,7 +20,7 @@ export function RunBrief() {
   const query = useGetBrief({ path: { id: record.id } }, { enabled: published })
   return <article className="space-y-6">
     <RunTitle surface="brief" />
-    <RunJourney />
+    <RunJourney action={<StudyPrimaryLink to={`/runs/${record.id}/evidence`}>{t('nextStep.action.sources')}</StudyPrimaryLink>} />
     <div className={reading}>
       {!published ? <EmptyState title={t('research.publication')}
         description={t(isRunActive(record) ? 'research.publishing' : 'research.noPublication')} />
@@ -81,6 +84,7 @@ function BriefDocument({ brief }: { brief: Brief }) {
     {details.some(query => query.isPending) && <div role="status"><span className="sr-only">{t('run.loading')}</span><TextSkeleton lines={4} /></div>}
     {failed && <RequestFailure error={failed.error} retry={() => { details.filter(query => query.error).forEach(query => void query.refetch()) }} />}
     {missingRecords && <RequestFailure error={unlinked()} />}
+    <RecommendationCard claims={[...claims.values()]} validationCount={brief.validation_plan.length} />
     {sections.map(section => <section id={`brief-${section.key}`} key={section.key} className={`${runCard} run-section space-y-3`}>
       <h2 className="run-editorial text-28">{t(`research.section.${section.key}`)}</h2>
       {section.notes.map((note, index) => <p key={index} className="run-prose whitespace-pre-wrap break-words">{note}</p>)}
@@ -154,10 +158,21 @@ function PanelIntervals() {
   const stats = query.data.stats.filter(stat => stat.run_id === record.id && stat.workspace_id === record.workspace_id &&
     (stat.kind === 'CI' || stat.kind === 'DELTA'))
   if (!stats.length) return null
+  const chartIntervals = stats.flatMap(stat => {
+    if (stat.kind !== 'CI' && stat.kind !== 'DELTA') return []
+    // Recharts uses the category value as its own React key, so the label has
+    // to be unique even when two stats share a scenario id. The stat id is
+    // always unique; the scenario and question ids are appended for reading.
+    const label = stat.kind === 'DELTA'
+      ? `${stat.value.a} → ${stat.value.b} · ${stat.id}`
+      : `${stat.scenario_id ?? stat.question_id} · ${stat.question_id} · ${stat.id}`
+    return [{ id: stat.id, label, interval: stat.value }]
+  })
   return <details className={runCard}>
     <summary className="flex min-h-11 cursor-pointer items-center run-editorial text-28">{t('research.intervals')}</summary>
     <div className="space-y-3 pt-2">
       <p className="text-14 text-ink-2">{t('research.intervalHelp')}</p>
+      <IntervalChart intervals={chartIntervals} />
       {query.data.robustness.map(verdict => <div key={verdict.base_delta_stat_id} className="flex flex-wrap items-center gap-2 text-14">
         <bdi className="font-mono">{verdict.question_id}</bdi><Chip>{t(`research.robust.${verdict.verdict}`)}</Chip>
         <span className="text-ink-2">{t('research.checkedVariants')} {number.format(verdict.variants_checked.length)}</span>

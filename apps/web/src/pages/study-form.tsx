@@ -6,8 +6,8 @@ import { resourceId, StudyCreateSchema, StudyPatchSchema, type Study, type Works
 import { apiError, asAppError } from '../api/errors'
 import { useCreateStudy, useGetStudy, useListRuns, usePatchStudy } from '../api/hooks'
 import { useRunActions } from '../api/run-actions'
-import { Dialog, SuccessState, useToast } from '../components/core'
-import { DecisionWizard, type WizardDraft } from '../components/decision-wizard'
+import { Dialog, JourneyTracker, NextStepBar, SuccessState, useToast } from '../components/core'
+import { DecisionWizard } from '../components/decision-wizard'
 import { PageSkeleton } from './route-skeleton'
 import { RequestFailure } from '../components/integration'
 import { Button } from '../components/ui'
@@ -17,6 +17,7 @@ import { useSession } from '../session/context'
 import { useOnline } from '../session/network'
 import { StudyHeader, StudyPermission, StudyPrimaryButton, studyCard, studyGrid, studyInput, studyLink } from './study-layout'
 import { StudySources } from './study-sources'
+import { useStartDecision } from './start-decision'
 
 type ScenarioDraft = { key: string; id?: Study['scenarios'][number]['id']; label: string; description: string }
 type Draft = {
@@ -92,51 +93,21 @@ function NewDecisionForm({ workspaceId }: { workspaceId: Workspace['id'] }) {
   const { t } = useI18n()
   const [step, setStep] = useState(1)
   const navigate = useNavigate()
-  const create = useCreateStudy()
-  const [working, setWorking] = useState(false)
-  const [error, setError] = useState<unknown>()
-
-  async function submit(draft: WizardDraft) {
-    if (working) return
-    setWorking(true)
-    setError(undefined)
-    const named = draft.options.map(option => option.trim()).filter(Boolean)
-    try {
-      const record = await create.mutateAsync({
-        path: { ws: workspaceId },
-        body: {
-          title: draft.business.trim(),
-          decision_question: draft.question.trim(),
-          context: `Stage: ${draft.stage}. ${draft.where.trim()}`,
-          lang: 'en',
-          market: {
-            region: draft.where.trim(),
-            age_min: 18,
-            age_max: 65,
-            occupation_keywords: [],
-          },
-          scenarios: named.map(label => ({ label, description: '' })),
-        },
-      })
-      void navigate(`/studies/${record.id}/edit`, { replace: true })
-    } catch (reason) {
-      setError(reason)
-    } finally {
-      setWorking(false)
-    }
-  }
+  const decision = useStartDecision()
 
   return <article className="space-y-6">
     <StudyHeader title={t('study.newTitle')} description={t('study.formHelp')}
       action={<Link className={studyLink} to="/studies">{t('study.back')}</Link>} />
-    {error != null && <RequestFailure error={error} />}
+    <JourneyTracker current="frame" />
+    {decision.error != null && <RequestFailure error={decision.error} />}
     <DecisionWizard
       step={step}
       onStepChange={setStep}
       onClose={() => void navigate('/studies')}
-      onSubmit={submit}
-      submitting={working}
+      onSubmit={draft => void decision.start(draft, workspaceId)}
+      submitting={decision.working}
     />
+    <NextStepBar kind="frame" className="next-step-bar--pinned" />
   </article>
 }
 
@@ -245,6 +216,7 @@ function StudyForm({ study, workspaceId }: { study?: Study; workspaceId: Workspa
   return <article className="space-y-6">
     <StudyHeader title={t(study ? writable ? 'study.editTitle' : 'study.view' : 'study.newTitle')} description={t('study.formHelp')}
       action={<Link className={studyLink} to="/studies">{t('study.back')}</Link>} />
+    <JourneyTracker current="frame" />
     {!writable && <StudyPermission />}
     {blocker.state === 'blocked' && <DialogPrimitive.Root open onOpenChange={open => { if (!open) blocker.reset() }}>
       <DialogPrimitive.Portal>

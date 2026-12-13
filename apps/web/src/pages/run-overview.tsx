@@ -97,6 +97,7 @@ export function RunOverview() {
   const path = `/runs/${record.id}`
   return <article className="space-y-6">
     <RunTitle surface="overview" />
+    <PlainStepper run={run} />
     <RunJourney action={published ? <PublishedLink /> : waiting
       ? <StudyPrimaryLink to={`/studies/${record.study_id}/plan/${record.id}`}>{t('run.review')}</StudyPrimaryLink>
       : <StudyPrimaryLink to={`/runs/${record.id}/brief`}>{t('research.openBrief')}</StudyPrimaryLink>} />
@@ -202,5 +203,49 @@ function PanelRoster({ path }: { path: string }) {
       {cursor && <Button variant="ghost" onClick={() => setCursor(undefined)}>{t('study.firstPage')}</Button>}
       {query.data?.next_cursor && <Button variant="secondary" onClick={() => setCursor(query.data?.next_cursor ?? undefined)}>{t('studies.loadMore')}</Button>}
     </div>
+  </section>
+}
+
+/**
+ * PlainStepper names the four stages a founder cares about — queued,
+ * simulating customers, checking sources, writing the brief — rather than the
+ * internal node names. It says plainly that the page can be left.
+ */
+const plainStages = [
+  { key: 'queued', node: 'planner', labelKey: 'research.plain.queued' },
+  { key: 'panel', node: 'select_panel', labelKey: 'research.plain.panel' },
+  { key: 'sources', node: 'evidence_analyst', labelKey: 'research.plain.sources' },
+  { key: 'brief', node: 'publish_gate', labelKey: 'research.plain.brief' },
+] as const
+
+function PlainStepper({ run }: { run: Run }) {
+  const { t } = useI18n()
+  const order = stages as readonly Node[]
+  const indexOf = (node: Node) => order.indexOf(node)
+  const reached = Math.max(...plainStages.map(stage => indexOf(stage.node)))
+  const failed = Object.values(run.node_states).includes('FAILED')
+  return <section className={`${runCard} space-y-4`} aria-label={t('research.plain.stepper')} data-plain-stepper="true">
+    <h2 className="text-18 font-semibold">{t('research.plain.stepper')}</h2>
+    <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {plainStages.map(stage => {
+        const state = run.node_states[stage.node] ?? 'PENDING'
+        const done = indexOf(stage.node) < reached || state === 'COMPLETED'
+        const current = indexOf(stage.node) === reached && state !== 'COMPLETED'
+        const label = state === 'FAILED' ? t('research.plain.failed')
+          : done ? t('research.plain.done')
+          : current ? t('research.plain.working')
+          : t('research.plain.waiting')
+        return <li key={stage.key} className={`flex items-start gap-2 text-14 ${current ? 'font-semibold' : ''}`}>
+          <span aria-hidden="true" className={`mt-1 h-2 w-2 shrink-0 rounded-full ${done ? 'bg-evidence' : state === 'FAILED' ? 'bg-alarm' : 'bg-ink-3'}`} />
+          <span className="space-y-1">
+            <span className="block">{t(stage.labelKey)}</span>
+            <span className="block text-12 text-ink-2">{label}</span>
+          </span>
+        </li>
+      })}
+    </ol>
+    {failed
+      ? <p className="text-14 font-semibold text-alarm" role="status">{t('research.plain.failed')}</p>
+      : <p className="text-14 text-ink-2" role="status">{t('research.plain.canLeave')}</p>}
   </section>
 }

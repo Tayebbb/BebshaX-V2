@@ -1,7 +1,8 @@
 import { ArrowUpRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { type Claim, type ClaimDetail, type ResolvedCitation, type Source } from '../api/contract'
-import { ClaimStamp, CitationViewer, IntervalDisplay } from '../components/core'
+import { CitationViewer, IntervalDisplay } from '../components/core'
+import { MarginStamps } from '../components/core/brief-visuals'
 import { Chip } from '../components/ui'
 import { useI18n } from '../hooks'
 import { studyLink } from './study-layout'
@@ -43,7 +44,7 @@ export function BriefClaim({ claim, anchor }: { claim: ClaimDetail; anchor?: boo
   const number = new Intl.NumberFormat(language)
   return <article id={anchor ? claim.id : undefined} className="run-claim space-y-3 border-t border-border py-4">
     <div className="run-claim-margin space-y-2">
-      <ClaimStamp claim={claim} />
+      <MarginStamps claim={claim} />
       <Verification claim={claim} />
     </div>
     <div className="min-w-0 space-y-3">

@@ -9,7 +9,7 @@ import { Button, Chip } from '../components/ui'
 import { useI18n } from '../hooks'
 import { safeLink, reading, runCard, unlinked, useRunRecord } from './run-context'
 import { RunJourney, RunLoading, RunTitle } from './run-layout'
-import { studyInput, studyLink } from './study-layout'
+import { studyInput, studyLink, StudyPrimaryLink } from './study-layout'
 
 const personaId = resourceId('per')
 const scenarioId = resourceId('scn')
@@ -29,7 +29,7 @@ function PersonaRecord({ id }: { id: PanelMember['persona_id'] }) {
     item.workspace_id === record.workspace_id && item.card.persona_id === id && item.card.pack_id === item.pack_id)
   return <article className="space-y-6">
     <RunTitle surface="persona" />
-    <RunJourney />
+    <RunJourney action={<StudyPrimaryLink to={`/runs/${record.id}/brief`}>{t('nextStep.action.brief')}</StudyPrimaryLink>} />
     <div className={`${reading} space-y-5`}>
       {query.error ? <RequestFailure error={query.error} retry={() => void query.refetch()} />
         : !query.data ? <RunLoading />

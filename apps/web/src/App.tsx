@@ -12,6 +12,7 @@ import { ComponentGallery } from './pages/component-gallery'
 import { ToastProvider } from './components/core'
 import { useSession } from './session/context'
 import { StudiesPage } from './pages/studies'
+import { DecisionsPage } from './pages/decisions'
 import { StudyFormPage } from './pages/study-form'
 import { RouteSkeleton } from './pages/route-skeleton'
 import './pages/study.css'
@@ -44,6 +45,7 @@ function appRouter() {
       <Route path="/about" element={<AboutPage />} />
       {import.meta.env.DEV && <Route path="/_gallery" element={<Protected><ComponentGallery /></Protected>} />}
       <Route path="/studies" element={<ProtectedStudy><StudiesPage /></ProtectedStudy>} />
+      <Route path="/decisions" element={<ProtectedStudy><DecisionsPage /></ProtectedStudy>} />
       <Route path="/studies/new" element={<ProtectedStudy><StudyFormPage /></ProtectedStudy>} />
       <Route path="/studies/:id/edit" element={<ProtectedStudy><StudyFormPage edit /></ProtectedStudy>} />
       <Route path="/studies/:id/plan/:runId" lazy={async () => {
