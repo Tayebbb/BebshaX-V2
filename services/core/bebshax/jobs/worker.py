@@ -90,7 +90,9 @@ class JobWorker:
                 return
             except asyncio.TimeoutError:
                 try:
-                    await self.queue.refresh_lock(job.id)
+                    still_owned = await self.queue.refresh_lock(job.id, attempt=job.attempts)
+                    if not still_owned:
+                        return
                 except Exception:
                     logger.exception("Failed to refresh lock for job %s", job.id)
 
@@ -106,6 +108,7 @@ class JobWorker:
             await self.queue.fail(
                 job.id,
                 f"Unknown job kind: {job.kind}",
+                attempt=job.attempts,
                 retryable=False,
             )
             return True
@@ -121,7 +124,7 @@ class JobWorker:
             raise
         except NonRetryableJobError as exc:
             logger.warning("Job %s failed permanently: %s", job.id, exc)
-            await self.queue.fail(job.id, exc, retryable=False)
+            await self.queue.fail(job.id, exc, attempt=job.attempts, retryable=False)
         except Exception as exc:
             logger.exception(
                 "Job %s (kind=%s, attempt=%d/%d) failed",
@@ -133,12 +136,13 @@ class JobWorker:
             await self.queue.fail(
                 job.id,
                 exc,
+                attempt=job.attempts,
                 retryable=True,
                 base_backoff_s=self.base_backoff_s,
                 max_backoff_s=self.max_backoff_s,
             )
         else:
-            await self.queue.complete(job.id, result=result)
+            await self.queue.complete(job.id, result=result, attempt=job.attempts)
             logger.info("Job %s (kind=%s) succeeded", job.id, job.kind)
         finally:
             done.set()

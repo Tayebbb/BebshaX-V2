@@ -1,6 +1,9 @@
 """Postgres integration tests for the INF-05 job queue, worker, and FastAPI lifespan.
 
-Requires a reachable Postgres instance via DATABASE_URL (e.g. from `make up`).
+Requires a dedicated test Postgres database via DATABASE_URL (whose database name
+ends with `_test`, as configured by `make test-integration`). Refuses to run
+destructive TRUNCATE/rollback operations against non-test databases unless
+`BEBSHAX_ALLOW_DESTRUCTIVE_TESTS=1` is explicitly set.
 """
 
 from __future__ import annotations
@@ -13,6 +16,7 @@ from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
 import psycopg
+from psycopg.conninfo import conninfo_to_dict
 import pytest
 from fastapi.testclient import TestClient
 from psycopg_pool import AsyncConnectionPool
@@ -31,10 +35,27 @@ from bebshax.obs.health import create_app
 DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
 ALLOWED_CLAIM_LABELS = {"EVIDENCE", "SYNTHETIC", "ASSUMPTION", "REPLAY"}
 
-pytestmark = pytest.mark.skipif(
-    not DATABASE_URL,
-    reason="DATABASE_URL is not set; run against compose Postgres (make test-integration)",
-)
+
+def _is_safe_test_db(dsn: str) -> bool:
+    if os.environ.get("BEBSHAX_ALLOW_DESTRUCTIVE_TESTS", "").strip() == "1":
+        return True
+    try:
+        dbname = str(conninfo_to_dict(dsn).get("dbname") or "")
+    except Exception:
+        return False
+    return dbname.endswith("_test")
+
+
+pytestmark = [
+    pytest.mark.skipif(
+        not DATABASE_URL,
+        reason="DATABASE_URL is not set; run against isolated Compose test DB (make test-integration)",
+    ),
+    pytest.mark.skipif(
+        bool(DATABASE_URL) and not _is_safe_test_db(DATABASE_URL),
+        reason="Refusing destructive integration tests on non-*_test database; use `make test-integration` or set BEBSHAX_ALLOW_DESTRUCTIVE_TESTS=1",
+    ),
+]
 
 
 @asynccontextmanager
@@ -229,6 +250,24 @@ def test_recover_stale_running_jobs():
             assert r_row is not None and r_row.status == "queued" and r_row.locked_at is None
             assert r_row.last_error is not None and "stale" in r_row.last_error.lower()
             assert e_row is not None and e_row.status == "failed" and e_row.locked_at is None
+
+            # Reclaim retryable on attempt 2; expired attempt 1 must be fenced out
+            async with queue._pool.connection() as conn:
+                async with conn.cursor() as cur:
+                    await cur.execute(
+                        "UPDATE jobs SET run_after = NOW() - INTERVAL '1 second' WHERE id = %s",
+                        (retryable.id,),
+                    )
+                await conn.commit()
+
+            reclaimed = await queue.claim()
+            assert reclaimed is not None and reclaimed.id == retryable.id and reclaimed.attempts == 2
+            assert await queue.refresh_lock(retryable.id, attempt=1) is False
+            assert await queue.complete(retryable.id, {"stale": True}, attempt=1) is False
+            assert await queue.fail(retryable.id, "stale fail", attempt=1) is None
+            assert await queue.complete(retryable.id, {"fresh": True}, attempt=2) is True
+            final_row = await queue.get(retryable.id)
+            assert final_row is not None and final_row.status == "succeeded" and final_row.result == {"fresh": True}
 
     asyncio.run(_run())
 
