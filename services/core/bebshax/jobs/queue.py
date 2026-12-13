@@ -465,7 +465,7 @@ class JobQueue:
             async with conn.cursor(row_factory=dict_row) as cur:
                 await cur.execute(
                     """
-                    SELECT id, attempts, max_attempts
+                    SELECT id, attempts, max_attempts, cancel_requested
                     FROM jobs
                     WHERE status = 'running'
                       AND locked_at IS NOT NULL
@@ -477,6 +477,18 @@ class JobQueue:
                 stale = await cur.fetchall()
                 now = datetime.now(timezone.utc)
                 for row in stale:
+                    if row["cancel_requested"]:
+                        await cur.execute(
+                            """
+                            UPDATE jobs
+                            SET status = 'cancelled',
+                                locked_at = NULL,
+                                updated_at = NOW()
+                            WHERE id = %s
+                            """,
+                            (row["id"],),
+                        )
+                        continue
                     attempts = int(row["attempts"])
                     max_attempts = int(row["max_attempts"])
                     err_text = f"StaleLockRecovered: running job exceeded {stale_after_s:.0f}s lock timeout"

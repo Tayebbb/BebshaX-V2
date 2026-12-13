@@ -418,6 +418,25 @@ def test_cancel_queued_and_running_jobs():
             cancelled_row = await queue.get(racing.id)
             assert cancelled_row is not None and cancelled_row.status == "cancelled"
 
+            # 4. Cancelled running job on its final attempt whose lock expires recovers as cancelled, not failed
+            stale_cancelled = await queue.enqueue("test.stale_cancel", {"step": 0}, max_attempts=1)
+            claimed_stale = await queue.claim()
+            assert claimed_stale is not None and claimed_stale.id == stale_cancelled.id
+            await queue.cancel(stale_cancelled.id)
+            async with queue._pool.connection() as conn:
+                async with conn.cursor() as cur:
+                    await cur.execute(
+                        "UPDATE jobs SET locked_at = NOW() - INTERVAL '5 minutes' WHERE id = %s",
+                        (stale_cancelled.id,),
+                    )
+                await conn.commit()
+            requeued, failed = await queue.recover_stale_jobs(stale_after_s=60.0)
+            assert (requeued, failed) == (0, 0)
+            recovered = await queue.get(stale_cancelled.id)
+            assert recovered is not None
+            assert recovered.status == "cancelled"
+            assert recovered.locked_at is None
+
     asyncio.run(_run())
 
 
