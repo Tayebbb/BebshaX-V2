@@ -1,0 +1,146 @@
+"""Job handlers bridging the Postgres job queue to BebshaX's ResearchRunner."""
+
+from __future__ import annotations
+
+import os
+from typing import Any, Awaitable, Callable
+
+from langgraph.checkpoint.memory import InMemorySaver
+
+from bebshax.agents.fake_llm import FakeLLM
+from bebshax.agents.ports import FakePublishGate, MemoryStore
+from bebshax.agents.runner import ResearchRunner
+from bebshax.agents.runtime import Deps
+from bebshax.jobs.queue import Job
+from bebshax.llm import Budget, Gateway, GatewayConfig, Mode, Route, RunContext, Tier
+from bebshax.tools.fakes import FakeTools
+
+DEFAULT_JOB_KIND = "research.run"
+
+CancelCheck = Callable[[], Awaitable[bool]]
+JobHandler = Callable[..., Awaitable[dict[str, Any] | None]]
+
+DEFAULT_STUDY: dict[str, Any] = {
+    "title": "Dhaka D2C subscription validation",
+    "decision_question": "Should we launch a monthly subscription bundle in Dhaka?",
+    "context": "Early-stage Bangladeshi consumer brand testing pricing and retention.",
+    "scenarios": [
+        {
+            "id": "scn_A",
+            "label": "A: Monthly bundle",
+            "description": "BDT 999/month subscription with free delivery inside Dhaka.",
+        },
+        {
+            "id": "scn_B",
+            "label": "B: Pay-per-order",
+            "description": "BDT 1,150 single purchase with BDT 80 delivery fee.",
+        },
+    ],
+    "market": "Bangladesh",
+}
+
+
+def build_fake_gateway() -> Gateway:
+    """Build an in-process FAKE-mode LLM gateway requiring no API keys."""
+    cfg = GatewayConfig()
+    for tier in Tier:
+        cfg.routes[(Mode.FAKE, tier)] = [Route("fake", f"fake-{tier.value}")]
+    return Gateway(config=cfg, providers={"fake": FakeLLM().provider()})
+
+
+def _normalize_study(raw: Any) -> dict[str, Any]:
+    if not isinstance(raw, dict):
+        return dict(DEFAULT_STUDY)
+    study = dict(DEFAULT_STUDY)
+    for key in ("title", "decision_question", "context", "scenarios", "market"):
+        if raw.get(key) is not None:
+            study[key] = raw[key]
+    return study
+
+
+async def run_research_job(
+    job: Job,
+    is_cancelled: CancelCheck | None = None,
+) -> dict[str, Any]:
+    """Execute a research study through ResearchRunner in FAKE mode.
+
+    Preserves every claim's provenance label (EVIDENCE / SYNTHETIC / ASSUMPTION / REPLAY)
+    exactly as produced by the agent core.
+    """
+    from bebshax.jobs.worker import JobCancelledError
+
+    async def _check_cancelled() -> None:
+        if is_cancelled is not None and await is_cancelled():
+            raise JobCancelledError(f"Job {job.id} cancelled")
+
+    await _check_cancelled()
+
+    payload = job.payload or {}
+    mode_name = str(payload.get("mode") or os.environ.get("BEBSHAX_MODE", "FAKE")).upper()
+    if mode_name != Mode.FAKE.value:
+        raise ValueError(f"Only FAKE mode is supported by the job worker right now (got {mode_name!r})")
+
+    mode = Mode.FAKE
+    run_id = str(job.run_id or payload.get("run_id") or f"run_{job.id.hex[:12]}")
+    workspace_id = str(payload.get("workspace_id") or "ws_default")
+    lang = str(payload.get("lang") or "en")
+    seed = int(payload.get("seed", 42))
+    persona_pack = str(payload.get("persona_pack") or "bn_in_proxy")
+    auto_approve = bool(payload.get("auto_approve", True))
+    study = _normalize_study(payload.get("study"))
+
+    store = MemoryStore()
+    store.register_run(run_id, mode.value)
+    ctx = RunContext(run_id=run_id, mode=mode, budget=Budget(max_calls=400, max_tokens=2_000_000))
+    deps = Deps(
+        run_id=run_id,
+        workspace_id=workspace_id,
+        gateway=build_fake_gateway(),
+        llm_ctx=ctx,
+        tools=FakeTools(store).registry(),
+        store=store,
+        data=store,
+        gate=FakePublishGate(),
+    )
+    runner = ResearchRunner(deps, InMemorySaver())
+
+    outcome = await runner.start(
+        {
+            "mode": mode.value,
+            "seed": seed,
+            "lang": lang,
+            "persona_pack": persona_pack,
+            "study": study,
+        }
+    )
+    await _check_cancelled()
+    if auto_approve and outcome.status == "AWAITING_APPROVAL":
+        outcome = await runner.approve()
+    await _check_cancelled()
+
+    claims = await store.claims(run_id)
+    syn = await store.get_step(run_id, "synthesizer")
+    brief = syn["update"]["draft"] if syn and isinstance(syn.get("update"), dict) else None
+    failure = next(
+        (e["payload"].get("failure") for e in store.events.get(run_id, []) if e.get("type") == "run.failed"),
+        None,
+    )
+
+    result: dict[str, Any] = {
+        "run_id": run_id,
+        "mode": mode.value,
+        "status": outcome.status,
+        "degraded": ctx.degraded,
+        "calls": ctx.budget.used_calls,
+        "events_count": len(store.events.get(run_id, [])),
+        "claims": claims,
+    }
+    if brief is not None:
+        result["brief"] = brief
+    if failure is not None:
+        result["failure"] = failure
+    return result
+
+
+def default_handlers() -> dict[str, JobHandler]:
+    return {DEFAULT_JOB_KIND: run_research_job}
