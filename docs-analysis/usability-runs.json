@@ -1,0 +1,116 @@
+[
+  {
+    "task": "start-sample-decision",
+    "label": "Start the seeded sample decision",
+    "width": 1440,
+    "clicks": 1,
+    "trail": [
+      "landing: Try a sample decision"
+    ],
+    "outcome": "Make the decision clear before testing.",
+    "error": null
+  },
+  {
+    "task": "find-the-brief",
+    "label": "Find the decision brief",
+    "width": 1440,
+    "clicks": 2,
+    "trail": [
+      "landing: Try a sample decision",
+      "run nav: Decision brief"
+    ],
+    "outcome": "Decision brief",
+    "error": null
+  },
+  {
+    "task": "understand-synthetic",
+    "label": "Understand what the Synthetic label means",
+    "width": 1440,
+    "clicks": 2,
+    "trail": [
+      "landing: Try a sample decision",
+      "run nav: Decision brief"
+    ],
+    "outcome": "Synthetic on the brief: True; claim stamps: 5",
+    "error": null
+  },
+  {
+    "task": "switch-to-bangla",
+    "label": "Switch the interface to Bangla",
+    "width": 1440,
+    "clicks": 1,
+    "trail": [
+      "header: language toggle"
+    ],
+    "outcome": "bn",
+    "error": null
+  },
+  {
+    "task": "start-new-decision",
+    "label": "Start a new decision",
+    "width": 1440,
+    "clicks": 1,
+    "trail": [
+      "app nav: New decision"
+    ],
+    "outcome": "wizard opened at step 1",
+    "error": null
+  },
+  {
+    "task": "start-sample-decision",
+    "label": "Start the seeded sample decision",
+    "width": 390,
+    "clicks": 1,
+    "trail": [
+      "landing: Try a sample decision"
+    ],
+    "outcome": "Make the decision clear before testing.",
+    "error": null
+  },
+  {
+    "task": "find-the-brief",
+    "label": "Find the decision brief",
+    "width": 390,
+    "clicks": 2,
+    "trail": [
+      "landing: Try a sample decision",
+      "run nav: Decision brief"
+    ],
+    "outcome": "Decision brief",
+    "error": null
+  },
+  {
+    "task": "understand-synthetic",
+    "label": "Understand what the Synthetic label means",
+    "width": 390,
+    "clicks": 2,
+    "trail": [
+      "landing: Try a sample decision",
+      "run nav: Decision brief"
+    ],
+    "outcome": "Synthetic on the brief: True; claim stamps: 5",
+    "error": null
+  },
+  {
+    "task": "switch-to-bangla",
+    "label": "Switch the interface to Bangla",
+    "width": 390,
+    "clicks": 1,
+    "trail": [
+      "header: language toggle"
+    ],
+    "outcome": "bn",
+    "error": null
+  },
+  {
+    "task": "start-new-decision",
+    "label": "Start a new decision",
+    "width": 390,
+    "clicks": 1,
+    "trail": [
+      "app nav: New decision"
+    ],
+    "outcome": "wizard opened at step 1",
+    "error": null
+  }
+]
