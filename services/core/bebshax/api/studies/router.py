@@ -18,11 +18,13 @@ from bebshax.api.workspaces import (
 )
 from bebshax.data.models.studies import Study
 
-from .schemas import StudyCreate, StudyOut, StudySummaryPageOut
+from .mutations import parse_if_match, patch_study
+from .schemas import StudyCreate, StudyOut, StudyPatch, StudySummaryPageOut
 from .service import create_study, format_etag, get_study, list_studies
 
 router = APIRouter(tags=["Studies"])
 _require_study_read = require_resource_access(Study, writable=False)
+_require_study_write = require_resource_access(Study, writable=True)
 
 
 @router.get("/workspaces/{ws}/studies", response_model=StudySummaryPageOut, status_code=200)
@@ -82,5 +84,40 @@ async def get_study_route(
 ) -> StudyOut:
     """Return full Study detail with ordered Scenarios, Run state, and ETag."""
     study = await get_study(session, access, id)
+    response.headers["ETag"] = format_etag(study.version)
+    return study
+
+
+@router.patch("/studies/{id}", response_model=StudyOut, status_code=200)
+async def patch_study_route(
+    id: str,
+    request: Request,
+    response: Response,
+    access: WorkspaceAccess = Depends(_require_study_write),
+    session: AsyncSession = Depends(get_db_session),
+) -> StudyOut:
+    """Partially update Study fields or replace Scenarios with optimistic concurrency."""
+    expected_version = parse_if_match(request.headers.get("If-Match"))
+
+    try:
+        raw_body = await request.json()
+    except (json.JSONDecodeError, ValueError) as exc:
+        raise validation_error("body", "json_invalid", "Malformed JSON request body.") from exc
+
+    if not isinstance(raw_body, dict):
+        raise validation_error("body", "dict_type", "Request body must be a JSON object.")
+
+    try:
+        payload = StudyPatch.model_validate(raw_body)
+    except ValidationError as exc:
+        raise pydantic_validation_error(exc) from exc
+
+    study = await patch_study(
+        session,
+        access,
+        id,
+        expected_version=expected_version,
+        payload=payload,
+    )
     response.headers["ETag"] = format_etag(study.version)
     return study

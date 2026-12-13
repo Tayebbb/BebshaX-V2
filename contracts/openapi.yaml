@@ -1900,12 +1900,12 @@ components:
       in: header
       required: true
       description: |
-        Optimistic concurrency guard matching the current entity `version`.
-        Accepts either a quoted ETag (`"1"`) or raw integer string (`1`).
-        Stale versions return `409 VERSION_CONFLICT`.
+        Optimistic concurrency guard matching the current entity `version` (positive integer >= 1).
+        Accepts either a properly quoted ETag (`"1"`) or raw positive integer string (`1`).
+        Missing or malformed headers return `422 VALIDATION_FAILED`; stale versions return `409 VERSION_CONFLICT`.
       schema:
         type: string
-        pattern: '^"?[0-9]+"?$'
+        pattern: '^([1-9][0-9]*|"[1-9][0-9]*")$'
       example: '"1"'
     IdempotencyKeyHeader:
       name: Idempotency-Key
@@ -2280,9 +2280,15 @@ components:
       type: object
       description: |
         Partial update payload for a Study. Scalar fields and `market` may be updated whenever no Run is active;
-        `lang`, `persona_pack`, and `scenarios` (full replacement) may only be modified when `has_runs` is `false`.
+        `lang`, `persona_pack`, and `scenarios` (full replacement) may only be modified when `has_runs` is `false`
+        (supplying them when `has_runs` is `true` returns `409 INVALID_STATE` even if values match existing).
+        Empty edits return `422 VALIDATION_FAILED`.
+      minProperties: 1
       additionalProperties: false
       properties:
+        id:
+          type: string
+          description: Optional client-supplied ID; accepted and ignored because Study IDs are server-generated (BR-9).
         title:
           type: string
           minLength: 1
