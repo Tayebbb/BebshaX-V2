@@ -1,0 +1,6 @@
+# Core API & worker runtime dependencies (INF-04 / INF-05).
+# Installed alongside services/core/bebshax/llm/requirements.txt.
+fastapi>=0.115,<1
+uvicorn[standard]>=0.32,<1
+psycopg[binary,pool]>=3.2,<4
+pydantic-settings>=2.6,<3
