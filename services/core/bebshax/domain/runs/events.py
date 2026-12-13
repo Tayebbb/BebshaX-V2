@@ -7,7 +7,57 @@ from typing import Any
 from sqlalchemy import insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bebshax.data.models.runs import Run, RunEvent
+from bebshax.data.models.runs import ACTIVE_STATES, RUN_STATES, Run, RunEvent
+
+TERMINAL_STATES = frozenset(RUN_STATES.split()) - frozenset(ACTIVE_STATES)
+
+
+async def fetch_run_stream_state(
+    session: AsyncSession,
+    *,
+    workspace_id: str,
+    run_id: str,
+) -> dict[str, Any] | None:
+    """Fetch the current Run status, mode, and committed event_seq."""
+    stmt = select(Run.id, Run.status, Run.mode, Run.event_seq).where(
+        Run.workspace_id == workspace_id,
+        Run.id == run_id,
+    )
+    res = await session.execute(stmt)
+    row = res.mappings().one_or_none()
+    return dict(row) if row is not None else None
+
+
+async def fetch_run_events_after(
+    session: AsyncSession,
+    *,
+    workspace_id: str,
+    run_id: str,
+    after_seq: int,
+    limit: int = 200,
+) -> list[dict[str, Any]]:
+    """Fetch committed C-02 RunEvents strictly after `after_seq` in seq order."""
+    stmt = (
+        select(
+            RunEvent.run_id,
+            RunEvent.seq,
+            RunEvent.schema_version,
+            RunEvent.ts,
+            RunEvent.mode,
+            RunEvent.type,
+            RunEvent.node,
+            RunEvent.payload,
+        )
+        .where(
+            RunEvent.workspace_id == workspace_id,
+            RunEvent.run_id == run_id,
+            RunEvent.seq > after_seq,
+        )
+        .order_by(RunEvent.seq.asc())
+        .limit(limit)
+    )
+    res = await session.execute(stmt)
+    return [serialize_run_event(dict(row)) for row in res.mappings().all()]
 
 
 def serialize_run_event(row: dict[str, Any]) -> dict[str, Any]:

@@ -1185,6 +1185,8 @@ paths:
                       estimate:
                         calls: 156
                         tokens: 412000
+        "400":
+          $ref: "#/components/responses/BadRequestError"
         "401":
           $ref: "#/components/responses/UnauthorizedError"
         "404":
@@ -3476,6 +3478,21 @@ components:
           $ref: "#/components/schemas/ReadyChecks"
 
   responses:
+    BadRequestError:
+      description: Malformed, mismatched, or ahead-of-tail SSE cursor (`Last-Event-ID` or `after_seq`).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error:
+              code: VALIDATION_FAILED
+              message: Cursor 12 exceeds committed event_seq 7.
+              details:
+                - field: cursor
+                  issue: cursor_ahead_of_tail
+              request_id: req_01JH8K2M4N6P8Q0R2S4T6V8W0P
+              retry_after_s: null
     UnauthorizedError:
       description: Missing, expired, or invalid Firebase bearer JWT.
       content:
