@@ -1,0 +1,290 @@
+"""Postgres integration tests for the INF-05 job queue, worker, and FastAPI lifespan.
+
+Requires a reachable Postgres instance via DATABASE_URL (e.g. from `make up`).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import time
+import uuid
+from contextlib import asynccontextmanager
+from typing import AsyncIterator
+
+import psycopg
+import pytest
+from fastapi.testclient import TestClient
+from psycopg_pool import AsyncConnectionPool
+
+from bebshax.jobs import (
+    DEFAULT_JOB_KIND,
+    Job,
+    JobQueue,
+    JobWorker,
+    apply_migrations,
+    default_handlers,
+    rollback_migrations,
+)
+from bebshax.obs.health import create_app
+
+DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+ALLOWED_CLAIM_LABELS = {"EVIDENCE", "SYNTHETIC", "ASSUMPTION", "REPLAY"}
+
+pytestmark = pytest.mark.skipif(
+    not DATABASE_URL,
+    reason="DATABASE_URL is not set; run against compose Postgres (make test-integration)",
+)
+
+
+@asynccontextmanager
+async def _clean_queue() -> AsyncIterator[JobQueue]:
+    apply_migrations(DATABASE_URL)
+    with psycopg.connect(DATABASE_URL, autocommit=True) as conn:
+        with conn.cursor() as cur:
+            cur.execute("TRUNCATE TABLE jobs")
+
+    pool = AsyncConnectionPool(conninfo=DATABASE_URL, min_size=2, max_size=8, open=False)
+    await pool.open(wait=True)
+    try:
+        yield JobQueue(pool)
+    finally:
+        await pool.close()
+
+
+def test_enqueue_claim_succeed_with_research_runner():
+    async def _run() -> None:
+        async with _clean_queue() as queue:
+            job = await queue.enqueue(
+                DEFAULT_JOB_KIND,
+                {"lang": "en", "seed": 42, "study": {"title": "INF-05 queue test"}},
+            )
+            assert job.status == "queued"
+            assert job.attempts == 0
+            assert job.max_attempts == 3
+
+            worker = JobWorker(queue=queue, handlers=default_handlers())
+            processed = await worker.run_once()
+            assert processed is True
+
+            stored = await queue.get(job.id)
+            assert stored is not None
+            assert stored.status == "succeeded"
+            assert stored.attempts == 1
+            assert stored.locked_at is None
+            assert stored.last_error is None
+            assert stored.result is not None
+            assert stored.result["mode"] == "FAKE"
+            assert stored.result["status"] == "PUBLISHED"
+            assert len(stored.result["claims"]) > 0
+            for claim in stored.result["claims"]:
+                assert claim["type"] in ALLOWED_CLAIM_LABELS
+
+    asyncio.run(_run())
+
+
+def test_failure_retries_with_backoff_then_marks_failed():
+    async def _run() -> None:
+        async with _clean_queue() as queue:
+            attempts_seen: list[int] = []
+
+            async def always_fail(job: Job) -> dict:
+                attempts_seen.append(job.attempts)
+                raise RuntimeError(f"boom on attempt {job.attempts}")
+
+            job = await queue.enqueue("test.flaky", {"x": 1}, max_attempts=3)
+            worker = JobWorker(
+                queue=queue,
+                handlers={"test.flaky": always_fail},
+                base_backoff_s=5.0,
+                max_backoff_s=60.0,
+            )
+
+            # Attempt 1 -> fails and requeues with backoff in the future
+            assert await worker.run_once() is True
+            after_1 = await queue.get(job.id)
+            assert after_1 is not None
+            assert after_1.status == "queued"
+            assert after_1.attempts == 1
+            assert after_1.locked_at is None
+            assert after_1.last_error is not None and "boom on attempt 1" in after_1.last_error
+            assert after_1.run_after > after_1.updated_at
+
+            # Cannot be claimed immediately while in backoff window
+            assert await queue.claim() is None
+
+            # Fast-forward run_after to simulate backoff expiring -> Attempt 2
+            async with queue._pool.connection() as conn:
+                async with conn.cursor() as cur:
+                    await cur.execute(
+                        "UPDATE jobs SET run_after = NOW() - INTERVAL '1 second' WHERE id = %s",
+                        (job.id,),
+                    )
+                await conn.commit()
+
+            assert await worker.run_once() is True
+            after_2 = await queue.get(job.id)
+            assert after_2 is not None
+            assert after_2.status == "queued"
+            assert after_2.attempts == 2
+            assert after_2.last_error is not None and "boom on attempt 2" in after_2.last_error
+
+            # Fast-forward run_after -> Attempt 3 (final) -> terminal failed
+            async with queue._pool.connection() as conn:
+                async with conn.cursor() as cur:
+                    await cur.execute(
+                        "UPDATE jobs SET run_after = NOW() - INTERVAL '1 second' WHERE id = %s",
+                        (job.id,),
+                    )
+                await conn.commit()
+
+            assert await worker.run_once() is True
+            after_3 = await queue.get(job.id)
+            assert after_3 is not None
+            assert after_3.status == "failed"
+            assert after_3.attempts == 3
+            assert after_3.locked_at is None
+            assert after_3.last_error is not None and "boom on attempt 3" in after_3.last_error
+            assert attempts_seen == [1, 2, 3]
+
+            # No longer claimable
+            assert await queue.claim() is None
+
+    asyncio.run(_run())
+
+
+def test_two_workers_never_claim_the_same_job():
+    async def _run() -> None:
+        async with _clean_queue() as queue:
+            # Part 1: Direct concurrent claim race on a single job
+            single = await queue.enqueue("test.race", {"n": 0})
+            r1, r2 = await asyncio.gather(queue.claim(), queue.claim())
+            claimed = [r for r in (r1, r2) if r is not None]
+            assert len(claimed) == 1
+            assert claimed[0].id == single.id
+            await queue.complete(single.id, {"ok": True})
+
+            # Part 2: Four concurrent workers draining 12 jobs — zero duplicate executions
+            total_jobs = 12
+            enqueued_ids: set[uuid.UUID] = set()
+            for i in range(total_jobs):
+                j = await queue.enqueue("test.concurrent", {"idx": i})
+                enqueued_ids.add(j.id)
+
+            executed: list[uuid.UUID] = []
+
+            async def slow_handler(job: Job) -> dict:
+                await asyncio.sleep(0.05)
+                executed.append(job.id)
+                return {"idx": job.payload["idx"]}
+
+            workers = [
+                JobWorker(queue=queue, handlers={"test.concurrent": slow_handler}, poll_interval_s=0.02)
+                for _ in range(4)
+            ]
+
+            async def drain(w: JobWorker) -> None:
+                while await w.run_once():
+                    pass
+
+            await asyncio.gather(*(drain(w) for w in workers))
+
+            assert len(executed) == total_jobs
+            assert set(executed) == enqueued_ids
+
+            for jid in enqueued_ids:
+                row = await queue.get(jid)
+                assert row is not None
+                assert row.status == "succeeded"
+                assert row.attempts == 1
+
+    asyncio.run(_run())
+
+
+def test_recover_stale_running_jobs():
+    async def _run() -> None:
+        async with _clean_queue() as queue:
+            retryable = await queue.enqueue("test.stale", {"case": "retry"}, max_attempts=3)
+            exhausted = await queue.enqueue("test.stale", {"case": "exhaust"}, max_attempts=1)
+
+            c1 = await queue.claim()
+            c2 = await queue.claim()
+            assert c1 is not None and c2 is not None
+            assert {c1.id, c2.id} == {retryable.id, exhausted.id}
+
+            # Backdate locked_at to simulate crashed worker
+            async with queue._pool.connection() as conn:
+                async with conn.cursor() as cur:
+                    await cur.execute(
+                        "UPDATE jobs SET locked_at = NOW() - INTERVAL '10 minutes' WHERE id IN (%s, %s)",
+                        (retryable.id, exhausted.id),
+                    )
+                await conn.commit()
+
+            requeued, failed = await queue.recover_stale_jobs(stale_after_s=60.0, base_backoff_s=1.0)
+            assert (requeued, failed) == (1, 1)
+
+            r_row = await queue.get(retryable.id)
+            e_row = await queue.get(exhausted.id)
+            assert r_row is not None and r_row.status == "queued" and r_row.locked_at is None
+            assert r_row.last_error is not None and "stale" in r_row.last_error.lower()
+            assert e_row is not None and e_row.status == "failed" and e_row.locked_at is None
+
+    asyncio.run(_run())
+
+
+def test_app_lifespan_auto_migrates_starts_worker_and_processes_job(monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", DATABASE_URL)
+    monkeypatch.setenv("BEBSHAX_MODE", "FAKE")
+    monkeypatch.delenv("BEBSHAX_DISABLE_WORKER", raising=False)
+
+    # Start from a clean unmigrated DB and verify /readyz reports 503 before startup
+    rollback_migrations(DATABASE_URL)
+    raw_app = create_app()
+    client_no_lifespan = TestClient(raw_app)
+    r_before = client_no_lifespan.get("/readyz")
+    assert r_before.status_code == 503
+    assert r_before.json()["checks"]["migrations"]["ok"] is False
+
+    # Entering TestClient context runs lifespan: auto-migrates + starts in-process worker
+    with TestClient(create_app()) as client:
+        h = client.get("/healthz")
+        assert h.status_code == 200
+        assert h.json()["worker"] == "running"
+
+        r = client.get("/readyz")
+        assert r.status_code == 200
+        body = r.json()
+        assert body["status"] == "ready"
+        assert body["checks"]["database"]["ok"] is True
+        assert body["checks"]["migrations"]["ok"] is True
+
+        # Insert a job directly into Postgres and wait for the background worker to complete it
+        job_id = uuid.uuid4()
+        with psycopg.connect(DATABASE_URL, autocommit=True) as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    INSERT INTO jobs (id, kind, payload, status, max_attempts)
+                    VALUES (%s, %s, %s::jsonb, 'queued', 3)
+                    """,
+                    (job_id, DEFAULT_JOB_KIND, '{"lang": "en", "seed": 42}'),
+                )
+
+        deadline = time.monotonic() + 30.0
+        status = "queued"
+        result = None
+        while time.monotonic() < deadline:
+            with psycopg.connect(DATABASE_URL) as conn:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT status, result FROM jobs WHERE id = %s", (job_id,))
+                    row = cur.fetchone()
+            if row and row[0] in ("succeeded", "failed"):
+                status, result = row[0], row[1]
+                break
+            time.sleep(0.25)
+
+        assert status == "succeeded"
+        assert result is not None
+        assert result["status"] == "PUBLISHED"
+        assert result["mode"] == "FAKE"

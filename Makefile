@@ -4,7 +4,7 @@ SHELL := /usr/bin/env bash
 COMPOSE := docker compose
 PORT ?= 8000
 
-.PHONY: help env up down logs ps readyz test reset-db
+.PHONY: help env up down logs ps readyz test test-integration reset-db
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -48,6 +48,18 @@ readyz: ## Poll /readyz until the backend reports ready (up to 60s)
 
 test: ## Run core unit tests inside the backend container image
 	$(COMPOSE) run --rm --no-deps -v "$(CURDIR):/app:ro" backend pytest -o cache_dir=/tmp/pytest_cache services/core/tests/unit
+
+test-integration: env ## Run Postgres job-queue integration tests against Compose Postgres (isolated bebshax_test DB)
+	$(COMPOSE) up -d --wait postgres
+	$(COMPOSE) exec -T postgres sh -c 'psql -U "$${POSTGRES_USER:-bebshax}" -d postgres -tc "SELECT 1 FROM pg_database WHERE datname = '\''bebshax_test'\''" | grep -q 1 || psql -U "$${POSTGRES_USER:-bebshax}" -d postgres -c "CREATE DATABASE bebshax_test"'
+	@u="bebshax"; p="bebshax_dev"; \
+	if [ -f .env ]; then \
+		eu=$$(grep -E '^POSTGRES_USER=' .env | tail -n 1 | cut -d= -f2- | tr -d '[:space:]"'\'''); \
+		ep=$$(grep -E '^POSTGRES_PASSWORD=' .env | tail -n 1 | cut -d= -f2- | tr -d '[:space:]"'\'''); \
+		if [ -n "$$eu" ]; then u="$$eu"; fi; \
+		if [ -n "$$ep" ]; then p="$$ep"; fi; \
+	fi; \
+	$(COMPOSE) run --rm --no-deps -e "DATABASE_URL=postgresql://$$u:$$p@postgres:5432/bebshax_test" -v "$(CURDIR):/app:ro" backend pytest -o cache_dir=/tmp/pytest_cache services/core/tests/integration
 
 reset-db: ## Wipe the local Postgres volume and restart the database cleanly
 	$(COMPOSE) down -v
