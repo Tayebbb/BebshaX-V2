@@ -68,6 +68,16 @@ class ScenarioInput(BaseModel):
         return _clean_text(value)
 
 
+def _validate_unique_scenario_labels(scenarios: list[ScenarioInput]) -> list[ScenarioInput]:
+    seen: set[str] = set()
+    for scenario in scenarios:
+        key = scenario.label.casefold()
+        if key in seen:
+            raise ValueError("Scenario labels must be unique (case-insensitive) within a Study.")
+        seen.add(key)
+    return scenarios
+
+
 class StudyCreate(BaseModel):
     """Study creation payload; client-supplied id is ignored (BR-9)."""
 
@@ -90,13 +100,44 @@ class StudyCreate(BaseModel):
     @field_validator("scenarios")
     @classmethod
     def _unique_scenario_labels(cls, scenarios: list[ScenarioInput]) -> list[ScenarioInput]:
-        seen: set[str] = set()
-        for scenario in scenarios:
-            key = scenario.label.casefold()
-            if key in seen:
-                raise ValueError("Scenario labels must be unique (case-insensitive) within a Study.")
-            seen.add(key)
-        return scenarios
+        return _validate_unique_scenario_labels(scenarios)
+
+
+class StudyPatch(BaseModel):
+    """Partial Study update payload; client-supplied id is ignored (BR-9)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: Any = Field(default=None, exclude=True)
+    title: str | None = Field(default=None, min_length=1, max_length=120)
+    decision_question: str | None = Field(default=None, min_length=15, max_length=500)
+    context: str | None = Field(default=None, max_length=4000)
+    lang: StudyLang | None = None
+    persona_pack: PersonaPackId | None = None
+    market: MarketFacets | None = None
+    scenarios: list[ScenarioInput] | None = Field(default=None, min_length=1, max_length=3)
+
+    @field_validator("title", "decision_question", "context", mode="before")
+    @classmethod
+    def _clean_fields(cls, value: Any) -> Any:
+        return _clean_text(value)
+
+    @field_validator("scenarios")
+    @classmethod
+    def _unique_scenario_labels(cls, scenarios: list[ScenarioInput] | None) -> list[ScenarioInput] | None:
+        if scenarios is not None:
+            return _validate_unique_scenario_labels(scenarios)
+        return None
+
+    @model_validator(mode="after")
+    def _validate_patch_fields(self) -> "StudyPatch":
+        updatable = self.model_fields_set - {"id"}
+        if not updatable:
+            raise ValueError("At least one editable field must be provided.")
+        for field in ("title", "decision_question", "lang", "persona_pack", "market", "scenarios"):
+            if field in self.model_fields_set and getattr(self, field) is None:
+                raise ValueError(f"{field} cannot be null.")
+        return self
 
 
 class ScenarioOut(BaseModel):

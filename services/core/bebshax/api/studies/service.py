@@ -30,7 +30,7 @@ def _to_scenario_out(row: dict[str, Any]) -> ScenarioOut:
     )
 
 
-def _to_study_out(
+def to_study_out(
     study_row: dict[str, Any],
     scenario_rows: list[dict[str, Any]],
     *,
@@ -90,7 +90,7 @@ async def create_study(
     if session.in_transaction():
         await session.commit()
 
-    return _to_study_out(
+    return to_study_out(
         study_row,
         scenario_rows,
         has_runs=False,
@@ -114,7 +114,7 @@ async def get_study(
     if run_state is None:
         raise ApiError(404, "NOT_FOUND", "Resource not found.")
 
-    return _to_study_out(
+    return to_study_out(
         study_row,
         scenario_rows,
         has_runs=bool(run_state["has_runs"]),
