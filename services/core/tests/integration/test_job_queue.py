@@ -279,7 +279,8 @@ def test_app_lifespan_auto_migrates_starts_worker_and_processes_job(monkeypatch)
     monkeypatch.setenv("BEBSHAX_MODE", "FAKE")
     monkeypatch.delenv("BEBSHAX_DISABLE_WORKER", raising=False)
 
-    # Start from a clean unmigrated DB and verify /readyz reports 503 before startup
+    # Start from a clean unmigrated DB (rolling back twice verifies idempotent rollback on unmigrated DB)
+    rollback_migrations(DATABASE_URL)
     rollback_migrations(DATABASE_URL)
     raw_app = create_app()
     client_no_lifespan = TestClient(raw_app)
