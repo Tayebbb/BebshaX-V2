@@ -29,7 +29,12 @@ services:
       - path: .env
         required: false
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-bebshax}:${POSTGRES_PASSWORD:-bebshax_dev}@postgres:5432/${POSTGRES_DB:-bebshax}
+      DATABASE_URL: ${DATABASE_URL:-}
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGUSER: ${POSTGRES_USER:-bebshax}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-bebshax_dev}
+      PGDATABASE: ${POSTGRES_DB:-bebshax}
       BEBSHAX_ENV: ${BEBSHAX_ENV:-local}
       BEBSHAX_LLM_MODE: ${BEBSHAX_LLM_MODE:-FAKE}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
@@ -58,7 +63,12 @@ services:
       - path: .env
         required: false
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-bebshax}:${POSTGRES_PASSWORD:-bebshax_dev}@postgres:5432/${POSTGRES_DB:-bebshax}
+      DATABASE_URL: ${DATABASE_URL:-}
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGUSER: ${POSTGRES_USER:-bebshax}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-bebshax_dev}
+      PGDATABASE: ${POSTGRES_DB:-bebshax}
       BEBSHAX_ENV: ${BEBSHAX_ENV:-local}
       BEBSHAX_LLM_MODE: ${BEBSHAX_LLM_MODE:-FAKE}
       WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-2}

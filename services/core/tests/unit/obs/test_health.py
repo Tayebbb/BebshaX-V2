@@ -21,6 +21,7 @@ def test_healthz_returns_ok(monkeypatch):
 
 def test_readyz_returns_503_when_database_url_missing(monkeypatch):
     monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("PGHOST", raising=False)
     client = TestClient(create_app())
     resp = client.get("/readyz")
     assert resp.status_code == 503

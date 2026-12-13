@@ -43,9 +43,9 @@ def _upsert_heartbeat(dsn: str, worker_id: str, status: str = "idle") -> None:
 
 
 def main() -> int:
-    dsn = os.environ.get("DATABASE_URL")
-    if not dsn:
-        logger.error("DATABASE_URL is required")
+    dsn = os.environ.get("DATABASE_URL", "").strip()
+    if not dsn and not os.environ.get("PGHOST", "").strip():
+        logger.error("DATABASE_URL (or PGHOST) is required")
         return 1
 
     interval_s = max(1, int(os.environ.get("WORKER_HEARTBEAT_INTERVAL_S", "20")))

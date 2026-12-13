@@ -46,14 +46,15 @@ def create_app() -> FastAPI:
 
     @app.get("/readyz")
     def readyz() -> JSONResponse:
-        dsn = os.environ.get("DATABASE_URL")
+        dsn = os.environ.get("DATABASE_URL", "").strip()
+        has_pg_env = bool(os.environ.get("PGHOST", "").strip())
         ttl_s = int(os.environ.get("WORKER_HEARTBEAT_TTL_S", "60"))
         require_worker = os.environ.get("REQUIRE_WORKER_HEARTBEAT", "true").lower() in {"1", "true", "yes"}
 
         checks: dict[str, dict[str, Any]] = {}
         ok = True
 
-        if not dsn:
+        if not dsn and not has_pg_env:
             checks["database"] = {"ok": False, "error": "DATABASE_URL is not set"}
             return JSONResponse(status_code=503, content={"status": "not_ready", "checks": checks})
 
