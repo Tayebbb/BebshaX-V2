@@ -3,9 +3,10 @@
 # single web service, backed by Neon free Postgres via DATABASE_URL.
 services:
   - type: web
-    name: bebshax-backend
+    name: bebshax-backend-staging
     runtime: docker
     plan: free
+    region: singapore
     dockerfilePath: ./infra/Dockerfile.core
     dockerContext: .
     healthCheckPath: /healthz

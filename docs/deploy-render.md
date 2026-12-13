@@ -129,6 +129,6 @@ If `/readyz` returns `503`:
 
 ## Operational notes (Render Free Tier)
 
-- **Cold starts:** Free Render web services spin down after ~15 minutes of inactivity. The first request after idle takes ~30–60 seconds while the container boots, re-verifies migrations, and restarts the in-process worker.
+- **Cold starts:** Free Render web services spin down after ~15 minutes of inactivity. The first request after idle takes ~90 seconds while the container boots, re-verifies migrations, and restarts the in-process worker.
 - **Graceful shutdown:** `infra/Dockerfile.core` uses `exec uvicorn ...` so `SIGTERM` goes directly to Uvicorn, allowing the FastAPI lifespan to stop the worker and close the Postgres pool cleanly.
 - **Stale job recovery:** If a free-tier instance is restarted mid-job, any stale `running` job whose `locked_at` exceeds the stale threshold is automatically recovered on the next boot.
