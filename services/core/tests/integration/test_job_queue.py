@@ -14,9 +14,9 @@ import time
 import uuid
 from contextlib import asynccontextmanager
 from typing import AsyncIterator
-from urllib.parse import urlparse
 
 import psycopg
+from psycopg.conninfo import conninfo_to_dict
 import pytest
 from fastapi.testclient import TestClient
 from psycopg_pool import AsyncConnectionPool
@@ -39,8 +39,11 @@ ALLOWED_CLAIM_LABELS = {"EVIDENCE", "SYNTHETIC", "ASSUMPTION", "REPLAY"}
 def _is_safe_test_db(dsn: str) -> bool:
     if os.environ.get("BEBSHAX_ALLOW_DESTRUCTIVE_TESTS", "").strip() == "1":
         return True
-    db_name = urlparse(dsn).path.lstrip("/")
-    return db_name.endswith("_test")
+    try:
+        dbname = str(conninfo_to_dict(dsn).get("dbname") or "")
+    except Exception:
+        return False
+    return dbname.endswith("_test")
 
 
 pytestmark = [
