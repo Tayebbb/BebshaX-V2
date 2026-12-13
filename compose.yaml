@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: pgvector/pgvector:pg16
+    image: postgres:16
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-bebshax}
@@ -10,7 +10,6 @@ services:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-bebshax} -d ${POSTGRES_DB:-bebshax}"]
       interval: 5s
@@ -18,78 +17,32 @@ services:
       retries: 12
       start_period: 5s
 
-  api:
+  backend:
     build:
       context: .
       dockerfile: infra/Dockerfile.core
-    image: bebshax-core:local
+    image: bebshax-backend:local
     restart: unless-stopped
-    command: ["uvicorn", "bebshax.obs.health:app", "--host", "0.0.0.0", "--port", "8000"]
     env_file:
       - path: .env
         required: false
     environment:
-      DATABASE_URL: ${DATABASE_URL:-}
-      PGHOST: postgres
-      PGPORT: "5432"
-      PGUSER: ${POSTGRES_USER:-bebshax}
-      PGPASSWORD: ${POSTGRES_PASSWORD:-bebshax_dev}
-      PGDATABASE: ${POSTGRES_DB:-bebshax}
-      BEBSHAX_ENV: ${BEBSHAX_ENV:-local}
-      BEBSHAX_LLM_MODE: ${BEBSHAX_LLM_MODE:-FAKE}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://bebshax:bebshax_dev@postgres:5432/bebshax}
+      BEBSHAX_MODE: ${BEBSHAX_MODE:-FAKE}
+      PORT: ${PORT:-8000}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
-      WORKER_HEARTBEAT_TTL_S: ${WORKER_HEARTBEAT_TTL_S:-60}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
     ports:
-      - "${API_PORT:-8000}:8000"
+      - "${PORT:-8000}:${PORT:-8000}"
     depends_on:
       postgres:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"]
+      test: ["CMD", "python", "-c", "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.environ.get(\"PORT\", \"8000\")}/healthz', timeout=2)"]
       interval: 10s
       timeout: 5s
       retries: 6
       start_period: 5s
 
-  worker:
-    build:
-      context: .
-      dockerfile: infra/Dockerfile.core
-    image: bebshax-core:local
-    restart: unless-stopped
-    command: ["python", "-m", "bebshax.jobs.worker"]
-    env_file:
-      - path: .env
-        required: false
-    environment:
-      DATABASE_URL: ${DATABASE_URL:-}
-      PGHOST: postgres
-      PGPORT: "5432"
-      PGUSER: ${POSTGRES_USER:-bebshax}
-      PGPASSWORD: ${POSTGRES_PASSWORD:-bebshax_dev}
-      PGDATABASE: ${POSTGRES_DB:-bebshax}
-      BEBSHAX_ENV: ${BEBSHAX_ENV:-local}
-      BEBSHAX_LLM_MODE: ${BEBSHAX_LLM_MODE:-FAKE}
-      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-2}
-      WORKER_HEARTBEAT_INTERVAL_S: ${WORKER_HEARTBEAT_INTERVAL_S:-20}
-      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
-      LOG_LEVEL: ${LOG_LEVEL:-INFO}
-    depends_on:
-      postgres:
-        condition: service_healthy
-      api:
-        condition: service_started
-
-  ollama:
-    image: ollama/ollama:latest
-    profiles: ["local-llm"]
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:${OLLAMA_PORT:-11434}:11434"
-    volumes:
-      - ollama_data:/root/.ollama
-
 volumes:
   pgdata:
-  ollama_data:

@@ -2,30 +2,31 @@ FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PYTHONPATH=/app/services/core
+    PYTHONPATH=/app/services/core \
+    PORT=8000
 
 WORKDIR /app
 
-# Install runtime dependencies (agent core + infra/api/worker + eval test helper)
+# Install runtime dependencies (agent core + eval helper + FastAPI/Postgres)
 COPY services/core/bebshax/llm/requirements.txt /tmp/llm-requirements.txt
-COPY infra/requirements.core.txt /tmp/core-requirements.txt
 COPY evals/requirements.txt /tmp/evals-requirements.txt
+COPY infra/requirements.core.txt /tmp/core-requirements.txt
 RUN pip install --no-cache-dir --upgrade pip \
     && pip install --no-cache-dir \
         -r /tmp/llm-requirements.txt \
-        -r /tmp/core-requirements.txt \
         -r /tmp/evals-requirements.txt \
-    && rm -f /tmp/llm-requirements.txt /tmp/core-requirements.txt /tmp/evals-requirements.txt
+        -r /tmp/core-requirements.txt \
+    && rm -f /tmp/llm-requirements.txt /tmp/evals-requirements.txt /tmp/core-requirements.txt
 
 # Copy contracts and core Python package
 COPY contracts /app/contracts
 COPY services/core /app/services/core
 
-# Non-root user (07 §6 supply-chain & container hardening)
+# Non-root user
 RUN useradd --create-home --shell /usr/sbin/nologin appuser \
     && chown -R appuser:appuser /app
 USER appuser
 
 EXPOSE 8000
 
-CMD ["uvicorn", "bebshax.obs.health:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["sh", "-c", "uvicorn bebshax.obs.health:app --host 0.0.0.0 --port ${PORT:-8000}"]

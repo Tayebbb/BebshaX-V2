@@ -1,7 +1,6 @@
 """Minimal FastAPI liveness/readiness service (INF-04).
 
 Exposes `/healthz` and `/readyz` without touching Pantha's `bebshax.api` package.
-When BE-01..BE-07 land, the API container entrypoint switches to `bebshax.api`.
 """
 from __future__ import annotations
 
@@ -22,7 +21,7 @@ def _cors_origins() -> list[str]:
 
 def create_app() -> FastAPI:
     app = FastAPI(
-        title="BebshaX V2 Core Health Service",
+        title="BebshaX V2 Core Service",
         docs_url=None if os.environ.get("BEBSHAX_ENV") == "production" else "/docs",
         redoc_url=None,
     )
@@ -38,23 +37,17 @@ def create_app() -> FastAPI:
     def healthz() -> dict[str, Any]:
         return {
             "status": "ok",
-            "service": "bebshax-api",
-            "env": os.environ.get("BEBSHAX_ENV", "local"),
-            "mode": os.environ.get("BEBSHAX_LLM_MODE", "FAKE"),
+            "service": "bebshax-backend",
+            "mode": os.environ.get("BEBSHAX_MODE", "FAKE"),
             "ts": datetime.now(timezone.utc).isoformat(),
         }
 
     @app.get("/readyz")
     def readyz() -> JSONResponse:
         dsn = os.environ.get("DATABASE_URL", "").strip()
-        has_pg_env = bool(os.environ.get("PGHOST", "").strip())
-        ttl_s = int(os.environ.get("WORKER_HEARTBEAT_TTL_S", "60"))
-        require_worker = os.environ.get("REQUIRE_WORKER_HEARTBEAT", "true").lower() in {"1", "true", "yes"}
-
         checks: dict[str, dict[str, Any]] = {}
-        ok = True
 
-        if not dsn and not has_pg_env:
+        if not dsn:
             checks["database"] = {"ok": False, "error": "DATABASE_URL is not set"}
             return JSONResponse(status_code=503, content={"status": "not_ready", "checks": checks})
 
@@ -62,66 +55,11 @@ def create_app() -> FastAPI:
             with psycopg.connect(dsn, connect_timeout=3) as conn:
                 with conn.cursor() as cur:
                     cur.execute("SELECT 1")
-                    checks["database"] = {"ok": True}
-
-                    cur.execute("SELECT extversion FROM pg_extension WHERE extname = 'vector'")
-                    row = cur.fetchone()
-                    if row:
-                        checks["pgvector"] = {"ok": True, "version": row[0]}
-                    else:
-                        checks["pgvector"] = {"ok": False, "error": "vector extension not installed"}
-                        ok = False
-
-                    cur.execute(
-                        """
-                        SELECT EXISTS (
-                            SELECT 1 FROM information_schema.tables
-                            WHERE table_schema = 'public' AND table_name = 'worker_heartbeat'
-                        )
-                        """
-                    )
-                    has_hb_table = bool(cur.fetchone()[0])
-                    if not has_hb_table:
-                        checks["worker"] = {
-                            "ok": not require_worker,
-                            "detail": "worker_heartbeat table not initialized yet",
-                        }
-                        if require_worker:
-                            ok = False
-                    else:
-                        cur.execute(
-                            """
-                            SELECT worker_id, EXTRACT(EPOCH FROM (NOW() - last_seen_at)) AS age_s
-                            FROM worker_heartbeat
-                            WHERE last_seen_at >= NOW() - (%s * INTERVAL '1 second')
-                            ORDER BY last_seen_at DESC
-                            LIMIT 1
-                            """,
-                            (ttl_s,),
-                        )
-                        hb = cur.fetchone()
-                        if hb:
-                            checks["worker"] = {
-                                "ok": True,
-                                "worker_id": hb[0],
-                                "age_s": round(float(hb[1]), 2),
-                            }
-                        else:
-                            checks["worker"] = {
-                                "ok": not require_worker,
-                                "error": f"no worker heartbeat within {ttl_s}s",
-                            }
-                            if require_worker:
-                                ok = False
+            checks["database"] = {"ok": True}
+            return JSONResponse(status_code=200, content={"status": "ready", "checks": checks})
         except Exception as exc:  # noqa: BLE001
             checks["database"] = {"ok": False, "error": type(exc).__name__}
-            ok = False
-
-        status_code = 200 if ok else 503
-        return JSONResponse(
-            status_code=status_code,
-            content={"status": "ready" if ok else "not_ready", "checks": checks},
-        )
+            return JSONResponse(status_code=503, content={"status": "not_ready", "checks": checks})
 
     return app
 

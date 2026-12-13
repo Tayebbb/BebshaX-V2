@@ -4,42 +4,34 @@ Bangla/English synthetic-research copilot for Bangladeshi founders. A founder as
 
 See [`planning/HANDOFF.md`](planning/HANDOFF.md) for the full team brief, architecture, and roadmap.
 
-## Local Setup (`INF-04`)
+## Local setup
 
 ### Prerequisites
 
-- Docker Desktop or Docker Engine with Compose v2 (`docker compose`)
+- Docker Engine / Docker Desktop with Compose v2 (`docker compose`)
 - `make` and `curl`
 
-### One-command start
+### Start the stack
 
 ```bash
 make up
 ```
 
-This copies `.env.example` to `.env` (if not present), builds the shared Python 3.12 `bebshax-core:local` image, starts:
+This creates `.env` from `.env.example` (if missing), builds the Python 3.12 backend image, starts `postgres:16` (with a named volume `pgdata`) and `backend` in `FAKE` mode (no LLM API keys required), and waits until `/readyz` returns `200`.
 
-- **`postgres`** — Postgres 16 with `pgvector` enabled (`localhost:5432`)
-- **`api`** — FastAPI health/readiness service (`http://localhost:8000/healthz`, `/readyz`)
-- **`worker`** — background worker process writing heartbeats to Postgres
+### Verify
 
-and waits until `GET /readyz` returns `200` (verifying Postgres connectivity, the `vector` extension, and a fresh worker heartbeat).
+```bash
+curl http://localhost:8000/healthz
+curl http://localhost:8000/readyz
+```
 
 ### Common commands
 
 | Command | Purpose |
 |---|---|
-| `make up` | Start Postgres, API, and worker in `FAKE` mode (no API keys needed) |
-| `make up-local-llm` | Start the stack with the optional local Ollama container (`--profile local-llm`) |
-| `make readyz` | Check `/readyz` status |
-| `make test` | Run the core unit test suite inside the container |
-| `make seed` | Verify Postgres + `pgvector` readiness (demo seed hook for INF-09) |
-| `make logs` | Tail service logs |
-| `make down` | Stop containers (keeps data volume) |
-| `make reset` | Stop containers and delete local volumes |
-
-### Modes
-
-- **`FAKE` (default):** deterministic fixture responses, zero external keys.
-- **`LIVE`:** set `BEBSHAX_LLM_MODE=LIVE`, `GEMINI_API_KEY`, and `BEBSHAX_GEMINI_{REASONING,FAST,EMBED}_MODEL` in `.env`.
-- **`LOCAL`:** run `make up-local-llm`, set `BEBSHAX_LLM_MODE=LOCAL` and `BEBSHAX_OLLAMA_*_MODEL` in `.env`.
+| `make up` | Build and start Postgres 16 + backend and wait for `/readyz` |
+| `make down` | Stop containers (preserves `pgdata` volume) |
+| `make logs` | Tail container logs |
+| `make test` | Run the core unit test suite (`pytest`) inside the container |
+| `make reset-db` | Drop the local Postgres volume and start a fresh database |
