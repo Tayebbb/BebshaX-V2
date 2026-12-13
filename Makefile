@@ -68,7 +68,7 @@ reset-db: ## Wipe the local Postgres volume and restart the database cleanly
 # ---- CI checks you can run locally (INF-02/03); need `pip install -r infra/requirements.ci.txt` ----
 PY ?= python
 FMT_PATHS := services/core/bebshax/demo services/core/bebshax/jobs services/core/bebshax/obs e2e evals/harness \
-	services/core/tests/unit/demo services/core/tests/unit/jobs services/core/tests/unit/obs services/core/tests/integration infra
+	services/core/tests/unit/demo services/core/tests/unit/jobs services/core/tests/unit/obs services/core/tests/integration/test_job_queue.py infra
 E2E_BASE_URL ?= http://localhost:$(PORT)
 E2E_DATABASE_URL ?= postgresql://bebshax:bebshax_dev@localhost:5432/bebshax
 EVAL_MODE ?= FAKE

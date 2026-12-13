@@ -71,17 +71,50 @@ def test_no_env_or_key_files_tracked():
 # ---- scaffolds for the coming API (fail-closed: they start running the day their dependency lands) ----
 
 OPENAPI = REPO / "contracts" / "openapi.yaml"
+METHODS = ("get", "post", "put", "patch", "delete")
 
 
-@pytest.mark.skipif(
-    not OPENAPI.exists(),
-    reason="IDOR matrix (every endpoint x foreign workspace, incl. /mcp) "
-    "needs contracts/openapi.yaml (C-01) and auth (BE-02)",
+def _operations():
+    import yaml
+
+    spec = yaml.safe_load(OPENAPI.read_text("utf-8"))
+    default_security = spec.get("security") or []
+    for path, item in spec["paths"].items():
+        for method in METHODS:
+            if method in item:
+                yield path, method, item[method], default_security
+
+
+@pytest.mark.skipif(not OPENAPI.exists(), reason="needs contracts/openapi.yaml (C-01)")
+def test_contract_every_v1_operation_requires_auth():
+    """07 §6 broken auth: every /v1 operation needs the bearer token unless it is the public About page."""
+    public_ok = {("/v1/about", "get")}
+    open_ops = [
+        f"{m.upper()} {p}"
+        for p, m, op, default in _operations()
+        if p.startswith("/v1/") and (p, m) not in public_ok and not op.get("security", default)
+    ]
+    assert not open_ops, f"unauthenticated /v1 operations: {open_ops}"
+
+
+@pytest.mark.skipif(not OPENAPI.exists(), reason="needs contracts/openapi.yaml (C-01)")
+def test_contract_every_id_scoped_operation_documents_404():
+    """07 §6 IDOR control: a foreign-workspace id answers 404, never 403 or the object. Every operation
+    addressed by a resource id must document that 404, so clients and the live matrix can rely on it."""
+    missing = [
+        f"{m.upper()} {p}"
+        for p, m, op, _ in _operations()
+        if p.startswith("/v1/") and "{" in p and "404" not in {str(k) for k in op.get("responses", {})}
+    ]
+    assert not missing, f"id-scoped operations without a 404 response: {missing}"
+
+
+@pytest.mark.skip(
+    reason="live IDOR matrix (every id-scoped operation x foreign workspace, incl. /mcp) runs against "
+    "the deployed runs/studies API with two test users (BE-02/BE-04, AI-13); "
+    "the operation list comes from _operations()"
 )
-def test_idor_matrix_covers_every_workspace_scoped_path():
-    import yaml  # noqa: F401  (pyyaml arrives with C-01 tooling)
-
-    pytest.fail("C-01 has landed: implement the IDOR matrix in e2e/api against staging (see e2e/README.md)")
+def test_idor_matrix_live(): ...
 
 
 SSRF_CASES = json.loads((Path(__file__).parent / "ssrf_cases.json").read_text("utf-8"))

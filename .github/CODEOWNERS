@@ -1,6 +1,4 @@
-# INF-01: mirrors 07 §1 ownership. GitHub only accepts real logins; Pantha's and Samprity's
-# logins are not known yet, so their paths are commented out. Replace PANTHA_LOGIN / SAMPRITY_LOGIN
-# with their GitHub usernames and uncomment. Until then those paths fall back to the default owner.
+# INF-01: mirrors 07 §1 ownership. Later rules win, so specific paths come after the default.
 
 *                                   @md-sazid9089
 
@@ -16,23 +14,25 @@
 /services/core/bebshax/jobs/        @md-sazid9089
 /services/core/bebshax/demo/        @md-sazid9089
 /services/core/bebshax/obs/         @md-sazid9089
-/evals/harness/                     @md-sazid9089
 
 # Tayeb — frontend
 /apps/web/                          @Tayebbb
 
 # Pantha — API, domain, data, evidence, ml, OpenAPI
-# /contracts/openapi.yaml           @PANTHA_LOGIN
-# /services/core/bebshax/api/       @PANTHA_LOGIN
-# /services/core/bebshax/domain/    @PANTHA_LOGIN
-# /services/core/bebshax/data/      @PANTHA_LOGIN
-# /services/core/bebshax/evidence/  @PANTHA_LOGIN
-# /services/core/bebshax/ml/        @PANTHA_LOGIN
+/services/core/bebshax/api/         @PanthaProtick
+/services/core/bebshax/domain/      @PanthaProtick
+/services/core/bebshax/data/        @PanthaProtick
+/services/core/bebshax/evidence/    @PanthaProtick
+/services/core/bebshax/ml/          @PanthaProtick
 
 # Samprity — agents, llm, tools, mcp, events/agent contracts, AI evals
-# /contracts/                       @SAMPRITY_LOGIN @PANTHA_LOGIN
-# /services/core/bebshax/agents/    @SAMPRITY_LOGIN
-# /services/core/bebshax/llm/       @SAMPRITY_LOGIN
-# /services/core/bebshax/tools/     @SAMPRITY_LOGIN
-# /services/core/bebshax/mcp/       @SAMPRITY_LOGIN
-# /evals/                           @SAMPRITY_LOGIN
+/contracts/                         @httprity @PanthaProtick
+/services/core/bebshax/agents/      @httprity
+/services/core/bebshax/llm/         @httprity
+/services/core/bebshax/tools/       @httprity
+/services/core/bebshax/mcp/         @httprity
+/evals/                             @httprity
+
+# More specific paths last (the last matching rule wins)
+/contracts/openapi.yaml             @PanthaProtick
+/evals/harness/                     @md-sazid9089
