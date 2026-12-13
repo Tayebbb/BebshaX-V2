@@ -12,6 +12,9 @@ _Avoid_: Account, tenant, project, org
 A founder decision question paired with market context, language, **Persona Pack** choice, one to three **Scenarios**, and supporting **Sources**.
 _Avoid_: Project, survey, research, experiment
 
+**Study Snapshot**:
+The fixed record of a **Study**’s decision inputs and **Scenarios** as they were when a **Run** began.
+
 **Scenario**:
 A concrete option or variant within a **Study** against which a **Panel Member** evaluates the decision question.
 _Avoid_: Variant, arm, treatment, option
@@ -33,7 +36,7 @@ The editable set of hypotheses, **Panel** size and facet criteria, questions, ev
 _Avoid_: Outline, protocol, blueprint
 
 **Persona Pack**:
-A pinned, attributed collection of demographic persona records from which a **Panel** is drawn for a **Study**.
+An attributed, versioned collection of demographic persona records selected for a **Study**. A **Run** uses a pinned version to draw its **Panel Members**.
 _Avoid_: Dataset, cohort, audience
 
 **Panel Member**:
@@ -57,7 +60,7 @@ An atomic assertion (`EVIDENCE`, `SYNTHETIC`, or `ASSUMPTION`) produced during a
 _Avoid_: Finding, insight, bullet, statement
 
 **Citation**:
-A verifiable link from a **Claim** to a **Source Chunk**, panel statistic, or **Panel Response**.
+A link from a **Claim** to a **Source Chunk**, panel statistic, or **Panel Response**. A **Citation** can become unresolved if its target is removed after publication.
 _Avoid_: Footnote, link, proof
 
 **Brief**:

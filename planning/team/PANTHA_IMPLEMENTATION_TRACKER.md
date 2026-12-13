@@ -9,7 +9,7 @@ The tracker starts with **15 planned tasks across nine chunks, estimated at 108 
 | Order | Chunk | Task IDs | Estimate | Status |
 |---|---|---|---:|---|
 | 1 | API contract | C-01 | 8 h | Implemented locally. Review and merge to main pending. |
-| 2 | Database foundation | BE-01 | 10 h | Baseline ready to start on `codex/be-01-prep`. Vector revision awaits C-00. |
+| 2 | Database foundation | BE-01 | 10 h | Baseline and vector revisions implemented on `codex/chunk-2-database-foundation`. Review, CI, and merge pending. |
 | 3 | Auth and study APIs | BE-02 → BE-03 | 12 h | Pending |
 | 4 | Run lifecycle and live events | BE-04 → BE-05 | 14 h | Pending |
 | 5 | Evidence retrieval | BE-06 | 12 h | Pending |
@@ -19,9 +19,9 @@ The tracker starts with **15 planned tasks across nine chunks, estimated at 108 
 | 9 | Retrieval evaluation | ML-07 | 4 h | Pending |
 | 10 | Interview API | BE-08 | 4 h | Unscheduled stretch |
 
-**Current task** · BE-01 baseline. The local preparation branch combines C-01 with the INF-04 and INF-05 changes from `main`.
+**Current task** · BE-01 integration. The branch contains the application baseline and the Source Chunk vector revision.
 
-**Active blocker** · Sazid owns the C-00 model and output dimension decision for the vector revision.
+**Pending** · Sazid’s review, CI, and merge for BE-01.
 
 **Last completed** · Add the task ID, PR link, and date when a task lands.
 
@@ -59,12 +59,21 @@ Source: [Contracts and data](../06_CONTRACTS_AND_DATA.md) §3–4.
 **P0 · 10 h · Needs C-01 and INF-04 (Sazid) · Reviewer Sazid**  
 Source: [Contracts and data](../06_CONTRACTS_AND_DATA.md) §2.
 
-- [ ] Add SQLAlchemy models and the `0001_baseline` Alembic migration for the application tables. Use type-prefixed string keys per ADR 0001 and initialize `run.event_seq` at zero for the future SSE writer.
-- [ ] Start `source_chunk` with offsets, text and the GIN full-text index. Once C-00 confirms the model and output dimension, add a separate revision to enable `vector` and add the nullable vector column and cosine HNSW index. Keep the dimension fixed in that revision so fresh and existing databases migrate identically.
-- [ ] Add the workspace-scoped repository helper and verify it cannot issue an unscoped query through its interface.
-- [ ] Check upgrade, downgrade and re-upgrade on disposable databases, both from empty and from a database with the queue migrations and a sample job already present. Keep `jobs` and `jobs_schema_migrations` outside Alembic and verify the sample job and queue migration records survive.
-- [ ] Verify the Alembic head directly. The current `/readyz` probe covers DB connectivity and the queue migration version. Coordinate any application migration check with Sazid before using it as a deployment gate.
+- [x] Add SQLAlchemy models and the `0001_baseline` Alembic migration for the application tables. Use type-prefixed string keys per ADR 0001 and initialize `run.event_seq` at zero for the future SSE writer.
+- [x] Store Source Chunk offsets, text, and the GIN full-text index in `0001_baseline`. Enable pgvector and add the nullable `vector(768)` column and cosine HNSW index in `0002_source_chunk_embedding` for `gemini-embedding-2`.
+- [x] Add the workspace-scoped repository helper and verify it cannot issue an unscoped query through its interface.
+- [x] Check upgrade, downgrade and re-upgrade on disposable databases, both from empty and from a database with the queue migrations and a sample job already present. Keep `jobs` and `jobs_schema_migrations` outside Alembic and verify the sample job and queue migration records survive.
+- [x] Verify the Alembic head directly. The current `/readyz` probe covers DB connectivity and the queue migration version. Coordinate any application migration check with Sazid before using it as a deployment gate.
 - [ ] BE-01 complete · PR and evidence: _add link_
+
+Local verification on disposable PostgreSQL 16.2 with pgvector 0.6.2 and
+Python 3.12.16 passed 288 tests with
+`python -m pytest -q -p no:cacheprovider services/core/tests/integration services/core/tests/unit`.
+The run covered the existing queue suite, empty and queue-populated migration
+round trips, and the vector upgrade from an existing baseline with Chunks.
+Alembic reported no application schema drift at head. Seven warnings came
+from existing LangGraph unit tests. Sazid’s review, CI, and merge are pending.
+
 
 ## 3. Auth and study APIs
 
