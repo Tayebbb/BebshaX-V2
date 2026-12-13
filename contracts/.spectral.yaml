@@ -1,0 +1,50 @@
+extends: ["spectral:oas"]
+
+rules:
+  # Elevate core OpenAPI documentation & contract hygiene checks to errors
+  info-description: error
+  operation-operationId: error
+  operation-operationId-unique: error
+  operation-description: error
+  operation-tags: error
+  operation-tag-defined: error
+  oas3-valid-media-example: error
+  oas3-valid-schema-example: error
+
+  # Repo-specific checks for C-01 (operation summaries, camelCase IDs, examples, error envelope)
+  bebshax-operation-summary:
+    description: Every operation must define a non-empty summary.
+    severity: error
+    given: "$.paths.*[get,post,put,patch,delete]"
+    then:
+      field: summary
+      function: truthy
+
+  bebshax-operation-id-camel-case:
+    description: Operation IDs must use camelCase.
+    severity: error
+    given: "$.paths.*[get,post,put,patch,delete].operationId"
+    then:
+      function: casing
+      functionOptions:
+        type: camel
+
+  bebshax-json-response-examples:
+    description: Every application/json response must include an example or examples map.
+    severity: error
+    given: "$.paths.*[get,post,put,patch,delete].responses.*.content['application/json']"
+    then:
+      function: schema
+      functionOptions:
+        schema:
+          anyOf:
+            - required: ["example"]
+            - required: ["examples"]
+
+  bebshax-error-envelope:
+    description: Every 4xx/5xx JSON response must return the standard { error } envelope.
+    severity: error
+    given: "$.paths.*[get,post,put,patch,delete].responses[?(@property >= '400' && @property < '600')].content['application/json'].schema"
+    then:
+      field: properties.error
+      function: truthy
