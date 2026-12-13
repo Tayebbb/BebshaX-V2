@@ -1,0 +1,21 @@
+# Render Blueprint for BebshaX-V2 backend (free tier, no credit card required).
+# Runs FastAPI (/healthz, /readyz) + the Postgres job worker in-process in a
+# single web service, backed by Neon free Postgres via DATABASE_URL.
+services:
+  - type: web
+    name: bebshax-backend-staging
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./infra/Dockerfile.core
+    dockerContext: .
+    healthCheckPath: /healthz
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: BEBSHAX_MODE
+        value: FAKE
+      - key: BEBSHAX_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: INFO
