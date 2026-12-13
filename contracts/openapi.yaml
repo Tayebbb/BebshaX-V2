@@ -351,9 +351,12 @@ paths:
       description: |
         Deletes the Study and cascades to all Scenarios, Sources, Source Chunks, Runs, Briefs, Claims,
         Citations, Panel data, and Interviews.
+        Requires `If-Match` matching the Study's current `version` (stale versions return `409 VERSION_CONFLICT`).
         Returns `409 INVALID_STATE` if the Study has an active Run (`PLANNING`..`VERIFYING`).
       tags:
         - Studies
+      parameters:
+        - $ref: "#/components/parameters/IfMatchHeader"
       responses:
         "204":
           description: Study and all child resources deleted.
@@ -365,6 +368,8 @@ paths:
           $ref: "#/components/responses/NotFoundError"
         "409":
           $ref: "#/components/responses/ConflictError"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntityError"
 
   /v1/studies/{id}/sources:
     parameters:
