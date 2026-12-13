@@ -85,6 +85,8 @@ paths:
                     read_only: true
         "401":
           $ref: "#/components/responses/UnauthorizedError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
 
   /v1/workspaces/{ws}/studies:
     parameters:
@@ -127,6 +129,8 @@ paths:
           $ref: "#/components/responses/NotFoundError"
         "422":
           $ref: "#/components/responses/UnprocessableEntityError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
     post:
       operationId: createStudy
       summary: Create a Study with 1 to 3 Scenarios
@@ -210,6 +214,8 @@ paths:
           $ref: "#/components/responses/NotFoundError"
         "422":
           $ref: "#/components/responses/UnprocessableEntityError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
 
   /v1/studies/{id}:
     parameters:
@@ -266,6 +272,8 @@ paths:
           $ref: "#/components/responses/UnauthorizedError"
         "404":
           $ref: "#/components/responses/NotFoundError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
     patch:
       operationId: updateStudy
       summary: Update Study fields or replace Scenarios
@@ -345,6 +353,8 @@ paths:
           $ref: "#/components/responses/ConflictError"
         "422":
           $ref: "#/components/responses/UnprocessableEntityError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
     delete:
       operationId: deleteStudy
       summary: Cascade-delete a Study
@@ -370,6 +380,8 @@ paths:
           $ref: "#/components/responses/ConflictError"
         "422":
           $ref: "#/components/responses/UnprocessableEntityError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
 
   /v1/studies/{id}/sources:
     parameters:
@@ -492,6 +504,8 @@ paths:
           $ref: "#/components/responses/NotFoundError"
         "422":
           $ref: "#/components/responses/UnprocessableEntityError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
 
   /v1/sources/{id}:
     parameters:
@@ -515,6 +529,8 @@ paths:
           $ref: "#/components/responses/NotFoundError"
         "409":
           $ref: "#/components/responses/ConflictError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
 
   /v1/sources/{id}/chunks/{chunk_id}:
     parameters:
@@ -548,6 +564,8 @@ paths:
           $ref: "#/components/responses/UnauthorizedError"
         "404":
           $ref: "#/components/responses/NotFoundError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
 
   /v1/studies/{id}/runs:
     parameters:
@@ -642,6 +660,8 @@ paths:
           $ref: "#/components/responses/UnprocessableEntityError"
         "429":
           $ref: "#/components/responses/RateLimitedError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
     get:
       operationId: listStudyRuns
       summary: List Runs for a Study
@@ -687,6 +707,8 @@ paths:
           $ref: "#/components/responses/UnauthorizedError"
         "404":
           $ref: "#/components/responses/NotFoundError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
 
   /v1/runs/{id}:
     parameters:
@@ -853,6 +875,8 @@ paths:
           $ref: "#/components/responses/UnauthorizedError"
         "404":
           $ref: "#/components/responses/NotFoundError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
 
   /v1/runs/{id}:approve:
     parameters:
@@ -942,6 +966,8 @@ paths:
           $ref: "#/components/responses/ConflictError"
         "422":
           $ref: "#/components/responses/UnprocessableEntityError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
 
   /v1/runs/{id}:cancel:
     parameters:
@@ -1018,6 +1044,8 @@ paths:
           $ref: "#/components/responses/NotFoundError"
         "409":
           $ref: "#/components/responses/ConflictError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
 
   /v1/runs/{id}:replay:
     parameters:
@@ -1093,6 +1121,8 @@ paths:
           $ref: "#/components/responses/NotFoundError"
         "409":
           $ref: "#/components/responses/ConflictError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
 
   /v1/runs/{id}/events:
     parameters:
@@ -1159,6 +1189,8 @@ paths:
           $ref: "#/components/responses/UnauthorizedError"
         "404":
           $ref: "#/components/responses/NotFoundError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
 
   /v1/runs/{id}/brief:
     parameters:
@@ -1219,6 +1251,8 @@ paths:
           $ref: "#/components/responses/UnauthorizedError"
         "404":
           $ref: "#/components/responses/NotFoundError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
 
   /v1/runs/{id}/brief.md:
     parameters:
@@ -1257,6 +1291,8 @@ paths:
           $ref: "#/components/responses/UnauthorizedError"
         "404":
           $ref: "#/components/responses/NotFoundError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
 
   /v1/runs/{id}/claims:
     parameters:
@@ -1309,6 +1345,8 @@ paths:
           $ref: "#/components/responses/UnauthorizedError"
         "404":
           $ref: "#/components/responses/NotFoundError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
 
   /v1/claims/{id}:
     parameters:
@@ -1355,6 +1393,8 @@ paths:
           $ref: "#/components/responses/UnauthorizedError"
         "404":
           $ref: "#/components/responses/NotFoundError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
 
   /v1/runs/{id}/panel:
     parameters:
@@ -1412,6 +1452,8 @@ paths:
           $ref: "#/components/responses/UnauthorizedError"
         "404":
           $ref: "#/components/responses/NotFoundError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
 
   /v1/runs/{id}/panel/stats:
     parameters:
@@ -1463,6 +1505,8 @@ paths:
           $ref: "#/components/responses/UnauthorizedError"
         "404":
           $ref: "#/components/responses/NotFoundError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
 
   /v1/runs/{id}/panel/responses:
     parameters:
@@ -1511,6 +1555,8 @@ paths:
           $ref: "#/components/responses/UnauthorizedError"
         "404":
           $ref: "#/components/responses/NotFoundError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
 
   /v1/runs/{id}/personas/{pid}/interviews:
     parameters:
@@ -1568,6 +1614,8 @@ paths:
           $ref: "#/components/responses/ConflictError"
         "422":
           $ref: "#/components/responses/UnprocessableEntityError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
 
   /v1/interviews/{iid}/turns:
     parameters:
@@ -1620,6 +1668,8 @@ paths:
           $ref: "#/components/responses/UnprocessableEntityError"
         "429":
           $ref: "#/components/responses/RateLimitedError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableError"
 
   /v1/about:
     get:

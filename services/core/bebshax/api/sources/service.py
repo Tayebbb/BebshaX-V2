@@ -9,6 +9,7 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from bebshax.api.db import transaction
 from bebshax.api.errors import ApiError
 from bebshax.api.pagination import encode_cursor
 from bebshax.api.validation import strip_html_and_trim, validation_error
@@ -78,9 +79,8 @@ async def create_file_source(
     repo = access.repository(session)
     resolved_title = title if title is not None else derive_file_title(filename)
     content_hash = f"sha256:{hashlib.sha256(content).hexdigest()}"
-    tx = session.begin_nested() if session.in_transaction() else session.begin()
     try:
-        async with tx:
+        async with transaction(session):
             study_row = await repo.get(Study, id=study_id)
             if study_row is None:
                 raise ApiError(404, "NOT_FOUND", "Resource not found.")
@@ -130,9 +130,6 @@ async def create_file_source(
             ) from exc
         raise
 
-    if session.in_transaction():
-        await session.commit()
-
     return _source_out(source_row)
 
 
@@ -145,8 +142,7 @@ async def create_url_source(
     """Persist a PENDING URL Source and its durable BE-06 ingestion request in one transaction."""
     repo = access.repository(session)
     resolved_title = payload.title if payload.title is not None else derive_url_title(payload.uri)
-    tx = session.begin_nested() if session.in_transaction() else session.begin()
-    async with tx:
+    async with transaction(session):
         study_row = await repo.get(Study, id=study_id)
         if study_row is None:
             raise ApiError(404, "NOT_FOUND", "Resource not found.")
@@ -174,9 +170,6 @@ async def create_url_source(
                 "uri": payload.uri,
             },
         )
-
-    if session.in_transaction():
-        await session.commit()
 
     return _source_out(source_row)
 
@@ -270,8 +263,7 @@ async def delete_source(
 ) -> None:
     """Delete a Source and its Chunks after locking the parent Study and checking active Runs."""
     repo = access.repository(session)
-    tx = session.begin_nested() if session.in_transaction() else session.begin()
-    async with tx:
+    async with transaction(session):
         source_row = await repo.get(Source, id=source_id)
         if source_row is None:
             raise ApiError(404, "NOT_FOUND", "Resource not found.")
@@ -292,6 +284,3 @@ async def delete_source(
         deleted = await repo.delete(Source, id=source_id)
         if not deleted:
             raise ApiError(404, "NOT_FOUND", "Resource not found.")
-
-    if session.in_transaction():
-        await session.commit()

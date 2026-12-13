@@ -14,11 +14,10 @@ SourceStatus = Literal["PENDING", "READY", "FAILED"]
 
 
 class SourceUrlCreate(BaseModel):
-    """JSON payload for attaching a URL Source; client-supplied id is ignored (BR-9)."""
+    """JSON payload for attaching a URL Source."""
 
     model_config = ConfigDict(extra="forbid")
 
-    id: Any = Field(default=None, exclude=True)
     kind: Literal["URL"]
     uri: str = Field(min_length=1, max_length=2048)
     title: str | None = Field(default=None, min_length=1, max_length=300)

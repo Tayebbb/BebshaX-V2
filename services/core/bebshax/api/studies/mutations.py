@@ -7,6 +7,7 @@ from typing import Any
 from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from bebshax.api.db import transaction
 from bebshax.api.errors import ApiError
 from bebshax.api.validation import validation_error
 from bebshax.api.workspaces import WorkspaceAccess
@@ -14,7 +15,7 @@ from bebshax.data.models.studies import Scenario, Study
 from bebshax.data.repository import WorkspaceRepository
 
 from .schemas import StudyOut, StudyPatch
-from .service import to_study_out
+from .service import _insert_scenarios, to_study_out
 
 _IF_MATCH_RE = re.compile(r'^(?P<raw>[1-9][0-9]*)|"(?P<quoted>[1-9][0-9]*)"$')
 _RUN_LOCKED_FIELDS = frozenset({"lang", "persona_pack", "scenarios"})
@@ -91,8 +92,7 @@ async def patch_study(
     repo = access.repository(session)
     updatable_fields = payload.model_fields_set - {"id"}
 
-    tx = session.begin_nested() if session.in_transaction() else session.begin()
-    async with tx:
+    async with transaction(session):
         study_row, has_runs, active_run_id = await _lock_and_validate_study(
             repo,
             study_id,
@@ -124,22 +124,9 @@ async def patch_study(
                     Scenario.study_id == study_id,
                 )
             )
-            scenario_rows: list[dict[str, Any]] = []
-            for position, scenario in enumerate(payload.scenarios, start=1):
-                scenario_rows.append(
-                    await repo.add(
-                        Scenario,
-                        study_id=study_id,
-                        position=position,
-                        label=scenario.label,
-                        description=scenario.description,
-                    )
-                )
+            scenario_rows = await _insert_scenarios(repo, study_id, payload.scenarios)
         else:
             scenario_rows = await repo.list(Scenario, study_id=study_id)
-
-    if session.in_transaction():
-        await session.commit()
 
     return to_study_out(
         updated_study,
@@ -159,8 +146,7 @@ async def delete_study(
     """Cascade-delete an inactive Study after acquiring its row lock and checking version."""
     repo = access.repository(session)
 
-    tx = session.begin_nested() if session.in_transaction() else session.begin()
-    async with tx:
+    async with transaction(session):
         await _lock_and_validate_study(
             repo,
             study_id,
@@ -170,6 +156,3 @@ async def delete_study(
         deleted = await repo.delete(Study, id=study_id)
         if not deleted:
             raise ApiError(404, "NOT_FOUND", "Resource not found.")
-
-    if session.in_transaction():
-        await session.commit()

@@ -1,17 +1,15 @@
 """HTTP routes for Sources and Source Chunks."""
 from __future__ import annotations
 
-import json
 import os
 
 from fastapi import APIRouter, Depends, Query, Request, Response
-from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bebshax.api.db import get_db_session
 from bebshax.api.errors import ApiError
 from bebshax.api.pagination import decode_cursor, parse_limit
-from bebshax.api.validation import pydantic_validation_error, validation_error
+from bebshax.api.validation import parse_json_model
 from bebshax.api.workspaces import WorkspaceAccess, require_resource_access
 from bebshax.data.models.sources import Source, SourceChunk
 from bebshax.data.models.studies import Study
@@ -66,18 +64,7 @@ async def create_study_source_route(
             title=upload.title,
         )
 
-    try:
-        raw_body = await request.json()
-    except (json.JSONDecodeError, ValueError) as exc:
-        raise validation_error("body", "json_invalid", "Malformed JSON request body.") from exc
-
-    if not isinstance(raw_body, dict):
-        raise validation_error("body", "dict_type", "Request body must be a JSON object.")
-
-    try:
-        payload = SourceUrlCreate.model_validate(raw_body)
-    except ValidationError as exc:
-        raise pydantic_validation_error(exc) from exc
+    payload = await parse_json_model(request, SourceUrlCreate)
 
     if not _is_source_ingestion_enabled():
         raise ApiError(503, "UNAVAILABLE", "Source ingestion is currently disabled.")

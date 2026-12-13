@@ -1,19 +1,29 @@
 """Transactional Study and Scenario persistence services."""
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Any
 
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from bebshax.api.db import transaction
 from bebshax.api.errors import ApiError
 from bebshax.api.pagination import encode_cursor
 from bebshax.api.workspaces import WorkspaceAccess
 from bebshax.data.models.runs import Run
 from bebshax.data.models.studies import Scenario, Study
+from bebshax.data.repository import WorkspaceRepository
 
-from .schemas import ScenarioOut, StudyCreate, StudyOut, StudySummaryOut, StudySummaryPageOut
+from .schemas import (
+    ScenarioInput,
+    ScenarioOut,
+    StudyCreate,
+    StudyOut,
+    StudySummaryOut,
+    StudySummaryPageOut,
+)
 
 
 def format_etag(version: int) -> str:
@@ -56,6 +66,26 @@ def to_study_out(
     )
 
 
+async def _insert_scenarios(
+    repo: WorkspaceRepository,
+    study_id: str,
+    scenarios: Sequence[ScenarioInput],
+) -> list[dict[str, Any]]:
+    """Insert ordered Scenario rows for a Study."""
+    rows: list[dict[str, Any]] = []
+    for position, scenario in enumerate(scenarios, start=1):
+        rows.append(
+            await repo.add(
+                Scenario,
+                study_id=study_id,
+                position=position,
+                label=scenario.label,
+                description=scenario.description,
+            )
+        )
+    return rows
+
+
 async def create_study(
     session: AsyncSession,
     access: WorkspaceAccess,
@@ -65,8 +95,7 @@ async def create_study(
     repo = access.repository(session)
     market_data = payload.market.model_dump(exclude_none=True)
 
-    tx = session.begin_nested() if session.in_transaction() else session.begin()
-    async with tx:
+    async with transaction(session):
         study_row = await repo.add(
             Study,
             title=payload.title,
@@ -76,19 +105,7 @@ async def create_study(
             lang=payload.lang,
             persona_pack=payload.persona_pack,
         )
-        scenario_rows: list[dict[str, Any]] = []
-        for position, scenario in enumerate(payload.scenarios, start=1):
-            scenario_row = await repo.add(
-                Scenario,
-                study_id=study_row["id"],
-                position=position,
-                label=scenario.label,
-                description=scenario.description,
-            )
-            scenario_rows.append(scenario_row)
-
-    if session.in_transaction():
-        await session.commit()
+        scenario_rows = await _insert_scenarios(repo, study_row["id"], payload.scenarios)
 
     return to_study_out(
         study_row,

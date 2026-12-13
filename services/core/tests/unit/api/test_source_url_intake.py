@@ -288,7 +288,6 @@ def test_create_url_source_enabled_persists_source_and_request_including_active_
         "/v1/studies/std_own_1/sources",
         headers=owner_headers,
         json={
-            "id": "src_client_supplied",
             "kind": "URL",
             "uri": "https://example.com/reports/dhaka-2026",
             "title": "  <b>Dhaka</b> <i>বাজার</i> Report  ",
@@ -296,7 +295,6 @@ def test_create_url_source_enabled_persists_source_and_request_including_active_
     )
     assert resp.status_code == 202
     body = resp.json()
-    assert body["id"] != "src_client_supplied"
     assert body["id"].startswith("src_")
     assert body["study_id"] == "std_own_1"
     assert body["workspace_id"] == "ws_own"
@@ -381,6 +379,7 @@ def test_create_url_source_validation_errors(monkeypatch) -> None:
         {"kind": "URL", "uri": "https://example.com/has space"},
         {"kind": "URL", "uri": "https://example.com", "title": "<b>   </b>"},
         {"kind": "URL", "uri": "https://example.com", "extra_field": "nope"},
+        {"id": "src_client_supplied", "kind": "URL", "uri": "https://example.com"},
     ]
     for payload in cases:
         resp = client.post("/v1/studies/std_own_1/sources", headers=owner_headers, json=payload)
@@ -408,7 +407,6 @@ def test_create_url_source_enabled_persists_source_and_request_including_active_
         "/v1/studies/std_own_1/sources",
         headers=owner_headers,
         json={
-            "id": "src_client_supplied",
             "kind": "URL",
             "uri": "https://example.com/reports/dhaka-2026",
             "title": "  <b>Dhaka</b> <i>বাজার</i> Report  ",
@@ -416,7 +414,6 @@ def test_create_url_source_enabled_persists_source_and_request_including_active_
     )
     assert resp.status_code == 202
     body = resp.json()
-    assert body["id"] != "src_client_supplied"
     assert body["id"].startswith("src_")
     assert body["study_id"] == "std_own_1"
     assert body["workspace_id"] == "ws_own"

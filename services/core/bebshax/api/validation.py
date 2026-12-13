@@ -1,10 +1,12 @@
 """Shared plain-text cleaning and validation helpers for /v1 endpoints."""
 from __future__ import annotations
 
+import json
 from html.parser import HTMLParser
-from typing import Any
+from typing import Any, TypeVar
 
-from pydantic import ValidationError
+from fastapi import Request
+from pydantic import BaseModel, ValidationError
 
 from bebshax.api.errors import ApiError
 
@@ -74,3 +76,22 @@ def pydantic_validation_error(exc: ValidationError, *, prefix: str = "body") -> 
         "Request failed validation.",
         details=details,
     )
+
+
+ModelT = TypeVar("ModelT", bound=BaseModel)
+
+
+async def parse_json_model(request: Request, model_cls: type[ModelT]) -> ModelT:
+    """Parse a JSON object request body and validate it with a Pydantic model."""
+    try:
+        raw_body = await request.json()
+    except (json.JSONDecodeError, ValueError) as exc:
+        raise validation_error("body", "json_invalid", "Malformed JSON request body.") from exc
+
+    if not isinstance(raw_body, dict):
+        raise validation_error("body", "dict_type", "Request body must be a JSON object.")
+
+    try:
+        return model_cls.model_validate(raw_body)
+    except ValidationError as exc:
+        raise pydantic_validation_error(exc) from exc
