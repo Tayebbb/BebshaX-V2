@@ -5,7 +5,7 @@ import { NavLink, Outlet, useParams } from 'react-router-dom'
 import type { Run } from '../api/contract'
 import { useGetStudy } from '../api/hooks'
 import { useRunProgress } from '../api/progress'
-import { RunLifecycleBadge } from '../components/core'
+import { JourneyTracker, NextStepBar, RunLifecycleBadge, journeyStageFor } from '../components/core'
 import { RequestFailure } from '../components/integration'
 import { Chip } from '../components/ui'
 import { useI18n } from '../hooks'
@@ -73,4 +73,20 @@ export function PublishedLink() {
   const { record } = useRunRecord()
   const { t } = useI18n()
   return <StudyPrimaryLink to={`/runs/${record.id}/brief`}>{t('research.openBrief')}</StudyPrimaryLink>
+}
+
+/**
+ * RunJourney is the pair every decision screen shows: the JourneyTracker across
+ * the top, and the NextStepBar pinned at the bottom naming the one action that
+ * moves the decision forward. The stage comes from the Run record, so all four
+ * Run surfaces read the same.
+ */
+export function RunJourney({ action }: { action?: ReactNode }) {
+  const { record } = useRunRecord()
+  const stage = journeyStageFor(record.status)
+  const kind = record.status === 'PUBLISHED' ? 'complete' : stage
+  return <>
+    <JourneyTracker current={stage} />
+    <NextStepBar kind={kind} action={action} className="next-step-bar--pinned" />
+  </>
 }

@@ -8,7 +8,7 @@ import { Button, Chip } from '../components/ui'
 import { useI18n } from '../hooks'
 import { CitationLinks, ClaimTypeLabel, Verification } from './run-claims'
 import { safeLink, reading, runCard, unlinked, useRunRecord } from './run-context'
-import { RunTitle } from './run-layout'
+import { RunJourney, RunTitle } from './run-layout'
 import { studyInput, studyLink } from './study-layout'
 
 const claimId = resourceId('clm')
@@ -39,6 +39,7 @@ export function RunEvidence() {
 
   return <article className="evidence-ledger space-y-6">
     <RunTitle surface="evidence" />
+    <RunJourney />
     <div role="group" aria-label={t('research.evidence')} className="grid items-end gap-3 rounded-[14px] border border-border bg-surface p-4 sm:grid-cols-2">
         <label className="block space-y-1 text-14 font-medium">
           <span>{t('research.claimType')}</span>

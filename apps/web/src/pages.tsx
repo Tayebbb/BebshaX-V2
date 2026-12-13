@@ -1,10 +1,11 @@
-import { ArrowDownRight, ArrowRight, Check, ChevronRight, FileCheck2, Search, ShieldCheck } from 'lucide-react'
+import { ArrowDownRight, Check, ChevronRight } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useI18n } from './hooks'
 import { MarketingShell } from './components/shell'
 import { Chip } from './components/ui'
 import { ClaimStamp } from './components/core'
+import { LandingMethod } from './components/landing-method'
 import { useSession } from './session/context'
 import type { ClaimDetail } from './api/contract'
 import type { Language } from './i18n'
@@ -84,12 +85,6 @@ export function LandingPage() {
   const primaryLink = 'study-primary inline-flex items-center gap-2 px-5 text-14 font-semibold'
   const secondaryLink = 'inline-flex min-h-11 items-center gap-1 text-14 font-semibold underline decoration-border underline-offset-4 hover:decoration-ink'
   const claim = exampleClaim(language, t('landing.example.quote'))
-  const steps = [
-    { title: t('landing.step1'), body: t('landing.step1.body'), icon: Search },
-    { title: t('landing.step2'), body: t('landing.step2.body'), icon: ShieldCheck },
-    { title: t('landing.step3'), body: t('landing.step3.body'), icon: FileCheck2 },
-    { title: t('landing.step4'), body: t('landing.step4.body'), icon: ArrowRight },
-  ]
 
   return (
     <MarketingShell>
@@ -140,28 +135,7 @@ export function LandingPage() {
 
         <ScrollReveal className="marketing-reveal--stagger">
           <section aria-labelledby="landing-method-title" className="border-b border-border py-12 md:py-16">
-            <div className="grid gap-8 md:grid-cols-12 md:gap-10">
-              <div className="md:col-span-4">
-                <h2 id="landing-method-title" className="max-w-[15ch] font-display text-28 font-semibold leading-tight tracking-[-0.03em] text-ink md:text-36">
-                  {t('landing.methodTitle')}
-                </h2>
-                <p className="mt-4 max-w-[38ch] text-16 leading-7 text-ink-2">{t('landing.methodBody')}</p>
-              </div>
-              <ol className="grid border-y border-border md:col-span-8 md:grid-cols-2">
-                {steps.map((step, index) => {
-                  const Icon = step.icon
-                  return (
-                    <li key={step.title} className={`flex gap-4 py-5 ${index > 0 ? 'border-t border-border' : ''} ${index % 2 === 1 ? 'md:border-l md:pl-6' : 'md:pr-6'} ${index === 1 ? 'md:border-t-0' : ''}`}>
-                      <Icon className="mt-1 shrink-0 text-ink-2" size={20} strokeWidth={1.5} aria-hidden="true" />
-                      <div>
-                        <h3 className="font-display text-22 font-semibold text-ink">{step.title}</h3>
-                        <p className="mt-2 max-w-[42ch] text-14 leading-6 text-ink-2">{step.body}</p>
-                      </div>
-                    </li>
-                  )
-                })}
-              </ol>
-            </div>
+            <LandingMethod />
           </section>
         </ScrollReveal>
 

@@ -7,7 +7,7 @@ import { Chip } from '../components/ui'
 import { useI18n } from '../hooks'
 import { BriefClaim } from './run-claims'
 import { isFinding, reading, runCard, unlinked, useRunRecord } from './run-context'
-import { RunLoading, RunTitle } from './run-layout'
+import { RunLoading, RunJourney, RunTitle } from './run-layout'
 import { StudyPrimaryButton } from './study-layout'
 
 export function RunBrief() {
@@ -17,6 +17,7 @@ export function RunBrief() {
   const query = useGetBrief({ path: { id: record.id } }, { enabled: published })
   return <article className="space-y-6">
     <RunTitle surface="brief" />
+    <RunJourney />
     <div className={reading}>
       {!published ? <EmptyState title={t('research.publication')}
         description={t(isRunActive(record) ? 'research.publishing' : 'research.noPublication')} />

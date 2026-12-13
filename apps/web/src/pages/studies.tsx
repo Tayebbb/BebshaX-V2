@@ -4,13 +4,15 @@ import { Link, useNavigate } from 'react-router-dom'
 import { RunStatusSchema, StudyListQuerySchema, type StudyListQuery, type StudySummary, type Workspace } from '../api/contract'
 import { useDeleteStudy, useStudyPages } from '../api/hooks'
 import { useRunActions } from '../api/run-actions'
-import { Dialog, EmptyState, RunLifecycleBadge, StudyListSkeleton, useToast } from '../components/core'
+import { Dialog, EmptyState, JourneyTracker, RunLifecycleBadge, StudyListSkeleton, journeyStageFor, useToast } from '../components/core'
+import { WizardDialog } from '../components/core/wizard'
+import { DecisionWizard } from '../components/decision-wizard'
 import { RequestFailure } from '../components/integration'
 import { Button, Chip } from '../components/ui'
 import { useI18n } from '../hooks'
 import { useSession } from '../session/context'
 import { useOnline } from '../session/network'
-import { StudyHeader, StudyPermission, StudyPrimaryLink, studyInput, studyLink } from './study-layout'
+import { StudyHeader, StudyPermission, studyInput, studyLink } from './study-layout'
 
 const orders = { updated_at: 'study.updated', created_at: 'study.created', title: 'study.byTitle' } as const
 const active = new Set(['PLANNING', 'AWAITING_APPROVAL', 'QUEUED', 'RUNNING', 'VERIFYING'])
@@ -19,14 +21,46 @@ export function StudiesPage() {
   const { t } = useI18n()
   const session = useSession()
   const workspace = session.workspace
+  const [wizardOpen, setWizardOpen] = useState(false)
   if (!workspace) return null
   const writable = session.canWrite(workspace.id)
   return <section className="space-y-6">
     <StudyHeader title={t('studies.title')} description={t('study.listHelp')}
-      action={writable && <StudyPrimaryLink to="/studies/new">{t('action.newStudy')}</StudyPrimaryLink>} />
+      action={writable && <Button variant="primary" className="gap-2" onClick={() => setWizardOpen(true)}>
+        {t('action.newStudy')}<ChevronRight size={16} strokeWidth={1.5} aria-hidden="true" />
+      </Button>} />
     {!writable && <StudyPermission />}
     <WorkspaceStudies key={workspace.id} workspace={workspace} writable={writable} />
+    {writable && <NewDecisionWizard open={wizardOpen} onOpenChange={setWizardOpen} />}
   </section>
+}
+
+/**
+ * NewDecisionWizard is the modal form of the New decision flow. It runs the same
+ * DecisionWizard as /studies/new, so the two entry points never drift apart.
+ */
+export function NewDecisionWizard({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const { t } = useI18n()
+  const [step, setStep] = useState(1)
+  const navigate = useNavigate()
+  return <WizardDialog
+    open={open}
+    onOpenChange={next => {
+      onOpenChange(next)
+      if (!next) setStep(1)
+    }}
+    title={t('wizard.title')}
+  >
+    <DecisionWizard
+      step={step}
+      onStepChange={setStep}
+      onClose={() => onOpenChange(false)}
+      onSubmit={() => {
+        onOpenChange(false)
+        void navigate('/studies/new')
+      }}
+    />
+  </WizardDialog>
 }
 
 function WorkspaceStudies({ workspace, writable }: { workspace: Workspace; writable: boolean }) {
@@ -130,6 +164,7 @@ function StudyRow({ study, writable }: { study: StudySummary; writable: boolean 
         <span>{t(`study.${study.lang}`)}</span>
         <time dateTime={study.updated_at}>{new Intl.DateTimeFormat(language, { dateStyle: 'medium' }).format(new Date(study.updated_at))}</time>
       </div>
+      {latest && <JourneyTracker current={journeyStageFor(latest.status)} className="max-w-[26rem] pt-1" />}
     </div>
     <div className="flex flex-wrap content-start items-center gap-2 lg:mt-1">
       {latest ? <><RunLifecycleBadge status={latest.status} /><Chip>{t(`mode.${latest.mode}`)}</Chip>

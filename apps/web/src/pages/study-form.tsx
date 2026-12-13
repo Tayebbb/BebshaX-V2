@@ -7,6 +7,7 @@ import { apiError, asAppError } from '../api/errors'
 import { useCreateStudy, useGetStudy, useListRuns, usePatchStudy } from '../api/hooks'
 import { useRunActions } from '../api/run-actions'
 import { Dialog, SuccessState, useToast } from '../components/core'
+import { DecisionWizard, type WizardDraft } from '../components/decision-wizard'
 import { PageSkeleton } from './route-skeleton'
 import { RequestFailure } from '../components/integration'
 import { Button } from '../components/ui'
@@ -79,7 +80,64 @@ export function StudyFormPage({ edit = false }: { edit?: boolean }) {
   if (!session.canWrite() || !session.workspace) return <>
     <StudyHeader title={t('study.newTitle')} description={t('study.formHelp')} /><StudyPermission create />
   </>
-  return <StudyForm key={session.workspace.id} workspaceId={session.workspace.id} />
+  return <NewDecisionForm key={session.workspace.id} workspaceId={session.workspace.id} />
+}
+
+/**
+ * NewDecisionForm is the full-page form of the New decision flow. It renders the
+ * same DecisionWizard as the modal, so the wizard is the only place a founder
+ * answers questions.
+ */
+function NewDecisionForm({ workspaceId }: { workspaceId: Workspace['id'] }) {
+  const { t } = useI18n()
+  const [step, setStep] = useState(1)
+  const navigate = useNavigate()
+  const create = useCreateStudy()
+  const [working, setWorking] = useState(false)
+  const [error, setError] = useState<unknown>()
+
+  async function submit(draft: WizardDraft) {
+    if (working) return
+    setWorking(true)
+    setError(undefined)
+    const named = draft.options.map(option => option.trim()).filter(Boolean)
+    try {
+      const record = await create.mutateAsync({
+        path: { ws: workspaceId },
+        body: {
+          title: draft.business.trim(),
+          decision_question: draft.question.trim(),
+          context: `Stage: ${draft.stage}. ${draft.where.trim()}`,
+          lang: 'en',
+          market: {
+            region: draft.where.trim(),
+            age_min: 18,
+            age_max: 65,
+            occupation_keywords: [],
+          },
+          scenarios: named.map(label => ({ label, description: '' })),
+        },
+      })
+      void navigate(`/studies/${record.id}/edit`, { replace: true })
+    } catch (reason) {
+      setError(reason)
+    } finally {
+      setWorking(false)
+    }
+  }
+
+  return <article className="space-y-6">
+    <StudyHeader title={t('study.newTitle')} description={t('study.formHelp')}
+      action={<Link className={studyLink} to="/studies">{t('study.back')}</Link>} />
+    {error != null && <RequestFailure error={error} />}
+    <DecisionWizard
+      step={step}
+      onStepChange={setStep}
+      onClose={() => void navigate('/studies')}
+      onSubmit={submit}
+      submitting={working}
+    />
+  </article>
 }
 
 function EditStudy({ id }: { id: Study['id'] }) {

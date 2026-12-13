@@ -1,7 +1,7 @@
-import { ReactFlow, Position, Handle, MarkerType, type Node as FlowNode, type NodeProps } from '@xyflow/react'
+import { ReactFlow, ReactFlowProvider, Position, Handle, MarkerType, type Node as FlowNode, type NodeProps } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { Activity, ArrowUpRight, CircleCheck, CircleDot, CircleX, Clock3 } from 'lucide-react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { NodeSchema, type Node, type Run } from '../api/contract'
 import { useListPanel } from '../api/hooks'
@@ -14,7 +14,7 @@ import { useI18n } from '../hooks'
 import { useSession } from '../session/context'
 import { useOnline } from '../session/network'
 import { runCard, useRunRecord } from './run-context'
-import { PublishedLink, RunTitle } from './run-layout'
+import { PublishedLink, RunJourney, RunTitle } from './run-layout'
 import { StudyPrimaryLink, studyInput } from './study-layout'
 
 const stages = ['planner', 'evidence_analyst', 'select_panel', 'panel_fanout', 'stats', 'critic', 'publish_gate'] as const
@@ -27,6 +27,9 @@ const edges = stages.slice(1).map((target, index) => ({
   id: target, source: stages[index], target, type: 'smoothstep',
   markerEnd: { type: MarkerType.ArrowClosed, color: 'var(--ink-2)' },
 }))
+// React Flow only paints nodes it can measure, so every node carries its own box size.
+const NODE_WIDTH = 150
+const NODE_HEIGHT = 55
 type Stage = NonNullable<Run['node_states'][Node]>
 type GraphNode = FlowNode<{ name: Node; state: Stage; source: Position; target: Position }, 'stage'>
 const icons = { PENDING: Clock3, RUNNING: Activity, COMPLETED: CircleCheck, FAILED: CircleX, OTHER: CircleDot } as const
@@ -51,20 +54,28 @@ const nodeTypes = { stage: StageBox }
 
 function RunGraph({ run }: { run: Run }) {
   const { t } = useI18n()
-  const nodes: GraphNode[] = stages.map((name, index) => {
+  const nodes: GraphNode[] = useMemo(() => stages.map((name, index) => {
     const [x, y] = positions[index]
     const [source, target] = sides[index]
-    return { id: name, position: { x, y }, data: { name, state: run.node_states[name] ?? 'PENDING', source, target }, type: 'stage' }
-  })
+    return {
+      id: name, position: { x, y },
+      width: NODE_WIDTH, height: NODE_HEIGHT,
+      initialWidth: NODE_WIDTH, initialHeight: NODE_HEIGHT,
+      data: { name, state: run.node_states[name] ?? 'PENDING', source, target }, type: 'stage',
+    }
+  }), [run.node_states])
   return <section className={`${runCard} space-y-3`}>
     <h2 className="text-22 font-semibold">{t('research.workflow')}</h2>
     <p className="text-14 text-ink-2">{t('research.workflowHelp')}</p>
     <ol className="divide-y divide-border sm:sr-only">{stages.map(name =>
       <li className="py-2" key={name}><StageLabel name={name} state={run.node_states[name] ?? 'PENDING'} /></li>)}</ol>
     <div aria-hidden="true" inert className="study-graph hidden h-[252px] sm:block">
-      <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} fitView fitViewOptions={{ padding: 0.12, maxZoom: 1 }}
-        nodesDraggable={false} nodesConnectable={false} nodesFocusable={false} edgesFocusable={false} elementsSelectable={false}
-        panOnDrag={false} zoomOnScroll={false} zoomOnPinch={false} zoomOnDoubleClick={false} />
+      <ReactFlowProvider>
+        <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} fitView fitViewOptions={{ padding: 0.12, maxZoom: 1 }}
+          onInit={(instance) => instance.fitView({ padding: 0.12, maxZoom: 1 })}
+          nodesDraggable={false} nodesConnectable={false} nodesFocusable={false} edgesFocusable={false} elementsSelectable={false}
+          panOnDrag={false} zoomOnScroll={false} zoomOnPinch={false} zoomOnDoubleClick={false} />
+      </ReactFlowProvider>
     </div>
   </section>
 }
@@ -85,8 +96,10 @@ export function RunOverview() {
   const terminal = !isRunActive(record) && !published && record.status !== 'OTHER'
   const path = `/runs/${record.id}`
   return <article className="space-y-6">
-    <RunTitle surface="overview" action={published ? <PublishedLink /> : waiting
-      ? <StudyPrimaryLink to={`/studies/${record.study_id}/plan/${record.id}`}>{t('run.review')}</StudyPrimaryLink> : undefined} />
+    <RunTitle surface="overview" />
+    <RunJourney action={published ? <PublishedLink /> : waiting
+      ? <StudyPrimaryLink to={`/studies/${record.study_id}/plan/${record.id}`}>{t('run.review')}</StudyPrimaryLink>
+      : <StudyPrimaryLink to={`/runs/${record.id}/brief`}>{t('research.openBrief')}</StudyPrimaryLink>} />
     <section className={`${runCard} flex flex-wrap items-start justify-between gap-3`} aria-label={t('research.publication')}>
       <div className="space-y-1">
         <h2 className="text-18 font-semibold">{t(published ? 'research.published' : 'research.publication')}</h2>

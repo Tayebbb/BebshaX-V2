@@ -1,13 +1,13 @@
-import { ReactFlow, Position, MarkerType, type Edge, type Node } from '@xyflow/react'
+import { ReactFlow, ReactFlowProvider, Position, MarkerType, type Edge, type Node } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { ChevronDown } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ResearchPlanSchema, resourceId, type ResearchPlan, type Run, type Study } from '../api/contract'
 import { apiError } from '../api/errors'
 import { useRunProgress } from '../api/progress'
 import { useRunActions } from '../api/run-actions'
-import { Dialog, RunLifecycleBadge, TextSkeleton, useToast } from '../components/core'
+import { Dialog, JourneyTracker, NextStepBar, RunLifecycleBadge, TextSkeleton, useToast } from '../components/core'
 import { RequestFailure } from '../components/integration'
 import { Button, Chip } from '../components/ui'
 import { useI18n } from '../hooks'
@@ -43,6 +43,7 @@ function StudyPlan({ id, runId }: { id: Study['id']; runId: Run['id'] }) {
   return <article className="space-y-6">
     <StudyHeader title={t('run.review')} description={t('study.planHelp')}
       action={<Link className={studyLink} to="/studies">{t('study.back')}</Link>} />
+    <JourneyTracker current="approve" />
     <div className="flex flex-wrap items-center gap-2" role="status">
       <RunLifecycleBadge status={run.status} />
       <Chip>{t(`mode.${record.mode}`)}</Chip>
@@ -57,6 +58,7 @@ function StudyPlan({ id, runId }: { id: Study['id']; runId: Run['id'] }) {
       {run.status === 'PLANNING' && <TextSkeleton lines={3} />}
       <Link className={studyLink} to={`/runs/${record.id}`}>{t('studies.openRun')}</Link>
     </section>}
+    <NextStepBar kind="approve" action={<Link className={studyLink} to={`/runs/${record.id}`}>{t('studies.openRun')}</Link>} />
   </article>
 }
 
@@ -244,20 +246,27 @@ const graph = [
 const edges: Edge[] = graph.slice(1).map(([target], index) => ({
   id: `${graph[index][0]}-${target}`, source: graph[index][0], target,
 }))
+// React Flow only paints nodes it can measure, so every node carries its own box size.
+const NODE_WIDTH = 156
+const NODE_HEIGHT = 41
 function PlanGraph() {
   const { t } = useI18n()
-  const nodes: Node[] = graph.map(([id, label], index) => ({
+  const nodes: Node[] = useMemo(() => graph.map(([id, label], index) => ({
     id, position: { x: 0, y: index * 60 }, data: { label: t(label) }, className: 'study-graph-node',
+    width: NODE_WIDTH, height: NODE_HEIGHT, initialWidth: NODE_WIDTH, initialHeight: NODE_HEIGHT,
     sourcePosition: Position.Bottom, targetPosition: Position.Top, type: id === 'scenario' ? 'input' : id === 'brief' ? 'output' : 'default',
-  }))
+  })), [t])
   return <figure className={`${studyCard} space-y-2`}>
     <figcaption className="text-18 font-semibold">{t('study.planFlow')}</figcaption>
     <ol className="sr-only">{graph.map(([id, label]) => <li key={id}>{t(label)}</li>)}</ol>
-    <div className="study-graph h-64 overflow-hidden" aria-hidden="true" inert>
-      <ReactFlow nodes={nodes} edges={edges} fitView fitViewOptions={{ padding: 0.1, maxZoom: 1 }}
-        defaultEdgeOptions={{ type: 'straight', markerEnd: { type: MarkerType.ArrowClosed, color: 'var(--ink-2)' } }}
-        nodesDraggable={false} nodesConnectable={false} nodesFocusable={false} edgesFocusable={false}
-        elementsSelectable={false} panOnDrag={false} zoomOnScroll={false} zoomOnDoubleClick={false} zoomOnPinch={false} />
+    <div className="study-graph h-64 overflow-clip" aria-hidden="true" inert>
+      <ReactFlowProvider>
+        <ReactFlow nodes={nodes} edges={edges} fitView fitViewOptions={{ padding: 0.1, maxZoom: 1 }}
+          onInit={(instance) => instance.fitView({ padding: 0.1, maxZoom: 1 })}
+          defaultEdgeOptions={{ type: 'straight', markerEnd: { type: MarkerType.ArrowClosed, color: 'var(--ink-2)' } }}
+          nodesDraggable={false} nodesConnectable={false} nodesFocusable={false} edgesFocusable={false}
+          elementsSelectable={false} panOnDrag={false} zoomOnScroll={false} zoomOnDoubleClick={false} zoomOnPinch={false} />
+      </ReactFlowProvider>
     </div>
   </figure>
 }

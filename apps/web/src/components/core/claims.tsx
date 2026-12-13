@@ -169,7 +169,7 @@ export function ClaimStamp({
   const alarm = alarmReason ?? supportAlarm
   const StampIcon = claim.type === 'EVIDENCE' ? CircleCheck : claim.type === 'SYNTHETIC' ? CircleDot : AlertTriangle
   return (
-    <aside className={`flex flex-wrap items-center gap-2 ${className}`}>
+    <aside className={`claim-stamp flex flex-wrap items-center gap-2 ${className}`}>
       <Chip tone={tone}>
         <span className="inline-flex items-center gap-1">
           <StampIcon size={14} strokeWidth={1.5} aria-hidden="true" />

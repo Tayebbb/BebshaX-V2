@@ -10,7 +10,7 @@ paths = [
     ("landing", "/", "visitor", "main h1"),
     ("about", "/about", "visitor", "main h1"),
     ("studies", "/studies", "founder", "main ul[aria-label] li"),
-    ("study-new", "/studies/new", "founder", "main form input"),
+    ("study-new", "/studies/new", "founder", "main .wizard-shell"),
     ("study-edit", "/studies/std_PersonalEN/edit", "founder", "main form input"),
     (
         "study-plan",
@@ -30,6 +30,91 @@ paths = [
     ("gallery", "/_gallery", "founder", "main h1"),
     ("not-found", "/qa-unavailable", "founder", "main [role=alert]"),
 ]
+
+# Signature components must prove rendered content, not only pass axe.
+# A route that paints an empty box still passes axe, focus and overflow checks,
+# so every signature component asserts the visible count of its own markers.
+# Selectors use `:visible` so markers hidden with `visibility:hidden` do not
+# count. React Flow keeps nodes it could not measure in the DOM and hides them,
+# so a plain node count would pass against a blank graph.
+# `min_width` skips a component that is intentionally hidden at that width, such
+# as the Decision graph, which is `hidden sm:block` and falls back to a text list.
+#
+# `selectors` lists every marker the component must paint. A component passes
+# when each selector matches at least `min` visible elements, so a component that
+# renders only part of itself cannot pass on the strength of its other markers.
+content_checks = {
+    "landing": {
+        "label": "Landing Decision graph",
+        "selectors": [".decision-graph .react-flow__node:visible"],
+        "min": 5,
+        "min_width": 640,
+    },
+    "studies": {
+        "label": "Journey tracker",
+        "selectors": [
+            ".journey-tracker:visible",
+            ".journey-tracker-step:visible",
+        ],
+        "min": 1,
+    },
+    "study-new": {
+        "label": "Wizard shell",
+        "selectors": [
+            ".wizard-shell:visible",
+            ".wizard-shell-step:visible",
+            ".wizard-shell-step-indicator:visible",
+        ],
+        "min": 1,
+    },
+    "study-plan": {
+        "label": "Decision graph, journey tracker and next-step bar",
+        "selectors": [
+            ".study-graph .react-flow__node:visible",
+            ".journey-tracker:visible",
+            ".next-step-bar:visible",
+        ],
+        "min": 1,
+        "min_width": 640,
+    },
+    "run": {
+        "label": "Decision graph, journey tracker and next-step bar",
+        "selectors": [
+            ".study-graph .react-flow__node:visible",
+            ".journey-tracker:visible",
+            ".next-step-bar:visible",
+        ],
+        "min": 1,
+        "min_width": 640,
+    },
+    "brief": {
+        "label": "Claim Stamps, journey tracker and next-step bar",
+        "selectors": [
+            "main .claim-stamp:visible",
+            ".journey-tracker:visible",
+            ".next-step-bar:visible",
+        ],
+        "min": 1,
+    },
+    "evidence": {
+        "label": "Claim Stamps, journey tracker and next-step bar",
+        "selectors": [
+            "main .claim-stamp:visible",
+            ".journey-tracker:visible",
+            ".next-step-bar:visible",
+        ],
+        "min": 1,
+    },
+    "persona": {
+        "label": "Persona response tracker, journey tracker and next-step bar",
+        "selectors": [
+            "main ul.divide-y > li:visible",
+            ".journey-tracker:visible",
+            ".next-step-bar:visible",
+        ],
+        "min": 1,
+    },
+}
 
 
 async def run(browser, width, state):
@@ -59,6 +144,29 @@ async def run(browser, width, state):
   }""")
         seen = set()
         steps = []
+        content = {"label": None, "count": None, "min": None, "ok": True}
+        check = content_checks.get(name)
+        if check and width >= check.get("min_width", 0):
+            counts = {}
+            for selector in check["selectors"]:
+                counts[selector] = await p.locator(selector).count()
+            # Every marker must be present: a component that paints only part of
+            # itself cannot pass on the strength of its other markers.
+            content = {
+                "label": check["label"],
+                "count": min(counts.values()),
+                "min": check["min"],
+                "counts": counts,
+                "ok": all(value >= check["min"] for value in counts.values()),
+            }
+        elif check:
+            content = {
+                "label": check["label"],
+                "count": None,
+                "min": check["min"],
+                "ok": True,
+                "skipped": f"hidden below {check['min_width']}px",
+            }
         for i in range(220):
             await p.keyboard.press("Tab")
             node = await p.evaluate("""() => {
@@ -91,11 +199,12 @@ async def run(browser, width, state):
             ],
             "tabOrder": [n["name"] for n in steps],
             "errors": messages.copy(),
+            "content": content,
             **result,
         }
         rows.append(row)
         print(
-            f"{width} {state} {name} axe={[(v['id'], len(v['nodes'])) for v in row['violations']]} focus={len(row['issues'])} console={len(row['errors'])} overflow={row['overflow']}",
+            f"{width} {state} {name} axe={[(v['id'], len(v['nodes'])) for v in row['violations']]} focus={len(row['issues'])} console={len(row['errors'])} overflow={row['overflow']} content={content['count']}/{content['min']}",
             flush=True,
         )
     await ctx.close()
@@ -158,24 +267,26 @@ async def keyboard_flows(browser):
     await expect(
         page.get_by_role("link", name="Mirpur office lunch pickup")
     ).to_be_visible()
-    await activate(page.get_by_role("link", name="New study"))
-
-    title = page.get_by_label("Study title", exact=True)
-    await tab_to(title)
-    await page.keyboard.type("Keyboard draft")
-    await tab_to(
-        page.get_by_role("link", name="Back to studies", exact=True), "Shift+Tab"
-    )
+    # "New study" opens the New decision wizard as a modal. The keyboard path
+    # must reach it, fill the first step, and move through the wizard.
+    await activate(page.get_by_role("button", name="New study"))
+    wizard = page.get_by_role("dialog")
+    await expect(wizard).to_be_visible()
+    await expect(wizard.locator(".wizard-shell-step-indicator")).to_be_visible()
+    # Continue stays disabled until the step's required answers are given.
+    await expect(wizard.get_by_role("button", name="Continue")).to_be_disabled()
+    await tab_to(wizard.get_by_label("What do you sell?"))
+    await page.keyboard.type("Mirpur lunch service")
+    await tab_to(wizard.get_by_label("Where do you sell it?"))
+    await page.keyboard.type("Mirpur, Dhaka")
+    await tab_to(wizard.get_by_role("button", name="Continue"))
     await page.keyboard.press("Enter")
-    guard = page.get_by_role("alertdialog")
-    await expect(guard).to_be_visible()
-    await page.keyboard.press("Escape")
-    await expect(guard).to_have_count(0)
-    await expect(title).to_have_value("Keyboard draft")
-    # Reload only after clearing the draft, so the document guard is exercised by the initial link.
-    await tab_to(title)
-    await page.keyboard.press("Control+A")
-    await page.keyboard.press("Backspace")
+    await expect(wizard.locator('[data-wizard-step="2"]')).to_be_visible()
+    await activate(wizard.get_by_role("button", name="Back"))
+    await expect(wizard.locator('[data-wizard-step="1"]')).to_be_visible()
+    # Close the wizard without losing work, then open the full-page route.
+    await activate(wizard.get_by_role("button", name="Close wizard"))
+    await expect(wizard).to_have_count(0)
 
     await goto(
         "/studies/std_PersonalEN/edit?role=founder",
@@ -255,9 +366,30 @@ async def main():
         failed = [
             r
             for r in rows
-            if r["violations"] or r["issues"] or r["errors"] or r["overflow"] > 0
+            if r["violations"]
+            or r["issues"]
+            or r["errors"]
+            or r["overflow"] > 0
+            or not r["content"]["ok"]
         ]
         print(f"{len(rows)} audited cases, {len(failed)} with findings")
+        for r in failed:
+            if not r["content"]["ok"]:
+                detail = r["content"].get("counts") or {}
+                markers = ", ".join(
+                    f"{selector}={count}/{r['content']['min']}"
+                    for selector, count in detail.items()
+                )
+                print(
+                    f"  rendered content missing: {r['route']} {r['width']}px "
+                    f"{r['content']['label']} {r['content']['count']}/{r['content']['min']}"
+                    + (f" [{markers}]" if markers else "")
+                )
+            if r["content"].get("skipped"):
+                print(
+                    f"  rendered content skipped: {r['route']} {r['width']}px "
+                    f"{r['content']['label']} ({r['content']['skipped']})"
+                )
         await keyboard_flows(b)
         await b.close()
         if failed:
