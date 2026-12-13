@@ -1,7 +1,7 @@
 import { ArrowUpRight, BookOpen } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { ClaimTypeSchema, resourceId, type Claim, type ClaimType, type Source } from '../api/contract'
-import { useClaimDetails, useClaimPages, useGetClaim, useListSources } from '../api/hooks'
+import { useClaimDetails, useClaimPages, useGetClaim, useSourcePages } from '../api/hooks'
 import { ClaimStamp, EmptyState, TextSkeleton } from '../components/core'
 import { RequestFailure } from '../components/integration'
 import { Button, Chip } from '../components/ui'
@@ -22,8 +22,9 @@ export function RunEvidence() {
   const type = ClaimTypeSchema.safeParse(params.get('type')).data
   const source = sourceId.safeParse(params.get('source')).data
   const selected = claimId.safeParse(params.get('claim')).data
-  const sources = useListSources({ path: { id: record.study_id }, query: { limit: 100 } }, { pollPending: true })
-  const visibleSources = sources.data?.items.filter(item => item.study_id === record.study_id && item.workspace_id === record.workspace_id) ?? []
+  const sources = useSourcePages(record.study_id)
+  const visibleSources = sources.data?.pages.flatMap(page => page.items.filter(item =>
+    item.study_id === record.study_id && item.workspace_id === record.workspace_id)) ?? []
   const selectedSource = visibleSources.find(item => item.id === source)
 
   function select(key: 'claim' | 'type' | 'source', value: string) {
@@ -57,7 +58,9 @@ export function RunEvidence() {
             {source && !selectedSource && <option value={source}>{source}</option>}
           </select>
         </label>
-        {sources.error && <RequestFailure error={sources.error} retry={() => void sources.refetch()} />}
+        {sources.error != null && <RequestFailure error={sources.error} retry={() => void (sources.isFetchNextPageError ? sources.fetchNextPage() : sources.refetch())} />}
+        {sources.hasNextPage && !sources.isFetchNextPageError && <Button variant="secondary" disabled={sources.isFetchingNextPage}
+          onClick={() => void sources.fetchNextPage()}>{t(sources.isFetchingNextPage ? 'run.loading' : 'research.moreSources')}</Button>}
         <ClaimList key={`${type}/${source}`} type={type} source={source} selected={selected} onSelect={id => select('claim', id)} />
       </section>
       <div id="evidence-selection" className={`${reading} min-w-0 space-y-4`}>

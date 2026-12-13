@@ -1,5 +1,5 @@
 import { experimental_streamedQuery, useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient, type QueryKey, type UseQueryOptions } from '@tanstack/react-query'
-import { knownRunEvent, type ApiRequest, type Claim, type ClaimType, type ClientRunEvent, type Run, type Workspace, type StudyListQuery } from './contract/index.ts'
+import { knownRunEvent, type ApiRequest, type Claim, type ClaimType, type ClientRunEvent, type Run, type Study, type Workspace, type StudyListQuery } from './contract/index.ts'
 import type { Api } from './interfaces.ts'
 import { AppError, retryDelay, shouldRetry } from './errors.ts'
 import { useApiContext } from './context.ts'
@@ -76,6 +76,19 @@ export function useListSources(r: ApiRequest<'listSources'>, options?: ApiQueryO
     ...readOptions,
     refetchInterval: pollPending ? query => query.state.data?.items.some(source => source.status === 'PENDING') ? 2000 : false
       : readOptions.refetchInterval,
+  })
+}
+
+export function useSourcePages(id: Study['id']) {
+  const { api, scope } = useApiContext()
+  return useInfiniteQuery({
+    queryKey: apiKey(scope, 'studies', id, 'sources', 'pages'),
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam, signal }) => api.evidence.listSources({ path: { id }, query: { limit: 30, cursor: pageParam } }, signal),
+    getNextPageParam: page => page.next_cursor ?? undefined,
+    retry: shouldRetry,
+    retryDelay,
+    refetchInterval: query => query.state.data?.pages.some(page => page.items.some(source => source.status === 'PENDING')) ? 2000 : false,
   })
 }
 
