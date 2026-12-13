@@ -8,13 +8,14 @@ from uuid import UUID
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bebshax.api.db import transaction
-from bebshax.api.errors import ApiError
-from bebshax.api.studies.service import format_etag
-from bebshax.api.workspaces import WorkspaceAccess
+from bebshax.data.database import transaction
+from bebshax.errors import ApiError
+from bebshax.domain.versions import format_etag
+from bebshax.data.repository import WorkspaceRepository
 from bebshax.data.models.runs import Run, RunDispatch
 from bebshax.domain.runs.idempotency import canonical_request_hash, store_idempotency
-from bebshax.domain.runs.store import TERMINAL_STATES, cancel_run_record
+from bebshax.domain.runs.cancellation import cancel_run_record
+from bebshax.domain.runs.events import TERMINAL_STATES
 
 from .helpers import fetch_run_node_states, lookup_run_idempotency
 from .schemas import RunOut
@@ -49,9 +50,16 @@ async def _cancel_queue_job(
     if dispatch_row is None:
         return False
     job_id = dispatch_row.get("job_id")
+    if job_id is None and queue is not None and dispatch_row.get("idempotency_key"):
+        job = await queue.get_by_idempotency_key(dispatch_row["idempotency_key"])
+        job_id = job.id if job is not None else None
     if job_id is not None and queue is not None:
-        cancelled_job = await queue.cancel(job_id)
-        if cancelled_job is not None and getattr(cancelled_job, "status", None) == "running":
+        cancel_in_transaction = getattr(queue, "cancel_in_transaction", None)
+        if cancel_in_transaction is not None:
+            status = await cancel_in_transaction(session, job_id)
+        else:
+            status = getattr(await queue.cancel(job_id), "status", None)
+        if status == "running":
             return True
     if dispatch_row.get("dispatched_at") is None:
         await session.execute(
@@ -64,7 +72,7 @@ async def _cancel_queue_job(
 
 async def cancel_run(
     session: AsyncSession,
-    access: WorkspaceAccess,
+    workspace_id: str,
     run_id: str,
     *,
     idempotency_key: UUID,
@@ -72,7 +80,7 @@ async def cancel_run(
     queue: Any = None,
 ) -> tuple[RunOut, str]:
     """Cancel an active Run directly when paused/unstarted, or request cooperative stop."""
-    repo = access.repository(session)
+    repo = WorkspaceRepository(session, workspace_id)
     req_hash = canonical_request_hash(
         _CANCEL_RUN_OP,
         run_id,
@@ -83,7 +91,7 @@ async def cancel_run(
     async with transaction(session):
         hit = await lookup_run_idempotency(
             session,
-            workspace_id=access.workspace_id,
+            workspace_id=workspace_id,
             key=idempotency_key,
             operation=_CANCEL_RUN_OP,
             target_id=run_id,
@@ -97,13 +105,6 @@ async def cancel_run(
         if run_row is None:
             raise ApiError(404, "NOT_FOUND", "Resource not found.")
 
-        if int(run_row["version"]) != expected_version:
-            raise ApiError(
-                409,
-                "VERSION_CONFLICT",
-                f"Run version {expected_version} does not match current version {run_row['version']}.",
-            )
-
         if run_row["mode"] == "REPLAY":
             raise ApiError(409, "INVALID_STATE", "Replay Runs are read-only and cannot be cancelled.")
 
@@ -115,7 +116,14 @@ async def cancel_run(
                 f"Run cannot be cancelled from terminal status {prev_status}.",
             )
 
-        dispatch_row = await _latest_dispatch(session, workspace_id=access.workspace_id, run_id=run_id)
+        if int(run_row["version"]) != expected_version:
+            raise ApiError(
+                409,
+                "VERSION_CONFLICT",
+                f"Run version {expected_version} does not match current version {run_row['version']}.",
+            )
+
+        dispatch_row = await _latest_dispatch(session, workspace_id=workspace_id, run_id=run_id)
         is_leased_job = await _cancel_queue_job(session, queue=queue, dispatch_row=dispatch_row)
 
         if prev_status == "AWAITING_APPROVAL":
@@ -128,7 +136,7 @@ async def cancel_run(
         if direct_cancel:
             updated_run = await cancel_run_record(
                 session,
-                workspace_id=access.workspace_id,
+                workspace_id=workspace_id,
                 run_id=run_id,
                 mode=run_row["mode"],
                 prev_status=prev_status,
@@ -139,7 +147,7 @@ async def cancel_run(
         else:
             upd_stmt = (
                 update(Run)
-                .where(Run.workspace_id == access.workspace_id, Run.id == run_id)
+                .where(Run.workspace_id == workspace_id, Run.id == run_id)
                 .values(cancel_requested=True, version=Run.version + 1)
                 .returning(Run.__table__)
             )
@@ -147,7 +155,7 @@ async def cancel_run(
 
         node_states = await fetch_run_node_states(
             session,
-            workspace_id=access.workspace_id,
+            workspace_id=workspace_id,
             run_id=run_id,
         )
         run_out = to_run_out(updated_run, node_states=node_states)
@@ -155,7 +163,7 @@ async def cancel_run(
 
         await store_idempotency(
             session,
-            workspace_id=access.workspace_id,
+            workspace_id=workspace_id,
             key=idempotency_key,
             study_id=updated_run["study_id"],
             operation=_CANCEL_RUN_OP,

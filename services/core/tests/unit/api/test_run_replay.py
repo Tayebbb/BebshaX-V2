@@ -280,7 +280,6 @@ class _ReplayApiSession:
         if isinstance(stmt, Delete):
             ws_id = next((v for k, v in params.items() if "workspace_id" in k), None)
             run_id = next((v for k, v in params.items() if "run_id" in k), None)
-            before = len(self.run_events)
             self.run_events = [
                 e for e in self.run_events if not (e["workspace_id"] == ws_id and e["run_id"] == run_id)
             ]

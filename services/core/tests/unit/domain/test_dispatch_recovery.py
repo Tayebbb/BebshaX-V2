@@ -1,10 +1,11 @@
 """Unit tests for RunDispatch outbox recovery (reconcile_pending_dispatches)."""
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from types import SimpleNamespace
 from typing import Any
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import pytest
 from sqlalchemy.sql.dml import Insert, Update
@@ -91,6 +92,14 @@ class _DispatchSession:
 
     def in_transaction(self) -> bool:
         return self._in_tx
+
+    @asynccontextmanager
+    async def begin(self):
+        self._in_tx = True
+        try:
+            yield
+        finally:
+            self._in_tx = False
 
     async def commit(self) -> None:
         self._in_tx = False

@@ -13,6 +13,7 @@ import httpx
 import jwt
 from jwt.algorithms import RSAAlgorithm
 from sqlalchemy.sql.dml import Insert, Update
+from sqlalchemy.sql.dml import Delete
 from sqlalchemy.sql.selectable import Select
 
 from bebshax.api.auth.verifier import FirebaseTokenVerifier
@@ -90,7 +91,10 @@ class _FakeTx:
 
     async def __aexit__(self, exc_type, exc, tb) -> None:
         if not self._nested:
-            self._session._in_tx = False
+            if exc_type is None:
+                await self._session.commit()
+            else:
+                await self._session.rollback()
 
 
 class _FakeJob:
@@ -253,6 +257,7 @@ class _InMemoryRunSession:
             },
         ]
         self.runs: list[dict[str, Any]] = []
+        self.admissions: list[dict[str, Any]] = []
         self.run_events: list[dict[str, Any]] = []
         self.run_dispatches: list[dict[str, Any]] = []
         self.idempotency: list[dict[str, Any]] = []
@@ -288,22 +293,11 @@ class _InMemoryRunSession:
                 if ws["kind"] == "PERSONAL" and (user is None or ws["owner_user_id"] != user["id"]):
                     return _FakeResult([])
                 return _FakeResult([{"workspace_id": ws["id"], "kind": ws["kind"], "user_id": user["id"] if user else None}])
-            if "JOIN workspace" in sql and "FROM run" in sql and "firebase_uid" not in sql:
-                owner_id = next((v for k, v in params.items() if "owner_user_id" in k), None)
-                window_start = next((v for k, v in params.items() if "created_at" in k), None)
-                excluded_mode = next((v for k, v in params.items() if "mode" in k), None)
-                owned_ws = {
-                    ws["id"] for ws in self.workspaces.values() if ws["owner_user_id"] == owner_id
-                }
-                rows = [
-                    {"created_at": r["created_at"]}
-                    for r in self.runs
-                    if r["workspace_id"] in owned_ws
-                    and r["mode"] != excluded_mode
-                    and r["created_at"] > window_start
-                ]
-                rows.sort(key=lambda r: r["created_at"])
-                return _FakeResult(rows)
+            if "FROM run_admission" in sql:
+                user_id = next(v for k, v in params.items() if "user_id" in k)
+                cutoff = next(v for k, v in params.items() if "created_at" in k)
+                rows = [r for r in self.admissions if r["user_id"] == user_id and r["created_at"] > cutoff]
+                return _FakeResult(sorted(rows, key=lambda row: row["created_at"]))
             if "JOIN workspace" in sql and "FROM run" in sql:
                 run_id = next((v for k, v in params.items() if k.startswith("id")), None)
                 uid = next((v for k, v in params.items() if "firebase_uid" in k), None)
@@ -386,8 +380,18 @@ class _InMemoryRunSession:
                 rows = [r for r in self.runs if r["workspace_id"] == ws_id and r["status"] in active]
                 return _FakeResult(rows)
 
+        if isinstance(stmt, Delete) and "DELETE FROM run_admission" in sql:
+            return _FakeResult([])
+
         if isinstance(stmt, Insert):
             now = datetime.now(timezone.utc)
+            if "INTO run_admission" in sql:
+                self.admissions.append(params)
+                return _FakeResult([])
+            if "INTO run_event" in sql:
+                row = {"ts": now, "schema_version": 1, **params}
+                self.run_events.append(row)
+                return _FakeResult([row])
             if "INTO run " in sql:
                 row = {
                     "id": f"run_01TEST{len(self.runs) + 1:018d}",
@@ -449,6 +453,11 @@ class _InMemoryRunSession:
                 return _FakeResult([row])
 
         if isinstance(stmt, Update):
+            if "UPDATE run SET event_seq" in sql:
+                run_id = next(v for k, v in params.items() if k.startswith("id"))
+                run = next(r for r in self.runs if r["id"] == run_id)
+                run["event_seq"] += 1
+                return _FakeResult([{"event_seq": run["event_seq"]}])
             if "UPDATE run_dispatch" in sql:
                 rdp_id = next((v for k, v in params.items() if k.startswith("id")), None)
                 for r in self.run_dispatches:
@@ -500,7 +509,8 @@ def test_create_fake_run_captures_immutable_snapshot_and_enqueues_plan() -> None
     assert body["seed"] == 77
     assert body["plan"] is None
     assert body["plan_version"] == 0
-    assert body["last_seq"] == 0
+    assert body["last_seq"] == 1
+    assert session.run_events[0]["payload"] == {"from": None, "to": "PLANNING"}
     assert body["version"] == 1
     assert body["budget"] == {"max_usd": 5.0, "max_calls": 150, "max_tokens": 600000}
     assert body["node_states"]["guard"] == "PENDING"
@@ -763,5 +773,3 @@ def test_default_live_mode_missing_pack_503_and_policy_refused_422() -> None:
     assert r_no_pack.status_code == 503
     assert r_no_pack.json()["error"]["code"] == "UNAVAILABLE"
     assert len(session.runs) == 0
-
-

@@ -1,4 +1,5 @@
 """Unit tests for cooperative Run cancellation and publication race in worker handlers."""
+
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -10,14 +11,9 @@ import pytest
 from sqlalchemy.sql.dml import Insert, Update
 from sqlalchemy.sql.selectable import Select
 
-from bebshax.agents.runner import ResearchRunner
-from bebshax.agents.runtime import Deps
-from bebshax.jobs.handlers import build_fake_gateway, run_execute_job, run_plan_job
+from bebshax.jobs.handlers import run_execute_job, run_plan_job
 from bebshax.jobs.queue import Job
 from bebshax.jobs.worker import JobCancelledError
-from bebshax.llm import Budget, Mode, RunContext
-from bebshax.agents.ports import MemoryStore
-from bebshax.tools.fakes import FakeTools
 
 
 class _FakeMappings:
@@ -348,4 +344,3 @@ async def test_run_plan_job_is_cancelled_at_start_transitions_run_to_cancelled()
 
     assert session.runs["run_cancel_1"]["status"] == "CANCELLED"
     assert [e["type"] for e in session.events] == ["run.status_changed", "run.cancelled"]
-

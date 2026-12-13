@@ -588,3 +588,23 @@ async def test_sse_expired_recording_returns_410_before_opening_stream() -> None
         )
         assert resp_tail.status_code == 200
         assert resp_tail.text == ""
+
+
+@pytest.mark.asyncio
+async def test_sse_closes_if_retention_expires_after_cursor_validation(monkeypatch) -> None:
+    from bebshax.api.runs import events as sse
+
+    session = _InMemorySseSession()
+    app = _make_app(session)
+    transport = httpx.ASGITransport(app=app)
+    headers = {"Authorization": f"Bearer {_make_token()}"}
+    run_id = "run_01OWN0000000000000000001"
+
+    async def expired_during_poll(**kwargs):
+        return {"status": "PUBLISHED", "event_seq": 2, "recording_expired_at": datetime.now(timezone.utc)}, []
+
+    monkeypatch.setattr(sse, "_poll_once", expired_during_poll)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await asyncio.wait_for(client.get(f"/v1/runs/{run_id}/events", headers=headers), timeout=1)
+    assert response.status_code == 200
+    assert response.text == ""

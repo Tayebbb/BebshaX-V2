@@ -1,4 +1,5 @@
 """Transactional Run Replay creation service."""
+
 from __future__ import annotations
 
 from typing import Any
@@ -8,41 +9,41 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bebshax.api.db import transaction
-from bebshax.api.errors import ApiError
-from bebshax.api.studies.service import format_etag
-from bebshax.api.workspaces import WorkspaceAccess
+from bebshax.data.database import transaction
+from bebshax.errors import ApiError
+from bebshax.domain.versions import format_etag
+from bebshax.data.repository import WorkspaceRepository
 from bebshax.data.models.runs import ACTIVE_STATES, Run, RunEvent
 from bebshax.demo.replay import ReplayError, validate_replay_source
-from bebshax.domain.runs.dispatch import REPLAY_JOB_KIND, create_dispatch, ensure_dispatched
+from bebshax.domain.runs.dispatch import REPLAY_JOB_KIND, create_dispatch, dispatch_after_acceptance
 from bebshax.domain.runs.events import TERMINAL_STATES, serialize_run_event
 from bebshax.domain.runs.idempotency import canonical_request_hash, store_idempotency
 from bebshax.domain.runs.snapshots import default_node_states, default_usage
 
-from .helpers import lookup_run_idempotency
-from .schemas import RunOut
-from .service import to_run_out
+from bebshax.domain.runs.helpers import lookup_run_idempotency
+from bebshax.domain.runs.schemas import RunOut
+from bebshax.domain.runs.service import to_run_out
 
 _REPLAY_RUN_OP = "POST /v1/runs/{id}:replay"
 
 
 async def replay_run(
     session: AsyncSession,
-    access: WorkspaceAccess,
+    workspace_id: str,
     source_run_id: str,
     *,
     idempotency_key: UUID,
     queue: Any = None,
 ) -> tuple[RunOut, str]:
     """Create a queued REPLAY Run from a complete terminal recording."""
-    repo = access.repository(session)
+    repo = WorkspaceRepository(session, workspace_id)
     req_hash = canonical_request_hash(_REPLAY_RUN_OP, source_run_id, {})
     dispatch_row: dict[str, Any] | None = None
 
     async with transaction(session):
         hit = await lookup_run_idempotency(
             session,
-            workspace_id=access.workspace_id,
+            workspace_id=workspace_id,
             key=idempotency_key,
             operation=_REPLAY_RUN_OP,
             target_id=source_run_id,
@@ -97,7 +98,7 @@ async def replay_run(
                 RunEvent.payload,
             )
             .where(
-                RunEvent.workspace_id == access.workspace_id,
+                RunEvent.workspace_id == workspace_id,
                 RunEvent.run_id == source_run_id,
             )
             .order_by(RunEvent.seq.asc())
@@ -116,7 +117,7 @@ async def replay_run(
             raise ApiError(409, "INVALID_STATE", str(exc)) from exc
 
         active_stmt = select(Run.id).where(
-            Run.workspace_id == access.workspace_id,
+            Run.workspace_id == workspace_id,
             Run.status.in_(ACTIVE_STATES),
         )
         if (await session.execute(active_stmt)).scalar_one_or_none() is not None:
@@ -149,13 +150,13 @@ async def replay_run(
 
         dispatch_row = await create_dispatch(
             session,
-            workspace_id=access.workspace_id,
+            workspace_id=workspace_id,
             run_id=replay_row["id"],
             phase="replay",
             job_kind=REPLAY_JOB_KIND,
             payload={
                 "run_id": replay_row["id"],
-                "workspace_id": access.workspace_id,
+                "workspace_id": workspace_id,
                 "source_run_id": source_run_id,
             },
         )
@@ -163,7 +164,7 @@ async def replay_run(
         etag = format_etag(run_out.version)
         await store_idempotency(
             session,
-            workspace_id=access.workspace_id,
+            workspace_id=workspace_id,
             key=idempotency_key,
             study_id=source_row["study_id"],
             operation=_REPLAY_RUN_OP,
@@ -173,10 +174,6 @@ async def replay_run(
             response_etag=etag,
         )
 
-    if dispatch_row is not None and queue is not None:
-        try:
-            await ensure_dispatched(session, queue, dispatch_row)
-        except Exception:
-            pass
+    await dispatch_after_acceptance(session, queue, dispatch_row)
 
     return run_out, etag

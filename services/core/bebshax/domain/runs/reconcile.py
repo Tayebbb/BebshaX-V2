@@ -8,8 +8,9 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bebshax.data.models.runs import Run
+from bebshax.domain.runs.dispatch import phase_matches
 from bebshax.domain.runs.events import TERMINAL_STATES, append_run_event
-from bebshax.domain.runs.store import cancel_run_record
+from bebshax.domain.runs.cancellation import cancel_run_record
 
 
 def _sanitize_failure_message(last_error: str | None) -> str:
@@ -25,24 +26,27 @@ async def reconcile_terminal_job(
     run_id: str,
     job_status: str,
     last_error: str | None = None,
-    workspace_id: str | None = None,
+    workspace_id: str,
+    job_kind: str | None = None,
 ) -> str:
     """Transition an active Run to a durable terminal outcome for a failed/cancelled job.
 
     Releases the Workspace active slot, appends C-02 final events with gapless seq,
     and ignores deleted or already-terminal Runs.
     """
-    where_clauses: list[Any] = [Run.id == run_id]
-    if workspace_id is not None:
-        where_clauses.append(Run.workspace_id == workspace_id)
-
-    lock_stmt = select(Run.__table__).where(*where_clauses).with_for_update()
+    lock_stmt = (
+        select(Run.__table__)
+        .where(Run.workspace_id == workspace_id, Run.id == run_id)
+        .with_for_update()
+    )
     locked_row = (await session.execute(lock_stmt)).mappings().one_or_none()
     if locked_row is None:
         return "NOT_FOUND"
 
     prev_status = str(locked_row["status"])
     if prev_status in TERMINAL_STATES:
+        return prev_status
+    if job_kind is not None and not phase_matches(job_kind, str(locked_row["mode"]), prev_status):
         return prev_status
 
     ws_id = str(locked_row["workspace_id"])

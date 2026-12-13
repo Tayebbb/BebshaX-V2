@@ -121,7 +121,10 @@ def downgrade() -> None:
     conn = op.get_bind()
     for pack in _FAKE_PACKS:
         conn.execute(
-            sa.text("DELETE FROM persona_pack WHERE id = :id"),
+            sa.text("""
+                DELETE FROM persona_pack WHERE id = :id
+                  AND NOT EXISTS (SELECT 1 FROM run WHERE pack_id = :id)
+            """),
             {"id": pack["id"]},
         )
 

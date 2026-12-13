@@ -1,4 +1,5 @@
 """Unit tests for worker run.execute handler, resume transitions, budget, and FAKE Brief persistence."""
+
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -247,18 +248,20 @@ async def test_fresh_worker_resumes_from_checkpoint_and_publishes_fake_brief() -
     session.runs["run_exec01"]["status"] = "QUEUED"
     session.runs["run_exec01"]["version"] += 1
     session.runs["run_exec01"]["event_seq"] += 1
-    session.events.append({
-        "workspace_id": "ws_1",
-        "run_id": "run_exec01",
-        "seq": session.runs["run_exec01"]["event_seq"],
-        "schema_version": 1,
-        "ts": datetime.now(timezone.utc),
-        "mode": "FAKE",
-        "type": "run.status_changed",
-        "node": None,
-        "payload": {"from": "AWAITING_APPROVAL", "to": "QUEUED"},
-        "dedupe_key": "status:AWAITING_APPROVAL->QUEUED",
-    })
+    session.events.append(
+        {
+            "workspace_id": "ws_1",
+            "run_id": "run_exec01",
+            "seq": session.runs["run_exec01"]["event_seq"],
+            "schema_version": 1,
+            "ts": datetime.now(timezone.utc),
+            "mode": "FAKE",
+            "type": "run.status_changed",
+            "node": None,
+            "payload": {"from": "AWAITING_APPROVAL", "to": "QUEUED"},
+            "dedupe_key": "status:AWAITING_APPROVAL->QUEUED",
+        }
+    )
 
     # Worker 2 (fresh worker): resume from checkpoint and execute to PUBLISHED
     exec_job = _make_job(
@@ -282,9 +285,7 @@ async def test_fresh_worker_resumes_from_checkpoint_and_publishes_fake_brief() -
 
     # No event returned to AWAITING_APPROVAL after QUEUED
     status_transitions = [
-        (e["payload"]["from"], e["payload"]["to"])
-        for e in session.events
-        if e["type"] == "run.status_changed"
+        (e["payload"]["from"], e["payload"]["to"]) for e in session.events if e["type"] == "run.status_changed"
     ]
     assert ("QUEUED", "AWAITING_APPROVAL") not in status_transitions
     assert ("QUEUED", "RUNNING") in status_transitions

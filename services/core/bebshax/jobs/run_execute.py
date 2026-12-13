@@ -1,4 +1,5 @@
 """Worker handler for resuming and completing an approved Run (`run.execute`)."""
+
 from __future__ import annotations
 
 from typing import Any
@@ -12,7 +13,7 @@ from bebshax.agents.ports import InsufficientData
 from bebshax.agents.runner import ResearchRunner
 from bebshax.data.models.runs import Run
 from bebshax.domain.runs.fake_publish import PostgresFakePublishGate
-from bebshax.domain.runs.store import cancel_run_in_worker
+from bebshax.domain.runs.cancellation import cancel_run_in_worker
 from bebshax.jobs.queue import Job
 from bebshax.jobs.run_common import (
     CancelCheck,
@@ -21,6 +22,7 @@ from bebshax.jobs.run_common import (
     build_queue_lease_check,
     build_usage_dict,
     build_worker_runtime,
+    postgres_checkpointer,
 )
 from bebshax.llm import Mode
 
@@ -48,21 +50,32 @@ async def run_execute_job(
 
     if is_cancelled is not None and await is_cancelled():
         async with session_factory() as session:
-            await cancel_run_in_worker(session, workspace_id=workspace_id, run_id=run_id)
+            check = build_queue_lease_check(job, queue=queue, lease_check=lease_check, session=session)
+            await cancel_run_in_worker(session, workspace_id=workspace_id, run_id=run_id, lease_check=check)
         raise JobCancelledError(f"Job {job.id} cancelled")
 
     async with session_factory() as session:
-        res = await session.execute(
-            select(Run.__table__).where(Run.workspace_id == workspace_id, Run.id == run_id)
+        effective_lease_check = build_queue_lease_check(
+            job,
+            queue=queue,
+            lease_check=lease_check,
+            session=session,
         )
-        run_row = res.mappings().one_or_none()
+        async with session.begin():
+            res = await session.execute(select(Run.__table__).where(Run.workspace_id == workspace_id, Run.id == run_id))
+            run_row = res.mappings().one_or_none()
         if run_row is None:
             return {"run_id": run_id, "status": "NOT_FOUND"}
         run = dict(run_row)
         if run["status"] not in ("QUEUED", "RUNNING", "VERIFYING"):
             return {"run_id": run_id, "status": run["status"]}
         if run.get("cancel_requested"):
-            final = await cancel_run_in_worker(session, workspace_id=workspace_id, run_id=run_id)
+            final = await cancel_run_in_worker(
+                session,
+                workspace_id=workspace_id,
+                run_id=run_id,
+                lease_check=effective_lease_check,
+            )
             return {"run_id": run_id, "status": final}
 
         mode_name = str(run["mode"]).upper()
@@ -82,6 +95,8 @@ async def run_execute_job(
             run_id=run_id,
             mode_name=mode_name,
             fake_llm=fake_llm,
+            durable=bool(dsn),
+            lease_check=effective_lease_check,
             gate=gate,
         )
 
@@ -94,7 +109,7 @@ async def run_execute_job(
             state = await runner.app.aget_state(runner.config)
             if state.next:
                 has_interrupt = any(getattr(t, "interrupts", ()) for t in (state.tasks or ()))
-                if run["status"] == "QUEUED" and has_interrupt:
+                if has_interrupt:
                     return await runner.approve(plan=approve_plan, plan_version=approve_version)
                 return await runner.resume()
             # Previous attempt finished the graph in the checkpointer but lost lease before DB flush.
@@ -108,10 +123,7 @@ async def run_execute_job(
         if checkpointer is not None:
             outcome = await _drive(checkpointer)
         elif dsn:
-            from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
-
-            async with AsyncPostgresSaver.from_conn_string(dsn) as saver:
-                await saver.setup()
+            async with postgres_checkpointer(dsn) as saver:
                 outcome = await _drive(saver)
         else:
             outcome = await _drive(InMemorySaver())
@@ -121,8 +133,9 @@ async def run_execute_job(
             None,
         )
         final_usage = build_usage_dict(ctx)
-        effective_lease_check = build_queue_lease_check(job, queue=queue, lease_check=lease_check)
 
+        if not dsn and isinstance(session, AsyncSession) and session.in_transaction():
+            await session.rollback()
         async with session.begin():
             final_status = await store.flush(
                 session,

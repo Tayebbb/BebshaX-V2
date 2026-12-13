@@ -213,7 +213,10 @@ class JobWorker:
                 if completed:
                     logger.info("Job %s (kind=%s) succeeded", job.id, job.kind)
                 elif await is_cancelled():
-                    if await self.queue.mark_cancelled(job.id, attempt=job.attempts) and self._on_job_terminal is not None:
+                    if (
+                        await self.queue.mark_cancelled(job.id, attempt=job.attempts)
+                        and self._on_job_terminal is not None
+                    ):
                         await self._on_job_terminal(job, "cancelled", None)
                     logger.info("Job %s (kind=%s) cancelled during completion", job.id, job.kind)
         finally:

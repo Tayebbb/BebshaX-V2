@@ -7,13 +7,13 @@ from uuid import UUID
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bebshax.api.db import transaction
-from bebshax.api.errors import ApiError
-from bebshax.api.studies.service import format_etag
-from bebshax.api.validation import validation_error
-from bebshax.api.workspaces import WorkspaceAccess
+from bebshax.data.database import transaction
+from bebshax.errors import ApiError
+from bebshax.domain.versions import format_etag
+from bebshax.errors import validation_error
+from bebshax.data.repository import WorkspaceRepository
 from bebshax.data.models.runs import Run
-from bebshax.domain.runs.dispatch import EXECUTE_JOB_KIND, create_dispatch, ensure_dispatched
+from bebshax.domain.runs.dispatch import EXECUTE_JOB_KIND, create_dispatch, dispatch_after_acceptance
 from bebshax.domain.runs.events import append_run_event
 from bebshax.domain.runs.idempotency import canonical_request_hash, store_idempotency
 from bebshax.domain.runs.plan_validation import estimate_plan, plans_equal, validate_research_plan
@@ -27,7 +27,7 @@ _APPROVE_RUN_OP = "POST /v1/runs/{id}:approve"
 
 async def approve_run(
     session: AsyncSession,
-    access: WorkspaceAccess,
+    workspace_id: str,
     run_id: str,
     *,
     idempotency_key: UUID,
@@ -36,7 +36,7 @@ async def approve_run(
     queue: Any = None,
 ) -> tuple[RunOut, str]:
     """Validate and approve/edit a ResearchPlan, transition to QUEUED, and dispatch execute."""
-    repo = access.repository(session)
+    repo = WorkspaceRepository(session, workspace_id)
     req_hash = canonical_request_hash(
         _APPROVE_RUN_OP,
         run_id,
@@ -48,7 +48,7 @@ async def approve_run(
     async with transaction(session):
         hit = await lookup_run_idempotency(
             session,
-            workspace_id=access.workspace_id,
+            workspace_id=workspace_id,
             key=idempotency_key,
             operation=_APPROVE_RUN_OP,
             target_id=run_id,
@@ -62,15 +62,15 @@ async def approve_run(
         if run_row is None:
             raise ApiError(404, "NOT_FOUND", "Resource not found.")
 
+        if run_row["mode"] == "REPLAY":
+            raise ApiError(409, "INVALID_STATE", "Replay Runs are read-only and cannot be approved.")
+
         if int(run_row["version"]) != expected_version:
             raise ApiError(
                 409,
                 "VERSION_CONFLICT",
                 f"Run version {expected_version} does not match current version {run_row['version']}.",
             )
-
-        if run_row["mode"] == "REPLAY":
-            raise ApiError(409, "INVALID_STATE", "Replay Runs are read-only and cannot be approved.")
 
         if run_row["status"] != "AWAITING_APPROVAL":
             raise ApiError(
@@ -101,7 +101,7 @@ async def approve_run(
 
         upd_stmt = (
             update(Run)
-            .where(Run.workspace_id == access.workspace_id, Run.id == run_id)
+            .where(Run.workspace_id == workspace_id, Run.id == run_id)
             .values(
                 status="QUEUED",
                 plan=approved_plan,
@@ -114,7 +114,7 @@ async def approve_run(
 
         await append_run_event(
             session,
-            workspace_id=access.workspace_id,
+            workspace_id=workspace_id,
             run_id=run_id,
             mode=updated_run["mode"],
             type_="run.status_changed",
@@ -126,14 +126,14 @@ async def approve_run(
 
         dispatch_row = await create_dispatch(
             session,
-            workspace_id=access.workspace_id,
+            workspace_id=workspace_id,
             run_id=run_id,
             phase="execute",
             job_kind=EXECUTE_JOB_KIND,
             phase_key=f"v{updated_run['version']}",
             payload={
                 "run_id": run_id,
-                "workspace_id": access.workspace_id,
+                "workspace_id": workspace_id,
                 "mode": updated_run["mode"],
                 "plan_version": new_plan_version,
                 "plan_edited": is_edited,
@@ -142,7 +142,7 @@ async def approve_run(
 
         node_states = await fetch_run_node_states(
             session,
-            workspace_id=access.workspace_id,
+            workspace_id=workspace_id,
             run_id=run_id,
         )
         run_out = to_run_out(updated_run, node_states=node_states)
@@ -150,7 +150,7 @@ async def approve_run(
 
         await store_idempotency(
             session,
-            workspace_id=access.workspace_id,
+            workspace_id=workspace_id,
             key=idempotency_key,
             study_id=updated_run["study_id"],
             operation=_APPROVE_RUN_OP,
@@ -160,10 +160,6 @@ async def approve_run(
             response_etag=etag,
         )
 
-    if dispatch_row is not None and queue is not None:
-        try:
-            await ensure_dispatched(session, queue, dispatch_row)
-        except Exception:
-            pass
+    await dispatch_after_acceptance(session, queue, dispatch_row)
 
     return run_out, etag

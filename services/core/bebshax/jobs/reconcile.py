@@ -1,4 +1,5 @@
 """Job-layer reconciler bridging INF-05 JobQueue state with Run outbox & recovery."""
+
 from __future__ import annotations
 
 from typing import Any, Awaitable, Callable
@@ -31,7 +32,8 @@ async def reconcile_runs(
             expired = await expire_run_recordings(session, limit=limit)
 
         active_stmt = select(Run.id, Run.workspace_id, Run.status).where(Run.status.in_(ACTIVE_STATES))
-        active_runs = [dict(r) for r in (await session.execute(active_stmt)).mappings().all()]
+        async with session.begin():
+            active_runs = [dict(r) for r in (await session.execute(active_stmt)).mappings().all()]
         if active_runs:
             latest_jobs = await queue.get_latest_jobs_for_runs([str(r["id"]) for r in active_runs])
             for run_row in active_runs:
@@ -39,12 +41,15 @@ async def reconcile_runs(
                 job = latest_jobs.get(run_id)
                 if job is None or job.status not in ("failed", "cancelled"):
                     continue
+                if job.payload.get("workspace_id") != run_row["workspace_id"]:
+                    continue
                 async with session.begin():
                     outcome = await reconcile_terminal_job(
                         session,
                         workspace_id=str(run_row["workspace_id"]),
                         run_id=run_id,
                         job_status=job.status,
+                        job_kind=job.kind,
                         last_error=job.last_error,
                     )
                     if outcome in TERMINAL_STATES:
@@ -59,13 +64,16 @@ def make_on_job_terminal(
     """Build a callback for JobWorker to reconcile active Runs when a job fails or cancels."""
 
     async def _on_job_terminal(job: Job, job_status: str, last_error: str | None) -> None:
-        if not job.run_id:
+        workspace_id = job.payload.get("workspace_id")
+        if not job.run_id or not isinstance(workspace_id, str):
             return
         async with session_factory() as session:
             async with session.begin():
                 await reconcile_terminal_job(
                     session,
                     run_id=job.run_id,
+                    workspace_id=workspace_id,
+                    job_kind=job.kind,
                     job_status=job_status,
                     last_error=last_error,
                 )

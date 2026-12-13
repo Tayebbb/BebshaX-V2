@@ -1,4 +1,5 @@
 """Unit tests for the run.replay worker handler (Ticket 07)."""
+
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
@@ -299,11 +300,7 @@ async def test_run_replay_job_copies_events_and_outcome_with_zero_model_calls() 
     assert replay_run["event_seq"] == 3
     assert replay_run["usage"]["calls"] == 0
 
-    copied = [
-        serialize_run_event(e)
-        for e in session.events
-        if e["run_id"] == "run_01RPL0000000000000000001"
-    ]
+    copied = [serialize_run_event(e) for e in session.events if e["run_id"] == "run_01RPL0000000000000000001"]
     source_serialized = [serialize_run_event(e) for e in src_events]
     assert diff_except_mode(source_serialized, copied) == []
 

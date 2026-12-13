@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import pytest
+from sqlalchemy.sql.dml import Delete
 from sqlalchemy.sql.selectable import Select
 
 from bebshax.domain.runs.quota import (
@@ -58,7 +59,9 @@ class _FakeQuotaSession:
         }
 
     async def execute(self, stmt: Any) -> _FakeResult:
-        assert isinstance(stmt, Select)
+        assert isinstance(stmt, (Select, Delete))
+        if isinstance(stmt, Delete):
+            return _FakeResult([])
         sql = str(stmt)
         params = stmt.compile().params
 
@@ -70,10 +73,9 @@ class _FakeQuotaSession:
             row = self.users.get(user_id)
             return _FakeResult([row] if row is not None else [])
 
-        if "FROM run" in sql and "JOIN workspace" in sql:
-            owner_id = next((v for k, v in params.items() if "owner_user_id" in k), None)
+        if "FROM run_admission" in sql:
+            owner_id = next((v for k, v in params.items() if "user_id" in k), None)
             window_start = next((v for k, v in params.items() if "created_at" in k), None)
-            excluded_mode = next((v for k, v in params.items() if "mode" in k), None)
             owned_ws = {
                 ws["id"] for ws in self.workspaces.values() if ws["owner_user_id"] == owner_id
             }
@@ -81,7 +83,7 @@ class _FakeQuotaSession:
                 {"created_at": r["created_at"]}
                 for r in self.runs
                 if r["workspace_id"] in owned_ws
-                and r["mode"] != excluded_mode
+                and r["mode"] != "REPLAY"
                 and r["created_at"] > window_start
             ]
             matching.sort(key=lambda r: r["created_at"])

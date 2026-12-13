@@ -8,9 +8,8 @@ import pytest
 from sqlalchemy.sql.dml import Delete, Update
 from sqlalchemy.sql.selectable import Select
 
-from bebshax.data.models.runs import ACTIVE_STATES, Run, RunEvent
+from bebshax.data.models.runs import ACTIVE_STATES
 from bebshax.domain.runs.expiry import expire_run_recordings
-from bebshax.domain.runs.reconcile import reconcile_terminal_job
 from bebshax.domain.runs.store import PostgresRunStore
 
 

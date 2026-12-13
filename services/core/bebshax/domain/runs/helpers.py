@@ -6,7 +6,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bebshax.api.errors import ApiError
+from bebshax.errors import ApiError
 from bebshax.data.models.runs import RunEvent
 from bebshax.domain.runs.idempotency import (
     IdempotencyConflictError,

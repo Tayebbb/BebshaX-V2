@@ -18,7 +18,6 @@ from tests.unit.api.test_runs import (
     _FakeJobQueue,
     _FakeResult,
     _InMemoryRunSession,
-    _KID,
     _PROJECT_ID,
     _PUBLIC_JWK,
     _make_token,
@@ -71,24 +70,14 @@ class _QuotaInMemorySession(_InMemoryRunSession):
                 row = next((u for u in self.users.values() if u["id"] == user_id), None)
                 return _FakeResult([row] if row is not None else [])
 
-            if "FROM run" in sql and "JOIN workspace" in sql and "firebase_uid" not in sql:
-                owner_id = next((v for k, v in params.items() if "owner_user_id" in k), None)
-                window_start = next((v for k, v in params.items() if "created_at" in k), None)
-                excluded_mode = next((v for k, v in params.items() if "mode" in k), None)
-                owned_ws = {
-                    ws["id"] for ws in self.workspaces.values() if ws["owner_user_id"] == owner_id
-                }
-                rows = [
-                    {"created_at": r["created_at"]}
-                    for r in self.runs
-                    if r["workspace_id"] in owned_ws
-                    and r["mode"] != excluded_mode
-                    and r["created_at"] > window_start
-                ]
-                rows.sort(key=lambda r: r["created_at"])
-                return _FakeResult(rows)
-
         return await super().execute(stmt)
+
+    def seed_run(self, row: dict[str, Any]) -> None:
+        self.runs.append(row)
+        if row["mode"] != "REPLAY":
+            self.admissions.append({
+                "user_id": self.workspaces[row["workspace_id"]]["owner_user_id"], "created_at": row["created_at"],
+            })
 
     def release_user_locks(self) -> None:
         for lock in self.user_locks.values():
@@ -137,7 +126,7 @@ def test_sixth_run_across_user_workspaces_returns_429_with_retry_after() -> None
         ],
         start=1,
     ):
-        session.runs.append(
+        session.seed_run(
             {
                 "id": f"run_seed_{idx}",
                 "workspace_id": ws_id,
@@ -202,7 +191,7 @@ def test_quota_allows_new_run_after_oldest_expires_and_excludes_replay_and_other
         ]
     )
     for idx in range(4):
-        session.runs.append(
+        session.seed_run(
             {
                 "id": f"run_recent_{idx}",
                 "workspace_id": "ws_own_2" if idx % 2 else "ws_own",
@@ -247,7 +236,7 @@ def test_exact_idempotent_retry_succeeds_at_limit_and_rejections_consume_no_slot
 
     # Seed 4 terminal runs
     for idx in range(4):
-        session.runs.append(
+        session.seed_run(
             {
                 "id": f"run_seed_{idx}",
                 "workspace_id": "ws_own",
@@ -338,7 +327,7 @@ async def test_concurrent_requests_near_limit_do_not_over_admit() -> None:
     now = datetime.now(timezone.utc)
     # 4 existing terminal runs -> 1 slot left
     for idx in range(4):
-        session.runs.append(
+        session.seed_run(
             {
                 "id": f"run_seed_{idx}",
                 "workspace_id": "ws_own",

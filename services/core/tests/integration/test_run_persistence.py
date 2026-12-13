@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import insert
+from sqlalchemy import insert, select
 from sqlalchemy.exc import IntegrityError
 
 from bebshax.data.models import (
@@ -67,8 +67,8 @@ def test_pinned_runs_and_deletion_graph(baseline_sessions):
             assert await repo.study_run_state(study_id) == {"has_runs": False, "active_run_id": None}
             assert await other.study_run_state(study_id) is None
 
-            pack = await _pack(session, "usa")
-            await _pack(session, "bn_in_proxy")
+            pack = await session.scalar(select(PersonaPack).where(PersonaPack.slug == "usa", PersonaPack.active))
+            assert pack is not None
             with pytest.raises(IntegrityError):
                 async with session.begin_nested():
                     await _pack(session, "usa", version=2)

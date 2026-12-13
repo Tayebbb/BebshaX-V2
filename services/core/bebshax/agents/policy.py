@@ -2,8 +2,8 @@
 from __future__ import annotations
 
 from bebshax.domain.policy import (
-    _BN_DIGITS,
     HARD,
+    _BN_DIGITS as _BN_DIGITS,
     REFUSAL,
     REFUSAL_UNSAFE,
     SOFT,

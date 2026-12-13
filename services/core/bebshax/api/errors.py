@@ -8,27 +8,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-
-class ApiError(Exception):
-    """Domain or HTTP error rendered in the standard ErrorResponse envelope."""
-
-    def __init__(
-        self,
-        status_code: int,
-        code: str,
-        message: str,
-        *,
-        details: list[dict[str, Any]] | None = None,
-        retry_after_s: int | None = None,
-        headers: dict[str, str] | None = None,
-    ) -> None:
-        super().__init__(message)
-        self.status_code = status_code
-        self.code = code
-        self.message = message
-        self.details = details or []
-        self.retry_after_s = retry_after_s
-        self.headers = headers or {}
+from bebshax.errors import ApiError as ApiError
 
 
 def get_request_id(request: Request) -> str:

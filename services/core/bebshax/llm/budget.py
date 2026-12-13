@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 
 from .types import BudgetExceeded
@@ -27,6 +28,7 @@ class Budget:
     used_calls: int = 0
     used_tokens: int = 0
     clock: callable = field(default=time.time, repr=False)
+    persist: Callable[[int, int], Awaitable[None]] | None = field(default=None, repr=False)
     _inflight_calls: int = field(default=0, repr=False)
     _inflight_tokens: int = field(default=0, repr=False)
     _lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
@@ -39,6 +41,11 @@ class Budget:
                 raise BudgetExceeded("calls")
             if self.used_tokens + self._inflight_tokens + est_tokens > self.max_tokens:
                 raise BudgetExceeded("tokens")
+            if self.persist is not None:
+                await self.persist(
+                    self.used_calls + self._inflight_calls + 1,
+                    self.used_tokens + self._inflight_tokens + est_tokens,
+                )
             self._inflight_calls += 1
             self._inflight_tokens += est_tokens
             return Reservation(tokens=est_tokens)
@@ -54,6 +61,10 @@ class Budget:
             if counted:
                 self.used_calls += 1
                 self.used_tokens += actual_tokens
+            if self.persist is not None:
+                await self.persist(
+                    self.used_calls + self._inflight_calls, self.used_tokens + self._inflight_tokens,
+                )
 
     def snapshot(self) -> dict:
         """Payload for the budget.updated event."""

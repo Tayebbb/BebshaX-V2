@@ -1,4 +1,5 @@
 """Worker handler for materializing a REPLAY Run from a recorded RunEvent stream."""
+
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -12,6 +13,7 @@ from bebshax.demo.replay import build_replay
 from bebshax.domain.runs.events import serialize_run_event
 from bebshax.domain.runs.store import LeaseLostError
 from bebshax.jobs.queue import Job
+from bebshax.jobs.run_common import build_queue_lease_check
 
 LeaseCheck = Callable[[], Awaitable[bool]]
 CancelCheck = Callable[[], Awaitable[bool]]
@@ -42,18 +44,16 @@ async def run_replay_job(
     if is_cancelled is not None and await is_cancelled():
         raise JobCancelledError(f"Job {job.id} cancelled")
 
-    effective_lease_check = lease_check
-    if effective_lease_check is None and queue is not None:
-        async def _queue_lease_check() -> bool:
-            return bool(await queue.refresh_lock(job.id, attempt=job.attempts))
-        effective_lease_check = _queue_lease_check
-
     async with session_factory() as session:
+        effective_lease_check = build_queue_lease_check(
+            job,
+            queue=queue,
+            lease_check=lease_check,
+            session=session,
+        )
         async with session.begin():
             locked_stmt = (
-                select(Run.__table__)
-                .where(Run.workspace_id == workspace_id, Run.id == run_id)
-                .with_for_update()
+                select(Run.__table__).where(Run.workspace_id == workspace_id, Run.id == run_id).with_for_update()
             )
             replay_row = (await session.execute(locked_stmt)).mappings().one_or_none()
             if replay_row is None:
@@ -126,9 +126,7 @@ async def run_replay_job(
             if replay_run.get("terminal_at") is None:
                 replay_values["terminal_at"] = datetime.now(timezone.utc)
             await session.execute(
-                update(Run)
-                .where(Run.workspace_id == workspace_id, Run.id == run_id)
-                .values(**replay_values)
+                update(Run).where(Run.workspace_id == workspace_id, Run.id == run_id).values(**replay_values)
             )
 
     return {

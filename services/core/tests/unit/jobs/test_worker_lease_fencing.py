@@ -1,4 +1,5 @@
 """Unit tests for worker lease fencing, step reuse, and event deduplication."""
+
 from __future__ import annotations
 
 import copy

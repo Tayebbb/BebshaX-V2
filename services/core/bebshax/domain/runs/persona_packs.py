@@ -20,13 +20,7 @@ def is_fake_mode_allowed() -> bool:
 
 def is_mode_available(mode: str) -> bool:
     """Check whether the requested execution mode is available in this runtime."""
-    if mode == "FAKE":
-        return is_fake_mode_allowed()
-    if mode == "LIVE":
-        return os.environ.get("BEBSHAX_LIVE_AVAILABLE", "").strip().lower() in {"1", "true", "yes"}
-    if mode == "LOCAL":
-        return os.environ.get("BEBSHAX_LOCAL_AVAILABLE", "").strip().lower() in {"1", "true", "yes"}
-    return False
+    return mode == "FAKE" and is_fake_mode_allowed()
 
 
 async def resolve_persona_pack(

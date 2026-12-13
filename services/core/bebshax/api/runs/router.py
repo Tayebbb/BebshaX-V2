@@ -10,23 +10,40 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from bebshax.api.db import get_db_session
 from bebshax.api.pagination import decode_cursor, parse_limit
 from bebshax.api.studies.mutations import parse_if_match
-from bebshax.api.validation import parse_json_model
+from bebshax.api.validation import parse_json_model, strip_html_and_trim
 from bebshax.api.workspaces import WorkspaceAccess, require_resource_access
 from bebshax.data.models.runs import Run
 from bebshax.data.models.studies import Study
+from bebshax.demo.replay_service import replay_run
+from bebshax.domain.runs.approve import approve_run
+from bebshax.domain.runs.cancel import cancel_run
+from bebshax.domain.runs.schemas import RunApproveRequest, RunCreate, RunOut, RunSummaryPageOut
+from bebshax.domain.runs.service import create_run
 
-from .approve import approve_run
-from .cancel import cancel_run
 from .events import open_run_event_stream
-from .replay import replay_run
-from .schemas import RunApproveRequest, RunCreate, RunOut, RunSummaryPageOut
-from .service import create_run, get_run, list_study_runs, parse_idempotency_key
+from .service import get_run, list_study_runs, parse_idempotency_key
 
 router = APIRouter(tags=["Runs"])
 _require_study_read = require_resource_access(Study, writable=False)
 _require_study_write = require_resource_access(Study, writable=True)
 _require_run_read = require_resource_access(Run, writable=False)
 _require_run_write = require_resource_access(Run, writable=True)
+
+
+_PLAN_TEXT_FIELDS = frozenset({
+    "text", "paraphrase", "options", "region", "occupation_keywords", "query_text", "evidence_queries",
+})
+
+
+def _sanitize_plan(value, *, text_field: bool = False):
+    """Clean editable Research Plan text while leaving identifiers and enum values intact."""
+    if isinstance(value, str) and text_field:
+        return strip_html_and_trim(value)
+    if isinstance(value, list):
+        return [_sanitize_plan(item, text_field=text_field) for item in value]
+    if isinstance(value, dict):
+        return {key: _sanitize_plan(item, text_field=key in _PLAN_TEXT_FIELDS) for key, item in value.items()}
+    return value
 
 
 @router.post("/studies/{id}/runs", response_model=RunOut, status_code=202)
@@ -40,13 +57,13 @@ async def create_run_route(
 ) -> RunOut:
     """Start a new Run for a Study."""
     parsed_key = parse_idempotency_key(idempotency_key)
-    raw_body = await request.body()
-    payload = await parse_json_model(request, RunCreate) if raw_body.strip() else RunCreate()
+    payload = await parse_json_model(request, RunCreate, max_bytes=16_384, allow_empty=True)
     queue = getattr(request.app.state, "queue", None)
     run_out, etag = await create_run(
         session,
-        access,
+        access.workspace_id,
         id,
+        user_id=access.user_id,
         idempotency_key=parsed_key,
         payload=payload,
         queue=queue,
@@ -105,11 +122,12 @@ async def approve_run_route(
     """Approve or edit a ResearchPlan and queue the Run for execution."""
     parsed_key = parse_idempotency_key(idempotency_key)
     expected_version = parse_if_match(if_match)
-    payload = await parse_json_model(request, RunApproveRequest)
+    payload = await parse_json_model(request, RunApproveRequest, max_bytes=262_144)
+    payload.plan = _sanitize_plan(payload.plan)
     queue = getattr(request.app.state, "queue", None)
     run_out, etag = await approve_run(
         session,
-        access,
+        access.workspace_id,
         id,
         idempotency_key=parsed_key,
         expected_version=expected_version,
@@ -136,7 +154,7 @@ async def cancel_run_route(
     queue = getattr(request.app.state, "queue", None)
     run_out, etag = await cancel_run(
         session,
-        access,
+        access.workspace_id,
         id,
         idempotency_key=parsed_key,
         expected_version=expected_version,
@@ -160,7 +178,7 @@ async def replay_run_route(
     queue = getattr(request.app.state, "queue", None)
     run_out, etag = await replay_run(
         session,
-        access,
+        access.workspace_id,
         id,
         idempotency_key=parsed_key,
         queue=queue,

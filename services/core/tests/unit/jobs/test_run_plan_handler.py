@@ -1,4 +1,5 @@
 """Unit tests for the worker run.plan handler, PostgresRunStore, and outbox dispatch."""
+
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -12,12 +13,9 @@ from sqlalchemy.sql.selectable import Select
 
 from bebshax.agents.fake_llm import FakeLLM
 from bebshax.agents.runner import ResearchRunner
-from bebshax.agents.runtime import Deps
 from bebshax.domain.runs.dispatch import create_dispatch, ensure_dispatched
-from bebshax.jobs.handlers import build_fake_gateway, run_plan_job
+from bebshax.jobs.handlers import run_plan_job
 from bebshax.jobs.queue import Job
-from bebshax.llm import Budget, Mode, RunContext
-from bebshax.tools.fakes import FakeTools
 
 
 class _FakeMappings:
@@ -102,7 +100,7 @@ class _WorkerSession:
                 row = self.runs.get(run_id)
                 if row is None:
                     return _FakeResult([])
-                if "cancel_requested" in sql and "study_snapshot" not in sql:
+                if sql.startswith("SELECT run.cancel_requested ") or sql.startswith("SELECT run.cancel_requested\n"):
                     return _FakeResult([{"cancel_requested": row["cancel_requested"]}])
                 return _FakeResult([row])
 
@@ -274,10 +272,7 @@ async def test_run_plan_job_persists_plan_checkpoint_and_awaiting_approval() -> 
     assert run_row["event_seq"] == len(session.events)
     assert [e["seq"] for e in session.events] == list(range(1, len(session.events) + 1))
     assert any(e["type"] == "plan.ready" for e in session.events)
-    assert any(
-        e["type"] == "run.status_changed" and e["payload"]["to"] == "AWAITING_APPROVAL"
-        for e in session.events
-    )
+    assert any(e["type"] == "run.status_changed" and e["payload"]["to"] == "AWAITING_APPROVAL" for e in session.events)
 
     # Checkpoint is durable and can be resumed by a fresh ResearchRunner instance
     saved_tuple = await saver.aget_tuple({"configurable": {"thread_id": run_row["id"]}})
@@ -296,7 +291,9 @@ async def test_run_plan_job_classifier_refusal_records_failed_policy() -> None:
         job,
         session_factory=_SessionFactory(session),
         checkpointer=saver,
-        fake_llm=FakeLLM(policy_verdict={"decision": "REFUSE", "category": "MINORS", "reason": "Targets minors directly."}),
+        fake_llm=FakeLLM(
+            policy_verdict={"decision": "REFUSE", "category": "MINORS", "reason": "Targets minors directly."}
+        ),
     )
     assert result["status"] == "FAILED_POLICY"
     assert run_row["status"] == "FAILED_POLICY"
@@ -319,7 +316,9 @@ async def test_outbox_dispatch_retry_produces_one_job() -> None:
                 if j["idempotency_key"] == idempotency_key:
                     return type("J", (), {"id": j["id"]})()
             jid = uuid4()
-            self.jobs.append({"id": jid, "kind": kind, "payload": payload, "idempotency_key": idempotency_key, "run_id": run_id})
+            self.jobs.append(
+                {"id": jid, "kind": kind, "payload": payload, "idempotency_key": idempotency_key, "run_id": run_id}
+            )
             return type("J", (), {"id": jid})()
 
     queue = _Queue()

@@ -26,6 +26,9 @@ class FakeTools:
     corpus: list[dict] = field(default_factory=lambda: list(DEFAULT_CORPUS))
     region_label: str = "Regional proxy — Bengali-speaking India, not Bangladesh"
 
+    pack_id: str = "bn_in_proxy@fake"
+    first_language: str = "Bengali"
+
     def registry(self) -> ToolRegistry:
         return ToolRegistry(impls={
             "search_evidence": self.search_evidence, "select_personas": self.select_personas,
@@ -41,17 +44,17 @@ class FakeTools:
                          for i, c in enumerate(hits[: args.get("k", 8)])]}
 
     async def select_personas(self, args: dict, scope: Scope) -> dict:
-        meta = {"pack_id": "bn_in_proxy@fake", "manifest_hash": "sha256:fake", "candidates_after_filter": self.persona_count}
+        meta = {"pack_id": self.pack_id, "manifest_hash": "sha256:fake", "candidates_after_filter": self.persona_count}
         if self.persona_count < args["min_personas"]:
             return {"status": "ABSTAINED", "abstain_reason": "Too few personas match the requested facets.",
                     "personas": [], "selection_meta": meta}
         n = min(args["size"], self.persona_count)
         lo = args["facets"].get("age_min", 22)
         personas = [{"rank": i + 1, "score": round(1 - i / 100, 3), "card": {
-            "persona_id": f"per_F{i:03d}", "pack_id": "bn_in_proxy@fake", "region_label": self.region_label,
-            "fields": {"age": {"value": lo + (i * 7) % 20, "provenance": "OBSERVED"},
-                       "occupation": {"value": OCCUPATIONS[i % len(OCCUPATIONS)], "provenance": "OBSERVED"},
-                       "first_language": {"value": "Bengali", "provenance": "OBSERVED"}}}} for i in range(n)]
+            "persona_id": f"per_F{i:03d}", "pack_id": self.pack_id, "region_label": self.region_label,
+            "fields": {"age": {"value": lo + (i * 7) % 20, "provenance": "SYNTHETIC"},
+                       "occupation": {"value": OCCUPATIONS[i % len(OCCUPATIONS)], "provenance": "SYNTHETIC"},
+                       "first_language": {"value": self.first_language, "provenance": "SYNTHETIC"}}}} for i in range(n)]
         return {"status": "SELECTED", "personas": personas, "selection_meta": meta}
 
     async def compute_stats(self, args: dict, scope: Scope) -> dict:

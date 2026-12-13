@@ -1,6 +1,6 @@
 """Pinned execution inputs and Run bookkeeping."""
 
-from sqlalchemy import BigInteger, Boolean, CheckConstraint, DateTime, Index, Integer, String, Text, UniqueConstraint, func, text
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import mapped_column
 
@@ -63,6 +63,7 @@ class Run(Created, Updated, Scoped, Base):
     event_seq = mapped_column(BigInteger, nullable=False, server_default=text("0"))
     terminal_at = mapped_column(DateTime(timezone=True))
     recording_expired_at = mapped_column(DateTime(timezone=True))
+    fake_artifacts = mapped_column(JSONB, nullable=False, server_default=text("'{}'"))
     __table_args__ = (
         study_reference(),
         reference("pack_id", "persona_pack", "id"),
@@ -83,6 +84,15 @@ class Run(Created, Updated, Scoped, Base):
         CheckConstraint("version >= 1 AND event_seq >= 0 AND plan_version >= 0", name="counters"),
         CheckConstraint("jsonb_typeof(study_snapshot) = 'object'", name="study_snapshot"),
     )
+
+
+class RunAdmission(Base):
+    __tablename__ = "run_admission"
+
+    run_id = mapped_column(String(40), primary_key=True)
+    user_id = mapped_column(String(40), ForeignKey("user.id", ondelete="CASCADE"), nullable=False)
+    created_at = mapped_column(DateTime(timezone=True), nullable=False)
+    __table_args__ = (Index("ix_run_admission_user_created_at", "user_id", "created_at"),)
 
 
 class RunStep(Created, Scoped, Base):

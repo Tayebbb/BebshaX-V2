@@ -11,8 +11,7 @@ import pytest
 from sqlalchemy.sql.dml import Insert, Update
 from sqlalchemy.sql.selectable import Select
 
-from bebshax.data.models.runs import Run, RunEvent
-from bebshax.domain.runs.events import append_run_event, serialize_run_event
+from bebshax.domain.runs.events import append_run_event
 
 _EVENTS_SCHEMA = json.loads(
     (Path(__file__).resolve().parents[5] / "contracts/events.schema.json").read_text()
@@ -59,7 +58,6 @@ class _EventSession:
 
     async def execute(self, stmt: Any) -> _FakeResult:
         if isinstance(stmt, Select):
-            table = stmt.column_descriptions[0]["entity"] if stmt.column_descriptions else None
             params = stmt.compile().params
             if "dedupe_key" in str(stmt):
                 run_id = next((v for k, v in params.items() if "run_id" in k), None)

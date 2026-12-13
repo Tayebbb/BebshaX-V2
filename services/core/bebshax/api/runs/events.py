@@ -61,6 +61,12 @@ def parse_replay_speed(speed: str | None) -> float:
     return value
 
 
+def _parse_sequence(digits: str, committed_tail: int) -> int:
+    digits = digits.lstrip("0") or "0"
+    # A longer decimal cannot belong to the committed log. Avoid converting arbitrary-size input.
+    return committed_tail + 1 if len(digits) > len(str(committed_tail)) else int(digits)
+
+
 def resolve_stream_cursor(
     run_id: str,
     *,
@@ -78,7 +84,7 @@ def resolve_stream_cursor(
                 "Malformed Last-Event-ID cursor.",
             )
         cursor_run_id, seq_str = parts
-        cursor = int(seq_str)
+        cursor = _parse_sequence(seq_str, event_seq)
         if cursor < 1:
             raise _cursor_error(
                 "header.Last-Event-ID",
@@ -98,7 +104,7 @@ def resolve_stream_cursor(
                 "cursor_invalid",
                 "after_seq must be a non-negative integer.",
             )
-        cursor = int(after_seq)
+        cursor = _parse_sequence(after_seq, event_seq)
     else:
         cursor = 0
 
@@ -167,8 +173,8 @@ async def open_run_event_stream(
     if run_state is None:
         raise ApiError(404, "NOT_FOUND", "Resource was not found.")
 
-    replay_speed = parse_replay_speed(speed)
     is_replay = str(run_state["mode"]) == "REPLAY"
+    replay_speed = parse_replay_speed(speed) if is_replay else 1.0
 
     cursor = resolve_stream_cursor(
         run_id,
@@ -247,7 +253,7 @@ async def open_run_event_stream(
                 if len(events) >= _BATCH_SIZE:
                     continue
 
-                if state is None:
+                if state is None or state.get("recording_expired_at") is not None:
                     break
                 if state["status"] in TERMINAL_STATES and last_sent_seq >= int(state["event_seq"]):
                     break

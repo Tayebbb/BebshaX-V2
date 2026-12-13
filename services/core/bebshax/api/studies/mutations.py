@@ -13,6 +13,7 @@ from bebshax.api.validation import validation_error
 from bebshax.api.workspaces import WorkspaceAccess
 from bebshax.data.models.studies import Scenario, Study
 from bebshax.data.repository import WorkspaceRepository
+from bebshax.domain.study_lock import lock_study_for_update
 
 from .schemas import StudyOut, StudyPatch
 from .service import _insert_scenarios, to_study_out
@@ -34,21 +35,6 @@ def parse_if_match(header_value: str | None) -> int:
         )
     digits = match.group("raw") or match.group("quoted")
     return int(digits)
-
-
-async def lock_study_for_update(repo: WorkspaceRepository, study_id: str) -> dict[str, Any]:
-    """Acquire a transactional row lock (SELECT ... FOR UPDATE) on the target Study.
-
-    Lock protocol (shared by Study PATCH/DELETE in BE-03 and Run creation in BE-04):
-    1. Start/enter the database transaction before reading version or Run state.
-    2. Call `lock_study_for_update(repo, study_id)` to lock the `study` row first.
-    3. Read and validate `version` (If-Match) before checking `repo.study_run_state(study_id)`.
-    4. Check active/past Run state and perform all Study/Scenario/Run writes in the same transaction.
-    """
-    study_row = await repo.get(Study, id=study_id, for_update=True)
-    if study_row is None:
-        raise ApiError(404, "NOT_FOUND", "Resource not found.")
-    return study_row
 
 
 async def _lock_and_validate_study(

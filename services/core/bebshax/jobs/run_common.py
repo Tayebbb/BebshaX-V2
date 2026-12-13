@@ -1,6 +1,8 @@
 """Shared worker runtime, gateway, initial-state, and lease-check helpers for Run jobs."""
+
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 from typing import Any, Awaitable, Callable
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -8,8 +10,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from bebshax.agents.fake_llm import FakeLLM
 from bebshax.agents.ports import FakePublishGate, MemoryStore
 from bebshax.agents.runtime import Deps
+from bebshax.domain.runs.progress import DurableRunStore
 from bebshax.domain.runs.store import PostgresRunStore
-from bebshax.jobs.queue import Job
+from bebshax.jobs.queue import Job, JobQueue
+from bebshax.jobs.run_artifacts import FakeRunArtifacts
 from bebshax.llm import Budget, Gateway, GatewayConfig, Mode, Route, RunContext, Tier
 from bebshax.tools.fakes import FakeTools
 
@@ -29,6 +33,7 @@ def build_queue_lease_check(
     job: Job,
     *,
     queue: Any = None,
+    session: AsyncSession | None = None,
     lease_check: LeaseCheck | None = None,
 ) -> LeaseCheck | None:
     """Return the explicit lease check or a queue.refresh_lock wrapper when a queue is provided."""
@@ -36,9 +41,28 @@ def build_queue_lease_check(
         return lease_check
 
     async def _queue_lease_check() -> bool:
+        if session is not None and isinstance(queue, JobQueue):
+            return await queue.fence_lease(session, job.id, job.attempts)
         return bool(await queue.refresh_lock(job.id, attempt=job.attempts))
 
     return _queue_lease_check
+
+
+@asynccontextmanager
+async def postgres_checkpointer(dsn: str):
+    from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+    from psycopg import AsyncConnection
+
+    async with AsyncPostgresSaver.from_conn_string(dsn) as saver:
+        # Only one connection may apply checkpoint migrations at a time.
+        conn = saver.conn
+        assert isinstance(conn, AsyncConnection)
+        await conn.execute("SELECT pg_advisory_lock(711235930)")
+        try:
+            await saver.setup()
+        finally:
+            await conn.execute("SELECT pg_advisory_unlock(711235930)")
+        yield saver
 
 
 def build_initial_state(run: dict[str, Any], *, mode_name: str) -> dict[str, Any]:
@@ -49,6 +73,7 @@ def build_initial_state(run: dict[str, Any], *, mode_name: str) -> dict[str, Any
     pack_version = pack.get("version") if isinstance(pack, dict) else None
 
     study: dict[str, Any] = {
+        "version": snap.get("version"),
         "title": snap["title"],
         "decision_question": snap["decision_question"],
         "context": snap.get("context") or "",
@@ -92,6 +117,8 @@ def build_worker_runtime(
     mode_name: str,
     fake_llm: FakeLLM | None = None,
     gate: Any = None,
+    durable: bool = False,
+    lease_check: LeaseCheck | None = None,
 ) -> tuple[RunContext, PostgresRunStore, Deps]:
     """Wire Budget, RunContext, PostgresRunStore, and Deps for run.plan / run.execute workers."""
     budget_cfg = run["budget"]
@@ -102,28 +129,45 @@ def build_worker_runtime(
         used_calls=int(usage_cfg.get("calls", 0)),
         used_tokens=int(usage_cfg.get("tokens_in", 0)) + int(usage_cfg.get("tokens_out", 0)),
     )
-    ctx = RunContext(run_id=run_id, mode=Mode.FAKE, budget=budget)
-    store = PostgresRunStore(
-        session,
+    ctx = RunContext(run_id=run_id, mode=Mode.FAKE, budget=budget, degraded=bool(run.get("degraded")))
+    store_args = dict(
         workspace_id=workspace_id,
         run_id=run_id,
         mode=mode_name,
         initial_status=run["status"],
     )
+    store: PostgresRunStore
+    data: MemoryStore
+    if durable:
+        store = DurableRunStore(session, lease_check=lease_check, **store_args)
+        budget.persist = store.save_usage
+        data = FakeRunArtifacts(run_id, store, run.get("fake_artifacts") or {})
+    else:
+        store = PostgresRunStore(session, **store_args)
+        data = MemoryStore()
+
+    snapshot = run["study_snapshot"]
+    pack = snapshot.get("pack") or {}
+    slug = pack.get("slug") or snapshot["persona_pack"]
+    version = pack.get("version", "fake")
+    tools = FakeTools(data, pack_id=f"{slug}@{version}")
+    if slug == "usa":
+        tools.region_label = "United States (synthetic fixture)"
+        tools.first_language = "English"
 
     async def _forward_gateway_event(type_: str, event_payload: dict[str, Any]) -> None:
         await store.emit(run_id, type_, None, event_payload, f"{type_}:{sorted(event_payload.items())}")
 
     ctx.on_event = _forward_gateway_event
-    mem_data = MemoryStore()
     deps = Deps(
         run_id=run_id,
         workspace_id=workspace_id,
         gateway=build_fake_gateway(fake_llm),
         llm_ctx=ctx,
-        tools=FakeTools(mem_data).registry(),
+        tools=tools.registry(),
         store=store,  # type: ignore[arg-type]
-        data=mem_data,
+        data=data,
         gate=gate if gate is not None else FakePublishGate(),
+        retry_internal_errors=durable,
     )
     return ctx, store, deps

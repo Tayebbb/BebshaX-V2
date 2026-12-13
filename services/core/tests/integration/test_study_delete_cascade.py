@@ -42,20 +42,10 @@ def test_study_delete_cascades_dependent_graph_and_rejects_preserve_it(baseline_
                             .returning(Workspace.id)
                         )
                     ).scalar_one()
-                    pack_id = (
-                        await session.execute(
-                            PersonaPack.__table__.insert()
-                            .values(
-                                slug="usa",
-                                version=1,
-                                dataset_revision="rev-1",
-                                manifest={"count": 10},
-                                uri="s3://packs/usa/1",
-                                active=True,
-                            )
-                            .returning(PersonaPack.id)
-                        )
-                    ).scalar_one()
+                    pack_id = await session.scalar(
+                        select(PersonaPack.id).where(PersonaPack.slug == "usa", PersonaPack.active)
+                    )
+                    assert pack_id is not None
 
                     repo = WorkspaceRepository(session, ws_id)
                     study = await repo.add(

@@ -1,4 +1,5 @@
 """Unit tests for exhausted/cancelled job reconciliation and transient retry path."""
+
 from __future__ import annotations
 
 from dataclasses import replace
@@ -18,9 +19,7 @@ from bebshax.jobs.queue import Job
 from bebshax.jobs.reconcile import reconcile_runs
 from bebshax.jobs.worker import JobWorker
 
-_EVENTS_SCHEMA = json.loads(
-    (Path(__file__).resolve().parents[5] / "contracts/events.schema.json").read_text()
-)
+_EVENTS_SCHEMA = json.loads((Path(__file__).resolve().parents[5] / "contracts/events.schema.json").read_text())
 
 
 class _FakeMappings:
@@ -151,20 +150,29 @@ class _SessionFactory:
         pass
 
 
-def _make_job(*, run_id: str, status: str = "running", attempts: int = 1, max_attempts: int = 3, last_error: str | None = None) -> Job:
+def _make_job(
+    *,
+    run_id: str,
+    workspace_id: str = "ws_1",
+    kind: str = "run.execute",
+    status: str = "running",
+    attempts: int = 1,
+    max_attempts: int = 3,
+    last_error: str | None = None,
+) -> Job:
     now = datetime.now(timezone.utc)
     return Job(
         id=uuid4(),
-        kind="run.execute",
+        kind=kind,
         status=status,
-        payload={"workspace_id": "ws_1", "run_id": run_id},
+        payload={"workspace_id": workspace_id, "run_id": run_id},
         attempts=attempts,
         max_attempts=max_attempts,
         run_after=now,
         locked_at=now if status == "running" else None,
         last_error=last_error,
         result=None,
-        idempotency_key=f"run.execute:{run_id}:1",
+        idempotency_key=f"{kind}:{run_id}:1",
         run_id=run_id,
         cancel_requested=False,
         created_at=now,
@@ -242,6 +250,7 @@ async def test_transient_failure_uses_retry_path_and_exhaustion_reconciles_run()
             await reconcile_terminal_job(
                 session,  # type: ignore[arg-type]
                 run_id=j.run_id or "",
+                workspace_id="ws_1",
                 job_status=job_status,
                 last_error=err,
             )
@@ -314,6 +323,7 @@ async def test_reconcile_runs_recovers_stale_failed_and_cancelled_jobs_without_h
             return {
                 run_failed: _make_job(
                     run_id=run_failed,
+                    kind="run.plan",
                     status="failed",
                     attempts=3,
                     max_attempts=3,
@@ -321,6 +331,7 @@ async def test_reconcile_runs_recovers_stale_failed_and_cancelled_jobs_without_h
                 ),
                 run_cancelled: _make_job(
                     run_id=run_cancelled,
+                    workspace_id="ws_2",
                     status="cancelled",
                     attempts=1,
                     max_attempts=3,
@@ -364,20 +375,28 @@ async def test_reconcile_ignores_deleted_and_already_terminal_runs() -> None:
         }
     )
 
-    assert await reconcile_terminal_job(
-        session,  # type: ignore[arg-type]
-        run_id="run_deleted",
-        job_status="failed",
-        last_error="boom",
-    ) == "NOT_FOUND"
+    assert (
+        await reconcile_terminal_job(
+            session,  # type: ignore[arg-type]
+            run_id="run_deleted",
+            workspace_id="ws_1",
+            job_status="failed",
+            last_error="boom",
+        )
+        == "NOT_FOUND"
+    )
     assert "run_deleted" not in session.runs
 
-    assert await reconcile_terminal_job(
-        session,  # type: ignore[arg-type]
-        run_id="run_pub",
-        job_status="failed",
-        last_error="late failure",
-    ) == "PUBLISHED"
+    assert (
+        await reconcile_terminal_job(
+            session,  # type: ignore[arg-type]
+            run_id="run_pub",
+            workspace_id="ws_1",
+            job_status="failed",
+            last_error="late failure",
+        )
+        == "PUBLISHED"
+    )
     assert session.runs["run_pub"]["status"] == "PUBLISHED"
     assert session.runs["run_pub"]["event_seq"] == 5
     assert len(session.events) == 0

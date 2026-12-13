@@ -4,11 +4,11 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 import math
 
-from sqlalchemy import select
+from sqlalchemy import delete, insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bebshax.data.models.runs import Run
-from bebshax.data.models.studies import User, Workspace
+from bebshax.data.models.runs import RunAdmission
+from bebshax.data.models.studies import User
 
 USER_RUN_LIMIT = 5
 USER_RUN_WINDOW = timedelta(hours=1)
@@ -36,14 +36,9 @@ async def enforce_user_run_quota(
     window_start = current - USER_RUN_WINDOW
 
     stmt = (
-        select(Run.created_at)
-        .join(Workspace, Workspace.id == Run.workspace_id)
-        .where(
-            Workspace.owner_user_id == user_id,
-            Run.mode != "REPLAY",
-            Run.created_at > window_start,
-        )
-        .order_by(Run.created_at.asc())
+        select(RunAdmission.created_at)
+        .where(RunAdmission.user_id == user_id, RunAdmission.created_at > window_start)
+        .order_by(RunAdmission.created_at.asc())
     )
     created_times = [
         row["created_at"]
@@ -54,3 +49,16 @@ async def enforce_user_run_quota(
         remaining_s = ((oldest + USER_RUN_WINDOW) - current).total_seconds()
         retry_after_s = max(1, math.ceil(remaining_s))
         raise UserRunRateLimitExceeded(retry_after_s=retry_after_s)
+
+    await session.execute(delete(RunAdmission).where(
+        RunAdmission.user_id == user_id, RunAdmission.created_at <= window_start,
+    ))
+
+
+async def record_run_admission(
+    session: AsyncSession, *, user_id: str, run_id: str, created_at: datetime,
+) -> None:
+    """Charge a successful acceptance in its transaction, independent of the Study lifecycle."""
+    await session.execute(insert(RunAdmission).values(
+        user_id=user_id, run_id=run_id, created_at=created_at,
+    ))

@@ -1,6 +1,7 @@
 """Application-side Run dispatch outbox bridging API transactions to INF-05 JobQueue."""
 from __future__ import annotations
 
+import logging
 from datetime import datetime, timezone
 from typing import Any
 from uuid import UUID
@@ -55,31 +56,61 @@ async def create_dispatch(
     return dict(res.mappings().one())
 
 
-async def ensure_dispatched(
-    session: AsyncSession,
-    queue: Any,
-    dispatch_row: dict[str, Any],
+async def _dispatch_locked(
+    session: AsyncSession, queue: Any, dispatch_row: dict[str, Any],
 ) -> UUID | None:
-    """Enqueue the pending dispatch row onto INF-05 `JobQueue` and record `dispatched_at`."""
-    if queue is None:
+    scope = (
+        Run.workspace_id == dispatch_row["workspace_id"],
+        Run.id == dispatch_row["run_id"],
+    )
+    run_row = (await session.execute(
+        select(Run.id, Run.status, Run.cancel_requested).where(*scope).with_for_update()
+    )).mappings().one_or_none()
+    target = update(RunDispatch).where(
+        RunDispatch.workspace_id == dispatch_row["workspace_id"], RunDispatch.id == dispatch_row["id"],
+    )
+    if not _is_dispatch_eligible(dict(run_row) if run_row is not None else None, dispatch_row["phase"]):
+        await session.execute(target.where(RunDispatch.dispatched_at.is_(None)).values(
+            dispatched_at=datetime.now(timezone.utc),
+        ))
         return None
+
     job = await queue.enqueue(
         dispatch_row["job_kind"],
         dispatch_row["payload"],
         idempotency_key=dispatch_row["idempotency_key"],
         run_id=dispatch_row["run_id"],
     )
-    now = datetime.now(timezone.utc)
-    stmt = (
-        update(RunDispatch)
-        .where(RunDispatch.id == dispatch_row["id"])
-        .values(job_id=job.id, dispatched_at=now)
-        .returning(RunDispatch.job_id)
-    )
-    await session.execute(stmt)
-    if not session.in_transaction():
-        await session.commit()
+    await session.execute(target.values(job_id=job.id, dispatched_at=datetime.now(timezone.utc)))
     return job.id
+
+
+async def ensure_dispatched(
+    session: AsyncSession, queue: Any, dispatch_row: dict[str, Any],
+) -> UUID | None:
+    """Dispatch under the Run lock, committing the marker when called after acceptance."""
+    if queue is None:
+        return None
+    if session.in_transaction():
+        return await _dispatch_locked(session, queue, dispatch_row)
+    async with session.begin():
+        return await _dispatch_locked(session, queue, dispatch_row)
+
+
+async def dispatch_after_acceptance(
+    session: AsyncSession, queue: Any, dispatch_row: dict[str, Any] | None,
+) -> None:
+    if queue is None or dispatch_row is None:
+        return
+    try:
+        await ensure_dispatched(session, queue, dispatch_row)
+    except Exception:
+        logging.getLogger(__name__).exception("Run dispatch deferred for %s", dispatch_row["run_id"])
+
+
+def phase_matches(kind: str, mode: str, status: str) -> bool:
+    phase = kind.removeprefix("run.")
+    return (mode == "REPLAY") == (phase == "replay") and status in _PHASE_ELIGIBLE_STATUSES.get(phase, ())
 
 
 def _is_dispatch_eligible(run_row: dict[str, Any] | None, phase: str) -> bool:
@@ -117,27 +148,7 @@ async def reconcile_pending_dispatches(
     dispatched_count = 0
 
     for row in pending_rows:
-        run_stmt = select(
-            Run.id,
-            Run.workspace_id,
-            Run.status,
-            Run.cancel_requested,
-        ).where(
-            Run.workspace_id == row["workspace_id"],
-            Run.id == row["run_id"],
-        )
-        run_row = (await session.execute(run_stmt)).mappings().one_or_none()
-        if not _is_dispatch_eligible(dict(run_row) if run_row is not None else None, str(row["phase"])):
-            await session.execute(
-                update(RunDispatch)
-                .where(RunDispatch.id == row["id"])
-                .values(dispatched_at=datetime.now(timezone.utc))
-            )
-            if not session.in_transaction():
-                await session.commit()
-            continue
-
-        await ensure_dispatched(session, queue, row)
-        dispatched_count += 1
+        if await ensure_dispatched(session, queue, row) is not None:
+            dispatched_count += 1
 
     return dispatched_count
