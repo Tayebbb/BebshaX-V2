@@ -61,6 +61,8 @@ class Run(Created, Updated, Scoped, Base):
     replayed_from_run_id = mapped_column(String(40))
     version = mapped_column(Integer, nullable=False, server_default=text("1"))
     event_seq = mapped_column(BigInteger, nullable=False, server_default=text("0"))
+    terminal_at = mapped_column(DateTime(timezone=True))
+    recording_expired_at = mapped_column(DateTime(timezone=True))
     __table_args__ = (
         study_reference(),
         reference("pack_id", "persona_pack", "id"),
@@ -71,6 +73,11 @@ class Run(Created, Updated, Scoped, Base):
         Index("ix_run_study_cursor", study_id, text("created_at DESC"), text("id DESC")),
         Index("uq_run_workspace_active", "workspace_id", unique=True,
               postgresql_where=text(f"status IN {ACTIVE_STATES!r}")),
+        Index(
+            "ix_run_recording_expiry",
+            "terminal_at",
+            postgresql_where=text("terminal_at IS NOT NULL AND recording_expired_at IS NULL"),
+        ),
         allowed("mode", MODES),
         allowed("status", RUN_STATES),
         CheckConstraint("version >= 1 AND event_seq >= 0 AND plan_version >= 0", name="counters"),

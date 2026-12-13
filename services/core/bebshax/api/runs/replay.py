@@ -83,6 +83,13 @@ async def replay_run(
                 f"Source Run in status {source_status} cannot be replayed.",
             )
 
+        if source_row.get("recording_expired_at") is not None:
+            raise ApiError(
+                409,
+                "INVALID_STATE",
+                "Source Run recording has expired.",
+            )
+
         if int(source_row["event_seq"]) == 0:
             raise ApiError(
                 409,

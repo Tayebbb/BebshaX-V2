@@ -1191,6 +1191,8 @@ paths:
           $ref: "#/components/responses/UnauthorizedError"
         "404":
           $ref: "#/components/responses/NotFoundError"
+        "410":
+          $ref: "#/components/responses/GoneError"
         "503":
           $ref: "#/components/responses/ServiceUnavailableError"
 
@@ -2094,6 +2096,7 @@ components:
         - VALIDATION_FAILED
         - POLICY_REFUSED
         - SOURCE_FETCH_BLOCKED
+        - RECORDING_EXPIRED
         - RATE_LIMITED
         - INTERNAL
         - UNAVAILABLE
@@ -3572,6 +3575,19 @@ components:
                   details: []
                   request_id: req_01JH8K2M4N6P8Q0R2S4T6V8W0V
                   retry_after_s: null
+    GoneError:
+      description: Run recording has expired after the 30-day retention window (`RECORDING_EXPIRED`).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error:
+              code: RECORDING_EXPIRED
+              message: Run recording has expired and is no longer available.
+              details: []
+              request_id: req_01JH8K2M4N6P8Q0R2S4T6V8W0G
+              retry_after_s: null
     PayloadTooLargeError:
       description: Uploaded source file exceeds the 10 MB limit.
       content:

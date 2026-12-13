@@ -552,3 +552,39 @@ async def test_sse_uses_session_factory_for_polling_when_configured() -> None:
         frames = _parse_sse_frames(resp.text)
         assert [f["data"]["seq"] for f in frames] == [1, 2]
         assert poll_calls >= 1
+
+
+@pytest.mark.asyncio
+async def test_sse_expired_recording_returns_410_before_opening_stream() -> None:
+    session = _InMemorySseSession()
+    run_id = "run_01OWN0000000000000000001"
+    session.runs[run_id]["recording_expired_at"] = datetime(2026, 12, 2, 12, 0, 0, tzinfo=timezone.utc)
+    session.events = [e for e in session.events if e["run_id"] != run_id]
+
+    app = _make_app(session, heartbeat_s=0.05, poll_s=0.01)
+    transport = httpx.ASGITransport(app=app)
+    headers = {"Authorization": f"Bearer {_make_token()}"}
+
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        resp_root = await client.get(f"/v1/runs/{run_id}/events", headers=headers)
+        assert resp_root.status_code == 410
+        assert resp_root.json()["error"]["code"] == "RECORDING_EXPIRED"
+
+        resp_mid = await client.get(f"/v1/runs/{run_id}/events?after_seq=1", headers=headers)
+        assert resp_mid.status_code == 410
+        assert resp_mid.json()["error"]["code"] == "RECORDING_EXPIRED"
+
+        resp_leid = await client.get(
+            f"/v1/runs/{run_id}/events",
+            headers={**headers, "Last-Event-ID": f"{run_id}:1"},
+        )
+        assert resp_leid.status_code == 410
+        assert resp_leid.json()["error"]["code"] == "RECORDING_EXPIRED"
+
+        # Reconnecting at the final seq does not need expired history -> closes promptly
+        resp_tail = await asyncio.wait_for(
+            client.get(f"/v1/runs/{run_id}/events?after_seq=2", headers=headers),
+            timeout=1.0,
+        )
+        assert resp_tail.status_code == 200
+        assert resp_tail.text == ""

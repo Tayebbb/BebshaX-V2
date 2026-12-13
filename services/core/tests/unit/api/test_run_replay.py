@@ -12,11 +12,13 @@ import httpx
 import jwt
 from jwt.algorithms import RSAAlgorithm
 import pytest
-from sqlalchemy.sql.dml import Insert, Update
+from sqlalchemy.sql.dml import Delete, Insert, Update
 from sqlalchemy.sql.selectable import Select
 
 from bebshax.api.auth.verifier import FirebaseTokenVerifier
 from bebshax.api.db import get_db_session
+from bebshax.data.models.runs import ACTIVE_STATES
+from bebshax.domain.runs.expiry import expire_run_recordings
 from bebshax.obs.health import create_app
 
 _PROJECT_ID = "bebshax-unit-proj"
@@ -234,12 +236,34 @@ class _ReplayApiSession:
                 return _FakeResult(rows)
             if "FROM run " in sql or "FROM run\n" in sql:
                 ws_id = next((v for k, v in params.items() if "workspace_id" in k), None)
+                if "replayed_from_run_id =" in sql:
+                    src_id = next((v for k, v in params.items() if "replayed_from_run_id" in k), None)
+                    matches = [
+                        {"id": r["id"]}
+                        for r in self.runs.values()
+                        if r["workspace_id"] == ws_id
+                        and r.get("replayed_from_run_id") == src_id
+                        and r["mode"] == "REPLAY"
+                        and r["status"] in ACTIVE_STATES
+                    ]
+                    return _FakeResult(matches[:1])
                 run_id = next((v for k, v in params.items() if k.startswith("id")), None)
                 if run_id is not None:
                     row = self.runs.get(run_id)
                     if row is not None and (ws_id is None or row["workspace_id"] == ws_id):
                         return _FakeResult([dict(row)])
                     return _FakeResult([])
+                if "terminal_at" in sql:
+                    cutoff = next((v for v in params.values() if isinstance(v, datetime)), None)
+                    candidates = [
+                        {"workspace_id": r["workspace_id"], "id": r["id"]}
+                        for r in self.runs.values()
+                        if r["status"] not in ACTIVE_STATES
+                        and r.get("terminal_at") is not None
+                        and r.get("recording_expired_at") is None
+                        and (cutoff is None or r["terminal_at"] <= cutoff)
+                    ]
+                    return _FakeResult(candidates)
                 # Active run check
                 active_statuses = next(
                     (v for k, v in params.items() if "status" in k and isinstance(v, (list, tuple))),
@@ -251,6 +275,15 @@ class _ReplayApiSession:
                     if r["workspace_id"] == ws_id and r["status"] in active_statuses
                 ]
                 return _FakeResult(active[:1])
+            return _FakeResult([])
+
+        if isinstance(stmt, Delete):
+            ws_id = next((v for k, v in params.items() if "workspace_id" in k), None)
+            run_id = next((v for k, v in params.items() if "run_id" in k), None)
+            before = len(self.run_events)
+            self.run_events = [
+                e for e in self.run_events if not (e["workspace_id"] == ws_id and e["run_id"] == run_id)
+            ]
             return _FakeResult([])
 
         if isinstance(stmt, Insert):
@@ -314,6 +347,12 @@ class _ReplayApiSession:
 
         if isinstance(stmt, Update):
             table = stmt.table.name
+            if table == "run":
+                run_id = next((v for k, v in params.items() if k.startswith("id_") or k == "id"), None)
+                row = self.runs.get(run_id or "")
+                if row is not None and "recording_expired_at" in params:
+                    row["recording_expired_at"] = params["recording_expired_at"]
+                return _FakeResult([])
             if table == "run_dispatch":
                 dispatch_id = next((v for k, v in params.items() if "id_1" in k or k == "id"), None)
                 for d in self.dispatches:
@@ -617,3 +656,90 @@ async def test_replay_workspace_scoping_demo_readonly_active_slot_and_readonly_m
         )
         assert r_cancel.status_code == 409
         assert r_cancel.json()["error"]["code"] == "INVALID_STATE"
+
+
+@pytest.mark.asyncio
+async def test_replay_expired_source_returns_409_and_preserves_run_snapshot() -> None:
+    session = _ReplayApiSession()
+    src_id = "run_01SRC0000000000000000001"
+    session.runs[src_id]["terminal_at"] = datetime(2026, 11, 1, 10, 0, 0, tzinfo=timezone.utc)
+    session.runs[src_id]["recording_expired_at"] = datetime(2026, 12, 2, 10, 0, 0, tzinfo=timezone.utc)
+    session.run_events = [e for e in session.run_events if e["run_id"] != src_id]
+
+    app = _make_app(session, _FakeQueue())
+    token = _make_token("uid-owner", "owner@example.com")
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://testserver",
+    ) as client:
+        r_replay = await client.post(
+            f"/v1/runs/{src_id}:replay",
+            headers={"Authorization": f"Bearer {token}", "Idempotency-Key": str(uuid4())},
+        )
+        assert r_replay.status_code == 409
+        body = r_replay.json()["error"]
+        assert body["code"] == "INVALID_STATE"
+        assert "expired" in body["message"].lower()
+
+        # Run snapshot is still inspectable after recording expires
+        r_get = await client.get(
+            f"/v1/runs/{src_id}",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert r_get.status_code == 200
+        assert r_get.json()["id"] == src_id
+        assert r_get.json()["status"] == "PUBLISHED"
+
+
+@pytest.mark.asyncio
+async def test_replay_acceptance_and_expiry_both_orderings() -> None:
+    now = datetime(2026, 12, 13, 18, 0, 0, tzinfo=timezone.utc)
+    token = _make_token("uid-owner", "owner@example.com")
+    src_id = "run_01SRC0000000000000000001"
+
+    # Ordering 1: expiry wins first -> Replay acceptance returns 409 INVALID_STATE
+    s1 = _ReplayApiSession()
+    s1.runs[src_id]["terminal_at"] = now - timedelta(days=31)
+    s1.runs[src_id]["recording_expired_at"] = None
+    assert await expire_run_recordings(s1, now=now) == 1
+    assert s1.runs[src_id]["recording_expired_at"] == now
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=_make_app(s1, _FakeQueue())),
+        base_url="http://testserver",
+    ) as client1:
+        r_after_expiry = await client1.post(
+            f"/v1/runs/{src_id}:replay",
+            headers={"Authorization": f"Bearer {token}", "Idempotency-Key": str(uuid4())},
+        )
+        assert r_after_expiry.status_code == 409
+        assert r_after_expiry.json()["error"]["code"] == "INVALID_STATE"
+
+    # Ordering 2: Replay acceptance wins first -> source protected until Replay is terminal
+    s2 = _ReplayApiSession()
+    s2.runs[src_id]["terminal_at"] = now - timedelta(days=31)
+    s2.runs[src_id]["recording_expired_at"] = None
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=_make_app(s2, _FakeQueue())),
+        base_url="http://testserver",
+    ) as client2:
+        r_accept = await client2.post(
+            f"/v1/runs/{src_id}:replay",
+            headers={"Authorization": f"Bearer {token}", "Idempotency-Key": str(uuid4())},
+        )
+        assert r_accept.status_code == 201
+        replay_id = r_accept.json()["id"]
+
+        # Sweep while Replay is QUEUED -> source is protected
+        assert await expire_run_recordings(s2, now=now) == 0
+        assert s2.runs[src_id]["recording_expired_at"] is None
+        assert len([e for e in s2.run_events if e["run_id"] == src_id]) == 2
+
+        # Once Replay reaches terminal (durable copy or terminal failure), expiry proceeds
+        s2.runs[replay_id]["status"] = "PUBLISHED"
+        s2.runs[replay_id]["terminal_at"] = now
+        assert await expire_run_recordings(s2, now=now) == 1
+        assert s2.runs[src_id]["recording_expired_at"] == now
+        assert [e for e in s2.run_events if e["run_id"] == src_id] == []

@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from bebshax.data.models.runs import ACTIVE_STATES, Run
 from bebshax.domain.runs.dispatch import reconcile_pending_dispatches
 from bebshax.domain.runs.events import TERMINAL_STATES
+from bebshax.domain.runs.expiry import expire_run_recordings
 from bebshax.domain.runs.reconcile import reconcile_terminal_job
 from bebshax.jobs.queue import Job, JobQueue
 
@@ -22,10 +23,12 @@ async def reconcile_runs(
     """Sweep pending dispatches and reconcile active Runs whose latest job is terminal."""
     dispatched = 0
     reconciled = 0
+    expired = 0
 
     async with session_factory() as session:
         async with session.begin():
             dispatched = await reconcile_pending_dispatches(session, queue, limit=limit)
+            expired = await expire_run_recordings(session, limit=limit)
 
         active_stmt = select(Run.id, Run.workspace_id, Run.status).where(Run.status.in_(ACTIVE_STATES))
         active_runs = [dict(r) for r in (await session.execute(active_stmt)).mappings().all()]
@@ -47,7 +50,7 @@ async def reconcile_runs(
                     if outcome in TERMINAL_STATES:
                         reconciled += 1
 
-    return {"dispatched": dispatched, "reconciled": reconciled}
+    return {"dispatched": dispatched, "reconciled": reconciled, "expired": expired}
 
 
 def make_on_job_terminal(

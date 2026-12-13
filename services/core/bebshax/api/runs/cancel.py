@@ -145,6 +145,8 @@ async def cancel_run(
         }
         if direct_cancel:
             update_values["status"] = "CANCELLED"
+            if run_row.get("terminal_at") is None:
+                update_values["terminal_at"] = datetime.now(timezone.utc)
 
         upd_stmt = (
             update(Run)

@@ -173,6 +173,13 @@ async def open_run_event_stream(
         after_seq=after_seq,
     )
 
+    if run_state.get("recording_expired_at") is not None and cursor < int(run_state["event_seq"]):
+        raise ApiError(
+            410,
+            "RECORDING_EXPIRED",
+            "Run recording has expired and is no longer available.",
+        )
+
     session_factory = getattr(request.app.state, "session_factory", None)
     if (
         session_factory is not None

@@ -1,7 +1,7 @@
 """Worker handler for materializing a REPLAY Run from a recorded RunEvent stream."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable
 
 from sqlalchemy import insert, select, update
@@ -116,16 +116,19 @@ async def run_replay_job(
             target_status = str(source_run["status"])
             target_failure = source_run.get("failure")
             target_degraded = bool(source_run.get("degraded")) or rep.badge.degraded
+            replay_values: dict[str, Any] = {
+                "status": target_status,
+                "failure": target_failure,
+                "degraded": target_degraded,
+                "event_seq": len(rep.events),
+                "version": Run.version + 1,
+            }
+            if replay_run.get("terminal_at") is None:
+                replay_values["terminal_at"] = datetime.now(timezone.utc)
             await session.execute(
                 update(Run)
                 .where(Run.workspace_id == workspace_id, Run.id == run_id)
-                .values(
-                    status=target_status,
-                    failure=target_failure,
-                    degraded=target_degraded,
-                    event_seq=len(rep.events),
-                    version=Run.version + 1,
-                )
+                .values(**replay_values)
             )
 
     return {

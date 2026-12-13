@@ -18,8 +18,8 @@ async def fetch_run_stream_state(
     workspace_id: str,
     run_id: str,
 ) -> dict[str, Any] | None:
-    """Fetch the current Run status, mode, and committed event_seq."""
-    stmt = select(Run.id, Run.status, Run.mode, Run.event_seq).where(
+    """Fetch the current Run status, mode, committed event_seq, and expiry timestamp."""
+    stmt = select(Run.id, Run.status, Run.mode, Run.event_seq, Run.recording_expired_at).where(
         Run.workspace_id == workspace_id,
         Run.id == run_id,
     )

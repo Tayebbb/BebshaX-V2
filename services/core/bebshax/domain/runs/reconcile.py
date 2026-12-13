@@ -1,6 +1,7 @@
 """Domain reconciliation for exhausted or cancelled Run jobs."""
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Any
 
 from sqlalchemy import select, update
@@ -47,10 +48,17 @@ async def reconcile_terminal_job(
     mode = str(locked_row["mode"])
 
     if job_status == "cancelled" or bool(locked_row.get("cancel_requested")):
+        cancel_values: dict[str, Any] = {
+            "status": "CANCELLED",
+            "cancel_requested": True,
+            "version": Run.version + 1,
+        }
+        if locked_row.get("terminal_at") is None:
+            cancel_values["terminal_at"] = datetime.now(timezone.utc)
         await session.execute(
             update(Run)
             .where(Run.workspace_id == ws_id, Run.id == run_id)
-            .values(status="CANCELLED", cancel_requested=True, version=Run.version + 1)
+            .values(**cancel_values)
         )
         await append_run_event(
             session,
@@ -76,10 +84,17 @@ async def reconcile_terminal_job(
 
     if job_status == "failed":
         failure = {"code": "INTERNAL", "message": _sanitize_failure_message(last_error)}
+        fail_values: dict[str, Any] = {
+            "status": "FAILED_INTERNAL",
+            "failure": failure,
+            "version": Run.version + 1,
+        }
+        if locked_row.get("terminal_at") is None:
+            fail_values["terminal_at"] = datetime.now(timezone.utc)
         await session.execute(
             update(Run)
             .where(Run.workspace_id == ws_id, Run.id == run_id)
-            .values(status="FAILED_INTERNAL", failure=failure, version=Run.version + 1)
+            .values(**fail_values)
         )
         await append_run_event(
             session,

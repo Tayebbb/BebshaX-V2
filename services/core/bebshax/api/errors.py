@@ -118,6 +118,7 @@ def register_api_error_handling(app: FastAPI) -> None:
             403: "READ_ONLY_WORKSPACE",
             404: "NOT_FOUND",
             409: "INVALID_STATE",
+            410: "RECORDING_EXPIRED",
             413: "PAYLOAD_TOO_LARGE",
             422: "VALIDATION_FAILED",
             429: "RATE_LIMITED",

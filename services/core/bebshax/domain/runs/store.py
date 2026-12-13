@@ -1,6 +1,7 @@
 """Postgres-backed RunStore with atomic post-checkpoint flush for worker phases."""
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable
 
 from sqlalchemy import select, update
@@ -174,6 +175,8 @@ class PostgresRunStore:
             )
 
         values: dict[str, Any] = {"status": effective_status, "version": Run.version + 1}
+        if effective_status in TERMINAL_STATES and locked_row.get("terminal_at") is None:
+            values["terminal_at"] = datetime.now(timezone.utc)
         if plan is not None:
             values["plan"] = plan
         if plan_version is not None:
@@ -237,10 +240,17 @@ async def cancel_run_in_worker(
         if prev_status in TERMINAL_STATES:
             return prev_status
 
+        cancel_values: dict[str, Any] = {
+            "status": "CANCELLED",
+            "cancel_requested": True,
+            "version": Run.version + 1,
+        }
+        if locked_row.get("terminal_at") is None:
+            cancel_values["terminal_at"] = datetime.now(timezone.utc)
         await session.execute(
             update(Run)
             .where(Run.workspace_id == workspace_id, Run.id == run_id)
-            .values(status="CANCELLED", cancel_requested=True, version=Run.version + 1)
+            .values(**cancel_values)
         )
         await append_run_event(
             session,
