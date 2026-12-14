@@ -2,16 +2,24 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import logging
 from collections.abc import Awaitable, Callable, Mapping
+from datetime import UTC, datetime
 from pathlib import PurePosixPath
 
 from sqlalchemy import delete, insert, select
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from bebshax.data.models.sources import Source, SourceChunk, SourceStagedUpload
 
 from .extraction import ExtractionError, TextChunk, chunk_text, extract_text
+from .fetch import FetchBlocked, FetchError, FetchedSource, fetch_source
+
+_URL_MEDIA_TYPES = frozenset({"text/html", "text/plain", "text/markdown"})
+_DUPLICATE_CONTENT = "A Source with identical content already exists in this Study."
+logger = logging.getLogger(__name__)
 
 
 async def ingest_source(
@@ -34,28 +42,58 @@ async def ingest_source(
     )
     try:
         async with session_factory() as session:
-            kind = await session.scalar(select(Source.kind).where(*scope))
-            if kind is None:
+            source = await session.scalar(target)
+            if source is None:
                 return {"status": "SKIPPED"}
-            content = await session.scalar(select(SourceStagedUpload.content).where(*staged))
+            kind, uri = source.kind, source.uri
+            content = (
+                await session.scalar(select(SourceStagedUpload.content).where(*staged))
+                if kind == "FILE" else None
+            )
 
         chunks: list[TextChunk] = []
         error_message = None
+        fetched: FetchedSource | None = None
         try:
-            extension = PurePosixPath(payload.get("filename") or "").suffix.lower()
-            if kind != "FILE" or extension not in {".txt", ".md"}:
-                raise ExtractionError("Source type is unsupported.")
-            if content is None:
-                raise ExtractionError("Source upload is unavailable.")
-            chunks = await asyncio.to_thread(lambda: list(chunk_text(extract_text(content))))
-        except ExtractionError as exc:
+            if kind == "URL" and uri:
+                fetched = await fetch_source(uri, media_types=_URL_MEDIA_TYPES)
+                chunks = await asyncio.to_thread(
+                    lambda: list(chunk_text(extract_text(
+                        fetched.content, media_type=fetched.media_type, charset=fetched.charset,
+                    ))),
+                )
+            else:
+                extension = PurePosixPath(payload.get("filename") or "").suffix.lower()
+                if kind != "FILE" or extension not in {".txt", ".md"}:
+                    raise ExtractionError("Source type is unsupported.")
+                if content is None:
+                    raise ExtractionError("Source upload is unavailable.")
+                chunks = await asyncio.to_thread(lambda: list(chunk_text(extract_text(content))))
+        except (ExtractionError, FetchError) as exc:
             error_message = str(exc)
+            if isinstance(exc, FetchBlocked):
+                logger.warning("SOURCE_FETCH_BLOCKED source_id=%s reason=%s", payload["source_id"], exc.reason)
 
         async with session_factory.begin() as session:
             await fence(session)
             source = await session.scalar(target.with_for_update())
             if source is None:
                 return {"status": "SKIPPED"}
+            if fetched is not None and not error_message:
+                try:
+                    async with session.begin_nested():
+                        source.content_hash = f"sha256:{hashlib.sha256(fetched.content).hexdigest()}"
+                        source.bytes = len(fetched.content)
+                        source.fetched_at = datetime.now(UTC)
+                        await session.flush()
+                except IntegrityError as exc:
+                    if getattr(getattr(exc.orig, "diag", None), "constraint_name", None) != (
+                        "uq_source_study_id_content_hash"
+                    ):
+                        raise
+                    await session.refresh(source)
+                    error_message = _DUPLICATE_CONTENT
+                    chunks = []
             if chunks:
                 await session.execute(
                     insert(SourceChunk),
