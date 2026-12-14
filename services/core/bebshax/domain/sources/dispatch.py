@@ -4,10 +4,12 @@ from __future__ import annotations
 import os
 from typing import TYPE_CHECKING
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bebshax.data.models.sources import Source, SourceIngestionRequest
+
+from .policy import SOURCE_RETENTION
 
 if TYPE_CHECKING:
     from bebshax.jobs.queue import JobQueue
@@ -33,7 +35,12 @@ async def reconcile_pending_source_dispatches(
     stmt = (
         select(request, Source.study_id)
         .join(Source, (Source.workspace_id == request.workspace_id) & (Source.id == request.source_id))
-        .where(request.status == "PENDING", request.job_kind == SOURCE_INGEST_JOB_KIND, Source.status == "PENDING")
+        .where(
+            request.status == "PENDING",
+            request.job_kind == SOURCE_INGEST_JOB_KIND,
+            Source.status == "PENDING",
+            Source.created_at > func.clock_timestamp() - SOURCE_RETENTION,
+        )
         .order_by(request.created_at, request.id)
         .limit(limit)
         .with_for_update(of=Source, skip_locked=True)
