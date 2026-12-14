@@ -15,11 +15,12 @@ from datetime import UTC, datetime
 import pyarrow as pa
 from deltalake import DeltaTable, write_deltalake
 
+from .schema import TABLE_DESCRIPTION, SchemaError, check_stored, validate_rows
 from .tables import PROJECTED, SCHEMA_VERSION, TABLES
 
 
 def _now() -> str:
-    return datetime.now(UTC).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="microseconds")
 
 
 @dataclass
@@ -35,13 +36,13 @@ class Lakehouse:
         except Exception:   # deltalake raises TableNotFoundError for a table never written
             return None
 
-    def _merge(self, table: str, rows: list[dict]) -> int:
+    def _merge(self, table: str, data: pa.Table) -> int:
         """Insert rows whose (workspace_id, run_id, record_id) is new. Returns the table version afterwards."""
-        schema = TABLES[table]
-        data = pa.Table.from_pylist(rows, schema=schema)
         dt = self.table(table)
+        rows = data.num_rows
         if dt is None:
-            write_deltalake(self.path(table), data, partition_by=["workspace_id"], mode="append")
+            write_deltalake(self.path(table), data, partition_by=["workspace_id"], mode="append",
+                            description=TABLE_DESCRIPTION)
         elif rows:
             (dt.merge(data, predicate="t.workspace_id = s.workspace_id AND t.run_id = s.run_id AND t.record_id = s.record_id",
                       source_alias="s", target_alias="t")
@@ -50,13 +51,21 @@ class Lakehouse:
         return dt.version() if dt else -1
 
     def project_run(self, rec: dict) -> dict:
+        """Validate every layer's rows and every target table first (SchemaError, nothing written), then MERGE."""
+        missing = [k for k in ("workspace_id", "study_id", "run_id", "mode") if not rec.get(k)]
+        if missing:
+            raise SchemaError(f"Run record is missing required ids: {missing}.")
         rows = rows_for(rec, _now())
-        versions = {t: self._merge(t, rows[t]) for t in PROJECTED}
+        data = {t: validate_rows(t, rows[t]) for t in PROJECTED}
         snapshot_id = f"snp_{rec['run_id']}"
-        base = _common(rec, snapshot_id, _now())
-        manifest = {**base, "snapshot_id": snapshot_id, "versions_json": json.dumps(versions, sort_keys=True),
+        manifest = {**_common(rec, snapshot_id, _now()), "snapshot_id": snapshot_id, "versions_json": "{}",
                     "persona_pack": rec.get("persona_pack", ""), "synthetic": True}
-        self._merge("gold/snapshots", [manifest])
+        validate_rows("gold/snapshots", [manifest])
+        for t in TABLES:
+            check_stored(t, self.table(t))
+        versions = {t: self._merge(t, data[t]) for t in PROJECTED}
+        manifest["versions_json"] = json.dumps(versions, sort_keys=True)
+        self._merge("gold/snapshots", validate_rows("gold/snapshots", [manifest]))
         return {"snapshot_id": snapshot_id, "versions": versions}
 
     def purge_run(self, workspace_id: str, run_id: str) -> None:
@@ -66,7 +75,34 @@ class Lakehouse:
         table version after it landed (projection only appends, keyed by run), so surviving manifests are
         re-pinned to the post-purge versions and keep reading exactly the same results.
         """
-        where = f"workspace_id = '{_q(workspace_id)}' AND run_id = '{_q(run_id)}'"
+        self.remove_runs(workspace_id, [run_id])
+
+    def expire(self, workspace_id: str, keep_last: int) -> list[str]:
+        """Retention policy, per workspace: keep the newest `keep_last` snapshotted runs, remove the rest.
+
+        Runs are ordered by snapshot ingestion time (then run id). Every older run in this workspace is removed
+        from every layer, its manifest included, exactly as purge_run does; then all tables are vacuumed, so the
+        expired runs cannot come back through time travel either. The kept runs' manifests are re-pinned and read
+        back the same results as before. Other workspaces are never expired by this call. Returns the run ids
+        that were removed.
+        """
+        if keep_last < 1:
+            raise ValueError("keep_last must be at least 1; use purge_run to delete a workspace's last run.")
+        snaps = self.table("gold/snapshots")
+        if snaps is None:
+            return []
+        rows = [r for r in snaps.to_pyarrow_dataset().to_table(columns=["workspace_id", "run_id", "ingested_at"])
+                .to_pylist() if r["workspace_id"] == workspace_id]
+        ordered = sorted(rows, key=lambda r: (r["ingested_at"], r["run_id"]), reverse=True)
+        old = [r["run_id"] for r in ordered[keep_last:]]
+        if old:
+            self.remove_runs(workspace_id, old)
+        return old
+
+    def remove_runs(self, workspace_id: str, run_ids: list[str]) -> None:
+        """Delete these runs of one workspace from every table, vacuum, and re-pin surviving manifests."""
+        runs = ", ".join(f"'{_q(r)}'" for r in run_ids)
+        where = f"workspace_id = '{_q(workspace_id)}' AND run_id IN ({runs})"
         for t in TABLES:
             dt = self.table(t)
             if dt is not None:
@@ -103,8 +139,10 @@ def rows_for(rec: dict, now: str) -> dict[str, list[dict]]:
                   "provenance": "SYNTHETIC"}
                  for r in rec.get("responses", []) if r["valid"] for a in r["answers"]
                  if "likert" in a or "choice" in a]
-    claims = [{**c(x.get("claim_id") or x["id"]), "claim_id": x.get("claim_id") or x["id"], "kind": x.get("kind"),
-               "verdict": x.get("verdict") or x.get("status"), "citation_count": len(x.get("citations", []))}
+    claims = [{**c(x.get("claim_id") or x["id"]), "claim_id": x.get("claim_id") or x["id"],
+               "kind": x.get("kind") or x.get("type"),
+               "verdict": x.get("verdict") or x.get("support") or x.get("status"),
+               "citation_count": len(x.get("citations") or [])}
               for x in rec.get("claims", [])]
     stats = [{**c(s["stat_id"]), "stat_id": s["stat_id"], "question_id": s["question_id"],
               "scenario_id": s["scenario_id"], "variant": s["variant"], "kind": s["kind"], "n": s["n"],
