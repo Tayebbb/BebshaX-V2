@@ -22,9 +22,16 @@ BEBSHAX_SECONDARY_REASONING_MODEL=openai/gpt-4o-2024-08-06
 
 Leave the Gemini FAST and REASONING route variables unset for this configuration. The existing gateway will then use the LiteLLM OpenAI route first and have no alternate provider for those tiers. Supply `OPENAI_API_KEY` through the deployment secret store. Keep hard refusals, classifier schema and policy checks, bounded repair, and fail-closed handling on provider or validation failure. Gate any model or provider change against the same LIVE fixtures before enabling it. GPT-4o mini failed boundary checks and Gemini has no acceptance evidence here. This is a proposed configuration and deployment is pending.
 
-## Role-specific classifier routing (proposed)
+## Role-specific classifier routing (applied 14 Dec)
 
-The AI-08 full run routed the FAST tier to `gpt-4o-mini`, and the policy classifier wrongly refused the allowed G8 tutoring study. The proposal is to move only `policy_classifier` to the REASONING tier, about one call per run. Persona and evidence calls stay on FAST. The proposal is not applied yet. It needs a LIVE re-gate of the 27 policy cases and G8/G8-bn on the mixed route first. Details are in [the evidence summary](../../docs/submission/SUB-01-ai-evidence-summary.md#production-routing-issue-policy-classifier). Until it is applied, use the verified route above for both tiers.
+The AI-08 full run routed the FAST tier to `gpt-4o-mini`, and the policy classifier wrongly refused the allowed G8 tutoring study. `policy_classifier` now runs on the REASONING tier (`86d850b`), about one call per run. Persona and evidence calls stay on FAST.
+
+Re-gated LIVE on the mixed route (FAST `openai/gpt-4o-mini`, REASONING `openai/gpt-4o-2024-08-06`):
+
+- AI-04: all 27 policy cases and 11/11 plans PASS — [report](../reports/2026-12-14-86d850b-ai04-live.md).
+- AI-08: G8 and G8-bn both PUBLISHED and PASS, Bangla script ratio 1.0 — [report](../reports/2026-12-14-3814aae-ai08-LIVE-focused.md).
+
+Deployments may now use `gpt-4o-mini` for FAST. G1–G7 were last run LIVE with FAST on `gpt-4o-mini` and the classifier on FAST (`45784d6`); they were not re-run on the mixed route.
 
 ## Bangla wording
 
