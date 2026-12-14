@@ -27,7 +27,6 @@ from bebshax.api.errors import register_api_error_handling
 from bebshax.api.router import v1_router
 from bebshax.data.database import create_engine
 from bebshax.domain.sources.dispatch import reconcile_pending_source_dispatches
-
 from bebshax.jobs.handlers import default_handlers
 from bebshax.jobs.migrate import (
     LATEST_MIGRATION_VERSION,
@@ -36,6 +35,7 @@ from bebshax.jobs.migrate import (
 )
 from bebshax.jobs.queue import JobQueue
 from bebshax.jobs.reconcile import make_on_job_terminal, reconcile_runs
+from bebshax.jobs.source_reconcile import reconcile_failed_source_jobs
 from bebshax.jobs.worker import JobWorker
 
 logger = logging.getLogger(__name__)
@@ -54,6 +54,8 @@ async def _reconcile_jobs(sessions: async_sessionmaker[AsyncSession], queue: Job
     await reconcile_runs(sessions, queue)
     async with sessions.begin() as session:
         await reconcile_pending_source_dispatches(session, queue)
+    async with sessions.begin() as session:
+        await reconcile_failed_source_jobs(session)
 
 
 def create_app() -> FastAPI:

@@ -5,13 +5,14 @@ import asyncio
 from collections.abc import Awaitable, Callable, Mapping
 from pathlib import PurePosixPath
 
-from sqlalchemy import delete, insert, select
+from sqlalchemy import delete, func, insert, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from bebshax.data.models.sources import Source, SourceChunk, SourceStagedUpload
 
 from .extraction import ExtractionError, TextChunk, chunk_text, extract_text
+from .policy import SOURCE_RETENTION
 
 
 async def ingest_source(
@@ -26,6 +27,7 @@ async def ingest_source(
         Source.workspace_id == payload["workspace_id"],
         Source.study_id == payload["study_id"],
         Source.status == "PENDING",
+        Source.created_at > func.clock_timestamp() - SOURCE_RETENTION,
     )
     target = select(Source).where(*scope)
     staged = (
