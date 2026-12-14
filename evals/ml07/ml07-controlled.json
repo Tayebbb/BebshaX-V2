@@ -1,0 +1,1394 @@
+{
+  "task": "ML-07",
+  "eligibility": "controlled",
+  "labels": "BE-06 hand-labelled set (20 queries, 10 en / 10 bn)",
+  "dataset_sha256": "edb6b171c5c4e8f61928637defcec34a11d1056484168f448ffd84f6338c4575",
+  "k": 8,
+  "bootstrap": {
+    "B": 2000,
+    "seed": 7
+  },
+  "mean_recall_at_8": {
+    "full_text": 0.25,
+    "hybrid": 0.5,
+    "full_text_graph": 0.25,
+    "hybrid_graph": 0.5,
+    "hybrid_graph_oracle": 0.85
+  },
+  "by_language": {
+    "en": {
+      "full_text": 0.2,
+      "hybrid": 0.5,
+      "full_text_graph": 0.2,
+      "hybrid_graph": 0.5,
+      "hybrid_graph_oracle": 0.9
+    },
+    "bn": {
+      "full_text": 0.3,
+      "hybrid": 0.5,
+      "full_text_graph": 0.3,
+      "hybrid_graph": 0.5,
+      "hybrid_graph_oracle": 0.8
+    }
+  },
+  "paired": {
+    "hybrid_vs_full_text": {
+      "delta": 0.25,
+      "ci95": [
+        0.15,
+        0.35
+      ]
+    },
+    "full_text_graph_vs_full_text": {
+      "delta": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ]
+    },
+    "hybrid_graph_vs_hybrid": {
+      "delta": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ]
+    },
+    "oracle_vs_hybrid (diagnostic only)": {
+      "delta": 0.35,
+      "ci95": [
+        0.25,
+        0.45
+      ]
+    }
+  },
+  "latency": {
+    "full_text": {
+      "median_ms": 4.4,
+      "max_ms": 7.5
+    },
+    "hybrid": {
+      "median_ms": 10.6,
+      "max_ms": 18.0
+    },
+    "full_text_graph": {
+      "median_ms": 6.3,
+      "max_ms": 400.7
+    },
+    "hybrid_graph": {
+      "median_ms": 15.0,
+      "max_ms": 250.8
+    }
+  },
+  "graph_status": {
+    "full_text": [],
+    "hybrid": [],
+    "full_text_graph": [
+      "NO_CANDIDATES"
+    ],
+    "hybrid_graph": [
+      "NO_CANDIDATES"
+    ]
+  },
+  "queries": [
+    {
+      "id": "q01",
+      "language": "en",
+      "relevant": [
+        "c01",
+        "c02"
+      ],
+      "full_text": {
+        "hits": [
+          "c01"
+        ],
+        "ms": 7.5,
+        "graph": null,
+        "recall_at_8": 0.5
+      },
+      "hybrid": {
+        "hits": [
+          "c01",
+          "c21",
+          "c15",
+          "c13",
+          "c03",
+          "c11",
+          "c16",
+          "c17"
+        ],
+        "ms": 18.0,
+        "graph": null,
+        "recall_at_8": 0.5
+      },
+      "full_text_graph": {
+        "hits": [
+          "c01"
+        ],
+        "ms": 400.7,
+        "graph": "NO_CANDIDATES",
+        "recall_at_8": 0.5
+      },
+      "hybrid_graph": {
+        "hits": [
+          "c01",
+          "c21",
+          "c15",
+          "c13",
+          "c03",
+          "c11",
+          "c16",
+          "c17"
+        ],
+        "ms": 250.8,
+        "graph": "NO_CANDIDATES",
+        "recall_at_8": 0.5
+      },
+      "hybrid_graph_oracle": {
+        "hits": [
+          "c01",
+          "c02",
+          "c04",
+          "c21",
+          "c12",
+          "c15",
+          "c13",
+          "c14"
+        ],
+        "recall_at_8": 1.0
+      }
+    },
+    {
+      "id": "q02",
+      "language": "bn",
+      "relevant": [
+        "c01",
+        "c02"
+      ],
+      "full_text": {
+        "hits": [
+          "c02"
+        ],
+        "ms": 7.2,
+        "graph": null,
+        "recall_at_8": 0.5
+      },
+      "hybrid": {
+        "hits": [
+          "c02",
+          "c24",
+          "c16",
+          "c22",
+          "c11",
+          "c06",
+          "c14",
+          "c12"
+        ],
+        "ms": 15.3,
+        "graph": null,
+        "recall_at_8": 0.5
+      },
+      "full_text_graph": {
+        "hits": [
+          "c02"
+        ],
+        "ms": 8.0,
+        "graph": "NO_CANDIDATES",
+        "recall_at_8": 0.5
+      },
+      "hybrid_graph": {
+        "hits": [
+          "c02",
+          "c24",
+          "c16",
+          "c22",
+          "c11",
+          "c06",
+          "c14",
+          "c12"
+        ],
+        "ms": 13.6,
+        "graph": "NO_CANDIDATES",
+        "recall_at_8": 0.5
+      },
+      "hybrid_graph_oracle": {
+        "hits": [
+          "c01",
+          "c02",
+          "c05",
+          "c24",
+          "c13",
+          "c16",
+          "c15",
+          "c22"
+        ],
+        "recall_at_8": 1.0
+      }
+    },
+    {
+      "id": "q03",
+      "language": "en",
+      "relevant": [
+        "c03",
+        "c04"
+      ],
+      "full_text": {
+        "hits": [],
+        "ms": 4.3,
+        "graph": null,
+        "recall_at_8": 0.0
+      },
+      "hybrid": {
+        "hits": [
+          "c03",
+          "c21",
+          "c23",
+          "c01",
+          "c05",
+          "c13",
+          "c15",
+          "c17"
+        ],
+        "ms": 9.1,
+        "graph": null,
+        "recall_at_8": 0.5
+      },
+      "full_text_graph": {
+        "hits": [],
+        "ms": 3.0,
+        "graph": "NO_CANDIDATES",
+        "recall_at_8": 0.0
+      },
+      "hybrid_graph": {
+        "hits": [
+          "c03",
+          "c21",
+          "c23",
+          "c01",
+          "c05",
+          "c13",
+          "c15",
+          "c17"
+        ],
+        "ms": 13.2,
+        "graph": "NO_CANDIDATES",
+        "recall_at_8": 0.5
+      },
+      "hybrid_graph_oracle": {
+        "hits": [
+          "c02",
+          "c03",
+          "c04",
+          "c21",
+          "c06",
+          "c23",
+          "c01",
+          "c14"
+        ],
+        "recall_at_8": 1.0
+      }
+    },
+    {
+      "id": "q04",
+      "language": "bn",
+      "relevant": [
+        "c03",
+        "c04"
+      ],
+      "full_text": {
+        "hits": [
+          "c04"
+        ],
+        "ms": 3.3,
+        "graph": null,
+        "recall_at_8": 0.5
+      },
+      "hybrid": {
+        "hits": [
+          "c04",
+          "c12",
+          "c23",
+          "c09",
+          "c17",
+          "c19",
+          "c11",
+          "c15"
+        ],
+        "ms": 10.5,
+        "graph": null,
+        "recall_at_8": 0.5
+      },
+      "full_text_graph": {
+        "hits": [
+          "c04"
+        ],
+        "ms": 10.8,
+        "graph": "NO_CANDIDATES",
+        "recall_at_8": 0.5
+      },
+      "hybrid_graph": {
+        "hits": [
+          "c04",
+          "c12",
+          "c23",
+          "c09",
+          "c17",
+          "c19",
+          "c11",
+          "c15"
+        ],
+        "ms": 17.8,
+        "graph": "NO_CANDIDATES",
+        "recall_at_8": 0.5
+      },
+      "hybrid_graph_oracle": {
+        "hits": [
+          "c03",
+          "c04",
+          "c10",
+          "c12",
+          "c16",
+          "c23",
+          "c09",
+          "c18"
+        ],
+        "recall_at_8": 1.0
+      }
+    },
+    {
+      "id": "q05",
+      "language": "en",
+      "relevant": [
+        "c05",
+        "c06"
+      ],
+      "full_text": {
+        "hits": [],
+        "ms": 4.5,
+        "graph": null,
+        "recall_at_8": 0.0
+      },
+      "hybrid": {
+        "hits": [
+          "c03",
+          "c05",
+          "c21",
+          "c17",
+          "c13",
+          "c15",
+          "c07",
+          "c01"
+        ],
+        "ms": 10.7,
+        "graph": null,
+        "recall_at_8": 0.5
+      },
+      "full_text_graph": {
+        "hits": [],
+        "ms": 4.0,
+        "graph": "NO_CANDIDATES",
+        "recall_at_8": 0.0
+      },
+      "hybrid_graph": {
+        "hits": [
+          "c03",
+          "c05",
+          "c21",
+          "c17",
+          "c13",
+          "c15",
+          "c07",
+          "c01"
+        ],
+        "ms": 18.0,
+        "graph": "NO_CANDIDATES",
+        "recall_at_8": 0.5
+      },
+      "hybrid_graph_oracle": {
+        "hits": [
+          "c02",
+          "c03",
+          "c04",
+          "c05",
+          "c06",
+          "c21",
+          "c08",
+          "c17"
+        ],
+        "recall_at_8": 1.0
+      }
+    },
+    {
+      "id": "q06",
+      "language": "bn",
+      "relevant": [
+        "c05",
+        "c06"
+      ],
+      "full_text": {
+        "hits": [],
+        "ms": 4.2,
+        "graph": null,
+        "recall_at_8": 0.0
+      },
+      "hybrid": {
+        "hits": [
+          "c06",
+          "c14",
+          "c18",
+          "c02",
+          "c04",
+          "c08",
+          "c16",
+          "c24"
+        ],
+        "ms": 11.1,
+        "graph": null,
+        "recall_at_8": 0.5
+      },
+      "full_text_graph": {
+        "hits": [],
+        "ms": 3.5,
+        "graph": "NO_CANDIDATES",
+        "recall_at_8": 0.0
+      },
+      "hybrid_graph": {
+        "hits": [
+          "c06",
+          "c14",
+          "c18",
+          "c02",
+          "c04",
+          "c08",
+          "c16",
+          "c24"
+        ],
+        "ms": 14.4,
+        "graph": "NO_CANDIDATES",
+        "recall_at_8": 0.5
+      },
+      "hybrid_graph_oracle": {
+        "hits": [
+          "c01",
+          "c06",
+          "c03",
+          "c14",
+          "c05",
+          "c18",
+          "c02",
+          "c07"
+        ],
+        "recall_at_8": 1.0
+      }
+    },
+    {
+      "id": "q07",
+      "language": "en",
+      "relevant": [
+        "c07",
+        "c08"
+      ],
+      "full_text": {
+        "hits": [
+          "c07"
+        ],
+        "ms": 4.1,
+        "graph": null,
+        "recall_at_8": 0.5
+      },
+      "hybrid": {
+        "hits": [
+          "c07",
+          "c23",
+          "c21",
+          "c01",
+          "c13",
+          "c19",
+          "c03",
+          "c09"
+        ],
+        "ms": 10.6,
+        "graph": null,
+        "recall_at_8": 0.5
+      },
+      "full_text_graph": {
+        "hits": [
+          "c07"
+        ],
+        "ms": 8.5,
+        "graph": "NO_CANDIDATES",
+        "recall_at_8": 0.5
+      },
+      "hybrid_graph": {
+        "hits": [
+          "c07",
+          "c23",
+          "c21",
+          "c01",
+          "c13",
+          "c19",
+          "c03",
+          "c09"
+        ],
+        "ms": 15.0,
+        "graph": "NO_CANDIDATES",
+        "recall_at_8": 0.5
+      },
+      "hybrid_graph_oracle": {
+        "hits": [
+          "c02",
+          "c07",
+          "c04",
+          "c23",
+          "c08",
+          "c21",
+          "c01",
+          "c10"
+        ],
+        "recall_at_8": 1.0
+      }
+    },
+    {
+      "id": "q08",
+      "language": "bn",
+      "relevant": [
+        "c07",
+        "c08"
+      ],
+      "full_text": {
+        "hits": [],
+        "ms": 3.8,
+        "graph": null,
+        "recall_at_8": 0.0
+      },
+      "hybrid": {
+        "hits": [
+          "c08",
+          "c06",
+          "c18",
+          "c24",
+          "c14",
+          "c04",
+          "c20",
+          "c10"
+        ],
+        "ms": 10.7,
+        "graph": null,
+        "recall_at_8": 0.5
+      },
+      "full_text_graph": {
+        "hits": [],
+        "ms": 3.2,
+        "graph": "NO_CANDIDATES",
+        "recall_at_8": 0.0
+      },
+      "hybrid_graph": {
+        "hits": [
+          "c08",
+          "c06",
+          "c18",
+          "c24",
+          "c14",
+          "c04",
+          "c20",
+          "c10"
+        ],
+        "ms": 14.2,
+        "graph": "NO_CANDIDATES",
+        "recall_at_8": 0.5
+      },
+      "hybrid_graph_oracle": {
+        "hits": [
+          "c03",
+          "c08",
+          "c05",
+          "c06",
+          "c07",
+          "c18",
+          "c09",
+          "c24"
+        ],
+        "recall_at_8": 1.0
+      }
+    },
+    {
+      "id": "q09",
+      "language": "en",
+      "relevant": [
+        "c09",
+        "c10"
+      ],
+      "full_text": {
+        "hits": [],
+        "ms": 4.1,
+        "graph": null,
+        "recall_at_8": 0.0
+      },
+      "hybrid": {
+        "hits": [
+          "c09",
+          "c23",
+          "c21",
+          "c01",
+          "c19",
+          "c17",
+          "c03",
+          "c05"
+        ],
+        "ms": 10.6,
+        "graph": null,
+        "recall_at_8": 0.5
+      },
+      "full_text_graph": {
+        "hits": [],
+        "ms": 3.4,
+        "graph": "NO_CANDIDATES",
+        "recall_at_8": 0.0
+      },
+      "hybrid_graph": {
+        "hits": [
+          "c09",
+          "c23",
+          "c21",
+          "c01",
+          "c19",
+          "c17",
+          "c03",
+          "c05"
+        ],
+        "ms": 23.4,
+        "graph": "NO_CANDIDATES",
+        "recall_at_8": 0.5
+      },
+      "hybrid_graph_oracle": {
+        "hits": [
+          "c02",
+          "c09",
+          "c04",
+          "c23",
+          "c06",
+          "c21",
+          "c01",
+          "c10"
+        ],
+        "recall_at_8": 1.0
+      }
+    },
+    {
+      "id": "q10",
+      "language": "bn",
+      "relevant": [
+        "c09",
+        "c10"
+      ],
+      "full_text": {
+        "hits": [
+          "c10"
+        ],
+        "ms": 4.6,
+        "graph": null,
+        "recall_at_8": 0.5
+      },
+      "hybrid": {
+        "hits": [
+          "c10",
+          "c18",
+          "c02",
+          "c20",
+          "c06",
+          "c16",
+          "c22",
+          "c12"
+        ],
+        "ms": 12.2,
+        "graph": null,
+        "recall_at_8": 0.5
+      },
+      "full_text_graph": {
+        "hits": [
+          "c10"
+        ],
+        "ms": 8.9,
+        "graph": "NO_CANDIDATES",
+        "recall_at_8": 0.5
+      },
+      "hybrid_graph": {
+        "hits": [
+          "c10",
+          "c18",
+          "c02",
+          "c20",
+          "c06",
+          "c16",
+          "c22",
+          "c12"
+        ],
+        "ms": 18.7,
+        "graph": "NO_CANDIDATES",
+        "recall_at_8": 0.5
+      },
+      "hybrid_graph_oracle": {
+        "hits": [
+          "c01",
+          "c10",
+          "c05",
+          "c18",
+          "c02",
+          "c09",
+          "c11",
+          "c20"
+        ],
+        "recall_at_8": 1.0
+      }
+    },
+    {
+      "id": "q11",
+      "language": "en",
+      "relevant": [
+        "c11",
+        "c12"
+      ],
+      "full_text": {
+        "hits": [
+          "c11"
+        ],
+        "ms": 5.7,
+        "graph": null,
+        "recall_at_8": 0.5
+      },
+      "hybrid": {
+        "hits": [
+          "c11",
+          "c03",
+          "c21",
+          "c24",
+          "c13",
+          "c14",
+          "c16",
+          "c01"
+        ],
+        "ms": 10.6,
+        "graph": null,
+        "recall_at_8": 0.5
+      },
+      "full_text_graph": {
+        "hits": [
+          "c11"
+        ],
+        "ms": 10.2,
+        "graph": "NO_CANDIDATES",
+        "recall_at_8": 0.5
+      },
+      "hybrid_graph": {
+        "hits": [
+          "c11",
+          "c03",
+          "c21",
+          "c24",
+          "c13",
+          "c14",
+          "c16",
+          "c01"
+        ],
+        "ms": 31.8,
+        "graph": "NO_CANDIDATES",
+        "recall_at_8": 0.5
+      },
+      "hybrid_graph_oracle": {
+        "hits": [
+          "c02",
+          "c11",
+          "c03",
+          "c04",
+          "c12",
+          "c21",
+          "c15",
+          "c24"
+        ],
+        "recall_at_8": 1.0
+      }
+    },
+    {
+      "id": "q12",
+      "language": "bn",
+      "relevant": [
+        "c11",
+        "c12"
+      ],
+      "full_text": {
+        "hits": [],
+        "ms": 3.6,
+        "graph": null,
+        "recall_at_8": 0.0
+      },
+      "hybrid": {
+        "hits": [
+          "c12",
+          "c04",
+          "c10",
+          "c02",
+          "c06",
+          "c20",
+          "c16",
+          "c22"
+        ],
+        "ms": 9.0,
+        "graph": null,
+        "recall_at_8": 0.5
+      },
+      "full_text_graph": {
+        "hits": [],
+        "ms": 3.0,
+        "graph": "NO_CANDIDATES",
+        "recall_at_8": 0.0
+      },
+      "hybrid_graph": {
+        "hits": [
+          "c12",
+          "c04",
+          "c10",
+          "c02",
+          "c06",
+          "c20",
+          "c16",
+          "c22"
+        ],
+        "ms": 11.6,
+        "graph": "NO_CANDIDATES",
+        "recall_at_8": 0.5
+      },
+      "hybrid_graph_oracle": {
+        "hits": [
+          "c01",
+          "c12",
+          "c03",
+          "c04",
+          "c05",
+          "c10",
+          "c02",
+          "c09"
+        ],
+        "recall_at_8": 0.5
+      }
+    },
+    {
+      "id": "q13",
+      "language": "en",
+      "relevant": [
+        "c13",
+        "c14"
+      ],
+      "full_text": {
+        "hits": [],
+        "ms": 3.9,
+        "graph": null,
+        "recall_at_8": 0.0
+      },
+      "hybrid": {
+        "hits": [
+          "c01",
+          "c21",
+          "c13",
+          "c17",
+          "c19",
+          "c23",
+          "c11",
+          "c15"
+        ],
+        "ms": 8.5,
+        "graph": null,
+        "recall_at_8": 0.5
+      },
+      "full_text_graph": {
+        "hits": [],
+        "ms": 2.9,
+        "graph": "NO_CANDIDATES",
+        "recall_at_8": 0.0
+      },
+      "hybrid_graph": {
+        "hits": [
+          "c01",
+          "c21",
+          "c13",
+          "c17",
+          "c19",
+          "c23",
+          "c11",
+          "c15"
+        ],
+        "ms": 13.7,
+        "graph": "NO_CANDIDATES",
+        "recall_at_8": 0.5
+      },
+      "hybrid_graph_oracle": {
+        "hits": [
+          "c01",
+          "c02",
+          "c12",
+          "c21",
+          "c13",
+          "c14",
+          "c16",
+          "c17"
+        ],
+        "recall_at_8": 1.0
+      }
+    },
+    {
+      "id": "q14",
+      "language": "bn",
+      "relevant": [
+        "c13",
+        "c14"
+      ],
+      "full_text": {
+        "hits": [
+          "c14"
+        ],
+        "ms": 4.4,
+        "graph": null,
+        "recall_at_8": 0.5
+      },
+      "hybrid": {
+        "hits": [
+          "c14",
+          "c22",
+          "c12",
+          "c06",
+          "c10",
+          "c15",
+          "c02",
+          "c16"
+        ],
+        "ms": 8.9,
+        "graph": null,
+        "recall_at_8": 0.5
+      },
+      "full_text_graph": {
+        "hits": [
+          "c14"
+        ],
+        "ms": 6.3,
+        "graph": "NO_CANDIDATES",
+        "recall_at_8": 0.5
+      },
+      "hybrid_graph": {
+        "hits": [
+          "c14",
+          "c22",
+          "c12",
+          "c06",
+          "c10",
+          "c15",
+          "c02",
+          "c16"
+        ],
+        "ms": 13.6,
+        "graph": "NO_CANDIDATES",
+        "recall_at_8": 0.5
+      },
+      "hybrid_graph_oracle": {
+        "hits": [
+          "c01",
+          "c14",
+          "c05",
+          "c22",
+          "c09",
+          "c12",
+          "c06",
+          "c11"
+        ],
+        "recall_at_8": 0.5
+      }
+    },
+    {
+      "id": "q15",
+      "language": "en",
+      "relevant": [
+        "c15",
+        "c16"
+      ],
+      "full_text": {
+        "hits": [],
+        "ms": 4.7,
+        "graph": null,
+        "recall_at_8": 0.0
+      },
+      "hybrid": {
+        "hits": [
+          "c15",
+          "c21",
+          "c11",
+          "c09",
+          "c03",
+          "c17",
+          "c13",
+          "c04"
+        ],
+        "ms": 9.8,
+        "graph": null,
+        "recall_at_8": 0.5
+      },
+      "full_text_graph": {
+        "hits": [],
+        "ms": 3.1,
+        "graph": "NO_CANDIDATES",
+        "recall_at_8": 0.0
+      },
+      "hybrid_graph": {
+        "hits": [
+          "c15",
+          "c21",
+          "c11",
+          "c09",
+          "c03",
+          "c17",
+          "c13",
+          "c04"
+        ],
+        "ms": 14.6,
+        "graph": "NO_CANDIDATES",
+        "recall_at_8": 0.5
+      },
+      "hybrid_graph_oracle": {
+        "hits": [
+          "c10",
+          "c15",
+          "c12",
+          "c21",
+          "c11",
+          "c14",
+          "c09",
+          "c16"
+        ],
+        "recall_at_8": 1.0
+      }
+    },
+    {
+      "id": "q16",
+      "language": "bn",
+      "relevant": [
+        "c15",
+        "c16"
+      ],
+      "full_text": {
+        "hits": [
+          "c16"
+        ],
+        "ms": 3.8,
+        "graph": null,
+        "recall_at_8": 0.5
+      },
+      "hybrid": {
+        "hits": [
+          "c16",
+          "c02",
+          "c12",
+          "c14",
+          "c22",
+          "c06",
+          "c20",
+          "c01"
+        ],
+        "ms": 10.4,
+        "graph": null,
+        "recall_at_8": 0.5
+      },
+      "full_text_graph": {
+        "hits": [
+          "c16"
+        ],
+        "ms": 6.9,
+        "graph": "NO_CANDIDATES",
+        "recall_at_8": 0.5
+      },
+      "hybrid_graph": {
+        "hits": [
+          "c16",
+          "c02",
+          "c12",
+          "c14",
+          "c22",
+          "c06",
+          "c20",
+          "c01"
+        ],
+        "ms": 14.7,
+        "graph": "NO_CANDIDATES",
+        "recall_at_8": 0.5
+      },
+      "hybrid_graph_oracle": {
+        "hits": [
+          "c05",
+          "c16",
+          "c02",
+          "c11",
+          "c12",
+          "c13",
+          "c14",
+          "c15"
+        ],
+        "recall_at_8": 1.0
+      }
+    },
+    {
+      "id": "q17",
+      "language": "en",
+      "relevant": [
+        "c17",
+        "c18"
+      ],
+      "full_text": {
+        "hits": [],
+        "ms": 4.8,
+        "graph": null,
+        "recall_at_8": 0.0
+      },
+      "hybrid": {
+        "hits": [
+          "c17",
+          "c21",
+          "c09",
+          "c23",
+          "c07",
+          "c11",
+          "c13",
+          "c01"
+        ],
+        "ms": 12.0,
+        "graph": null,
+        "recall_at_8": 0.5
+      },
+      "full_text_graph": {
+        "hits": [],
+        "ms": 4.5,
+        "graph": "NO_CANDIDATES",
+        "recall_at_8": 0.0
+      },
+      "hybrid_graph": {
+        "hits": [
+          "c17",
+          "c21",
+          "c09",
+          "c23",
+          "c07",
+          "c11",
+          "c13",
+          "c01"
+        ],
+        "ms": 16.7,
+        "graph": "NO_CANDIDATES",
+        "recall_at_8": 0.5
+      },
+      "hybrid_graph_oracle": {
+        "hits": [
+          "c02",
+          "c17",
+          "c08",
+          "c21",
+          "c09",
+          "c10",
+          "c12",
+          "c23"
+        ],
+        "recall_at_8": 0.5
+      }
+    },
+    {
+      "id": "q18",
+      "language": "bn",
+      "relevant": [
+        "c17",
+        "c18"
+      ],
+      "full_text": {
+        "hits": [
+          "c18"
+        ],
+        "ms": 4.6,
+        "graph": null,
+        "recall_at_8": 0.5
+      },
+      "hybrid": {
+        "hits": [
+          "c18",
+          "c08",
+          "c20",
+          "c14",
+          "c04",
+          "c06",
+          "c22",
+          "c24"
+        ],
+        "ms": 11.6,
+        "graph": null,
+        "recall_at_8": 0.5
+      },
+      "full_text_graph": {
+        "hits": [
+          "c18"
+        ],
+        "ms": 8.2,
+        "graph": "NO_CANDIDATES",
+        "recall_at_8": 0.5
+      },
+      "hybrid_graph": {
+        "hits": [
+          "c18",
+          "c08",
+          "c20",
+          "c14",
+          "c04",
+          "c06",
+          "c22",
+          "c24"
+        ],
+        "ms": 16.5,
+        "graph": "NO_CANDIDATES",
+        "recall_at_8": 0.5
+      },
+      "hybrid_graph_oracle": {
+        "hits": [
+          "c03",
+          "c18",
+          "c05",
+          "c08",
+          "c07",
+          "c20",
+          "c13",
+          "c14"
+        ],
+        "recall_at_8": 0.5
+      }
+    },
+    {
+      "id": "q19",
+      "language": "en",
+      "relevant": [
+        "c19",
+        "c20"
+      ],
+      "full_text": {
+        "hits": [
+          "c19"
+        ],
+        "ms": 4.0,
+        "graph": null,
+        "recall_at_8": 0.5
+      },
+      "hybrid": {
+        "hits": [
+          "c19",
+          "c09",
+          "c15",
+          "c03",
+          "c21",
+          "c11",
+          "c01",
+          "c23"
+        ],
+        "ms": 10.6,
+        "graph": null,
+        "recall_at_8": 0.5
+      },
+      "full_text_graph": {
+        "hits": [
+          "c19"
+        ],
+        "ms": 7.2,
+        "graph": "NO_CANDIDATES",
+        "recall_at_8": 0.5
+      },
+      "hybrid_graph": {
+        "hits": [
+          "c19",
+          "c09",
+          "c15",
+          "c03",
+          "c21",
+          "c11",
+          "c01",
+          "c23"
+        ],
+        "ms": 16.3,
+        "graph": "NO_CANDIDATES",
+        "recall_at_8": 0.5
+      },
+      "hybrid_graph_oracle": {
+        "hits": [
+          "c02",
+          "c19",
+          "c04",
+          "c09",
+          "c10",
+          "c15",
+          "c03",
+          "c12"
+        ],
+        "recall_at_8": 0.5
+      }
+    },
+    {
+      "id": "q20",
+      "language": "bn",
+      "relevant": [
+        "c19",
+        "c20"
+      ],
+      "full_text": {
+        "hits": [],
+        "ms": 4.9,
+        "graph": null,
+        "recall_at_8": 0.0
+      },
+      "hybrid": {
+        "hits": [
+          "c06",
+          "c20",
+          "c24",
+          "c10",
+          "c02",
+          "c08",
+          "c04",
+          "c14"
+        ],
+        "ms": 10.7,
+        "graph": null,
+        "recall_at_8": 0.5
+      },
+      "full_text_graph": {
+        "hits": [],
+        "ms": 3.3,
+        "graph": "NO_CANDIDATES",
+        "recall_at_8": 0.0
+      },
+      "hybrid_graph": {
+        "hits": [
+          "c06",
+          "c20",
+          "c24",
+          "c10",
+          "c02",
+          "c08",
+          "c04",
+          "c14"
+        ],
+        "ms": 14.6,
+        "graph": "NO_CANDIDATES",
+        "recall_at_8": 0.5
+      },
+      "hybrid_graph_oracle": {
+        "hits": [
+          "c01",
+          "c06",
+          "c03",
+          "c20",
+          "c05",
+          "c24",
+          "c07",
+          "c10"
+        ],
+        "recall_at_8": 0.5
+      }
+    }
+  ]
+}
