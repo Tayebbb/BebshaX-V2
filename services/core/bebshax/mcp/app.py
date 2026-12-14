@@ -15,6 +15,7 @@ import os
 from mcp.server.mcpserver import MCPServer
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from bebshax.domain.projection.stores import graph_from_env, lakehouse_from_env
 from bebshax.api.auth.verifier import FirebaseTokenVerifier
 from bebshax.data.database import create_engine
 from bebshax.domain.sources.search import PostgresEvidenceSearch
@@ -24,29 +25,6 @@ from .server import Backend, build_server, http_asgi
 
 LOCAL_HOSTS = ["127.0.0.1", "127.0.0.1:*", "localhost", "localhost:*"]
 log = logging.getLogger("bebshax.mcp")
-
-
-def graph_from_env():
-    if not os.environ.get("NEO4J_URI", "").strip():
-        return None
-    try:
-        from bebshax.graph.store import GraphStore
-        return GraphStore.from_env()
-    except Exception:   # missing driver or credentials: Genome tools report "unavailable"
-        log.warning("Customer Genome graph disabled: NEO4J_* settings are incomplete", exc_info=True)
-        return None
-
-
-def lakehouse_from_env():
-    root = os.environ.get("BEBSHAX_LAKEHOUSE_ROOT", "").strip()
-    if not root:
-        return None
-    try:
-        from bebshax.lakehouse.store import Lakehouse
-        return Lakehouse(root)
-    except ImportError:   # deltalake/duckdb not installed: analytics tools report "unavailable"
-        log.warning("Research lakehouse disabled: its libraries are not installed", exc_info=True)
-        return None
 
 
 def default_backend(*, stdio_token: str | None = None) -> Backend:

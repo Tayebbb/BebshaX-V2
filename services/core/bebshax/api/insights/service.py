@@ -7,10 +7,10 @@ reports its projection state, the snapshot pages answer 503.
 from __future__ import annotations
 
 import logging
-import os
 
 from fastapi import Request
 
+from bebshax.domain.projection.stores import graph_from_env, lakehouse_from_env
 from bebshax.errors import ApiError
 
 log = logging.getLogger("bebshax.api.insights")
@@ -18,40 +18,17 @@ SYNTHETIC_LABELS = {"Persona", "Response", "Scenario", "Segment"}
 _UNSET = object()
 
 
-def _graph_from_env():
-    if not os.environ.get("NEO4J_URI", "").strip():
-        return None
-    try:
-        from bebshax.graph.store import GraphStore
-        return GraphStore.from_env()
-    except Exception:
-        log.warning("Customer Genome graph disabled: NEO4J_* settings are incomplete", exc_info=True)
-        return None
-
-
-def _lakehouse_from_env():
-    root = os.environ.get("BEBSHAX_LAKEHOUSE_ROOT", "").strip()
-    if not root:
-        return None
-    try:
-        from bebshax.lakehouse.store import Lakehouse
-        return Lakehouse(root)
-    except ImportError:
-        log.warning("Research lakehouse disabled: its libraries are not installed", exc_info=True)
-        return None
-
-
 def graph(request: Request):
     state = request.app.state
     if getattr(state, "insights_graph", _UNSET) is _UNSET:
-        state.insights_graph = _graph_from_env()
+        state.insights_graph = graph_from_env()
     return state.insights_graph
 
 
 def lakehouse(request: Request):
     state = request.app.state
     if getattr(state, "insights_lakehouse", _UNSET) is _UNSET:
-        state.insights_lakehouse = _lakehouse_from_env()
+        state.insights_lakehouse = lakehouse_from_env()
     return state.insights_lakehouse
 
 

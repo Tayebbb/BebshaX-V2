@@ -9,6 +9,7 @@ from typing import Any, Awaitable, Callable
 from langgraph.checkpoint.memory import InMemorySaver
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from bebshax.domain.projection import PROJECTION_JOB_KIND, run_projection_job
 from bebshax.agents.ports import FakePublishGate, MemoryStore
 from bebshax.agents.runner import ResearchRunner
 from bebshax.agents.runtime import Deps
@@ -193,6 +194,7 @@ def default_handlers(
         handlers[PLAN_JOB_KIND] = partial(run_plan_job, session_factory=session_factory, dsn=dsn, queue=queue)
         handlers[EXECUTE_JOB_KIND] = partial(run_execute_job, session_factory=session_factory, dsn=dsn, queue=queue)
         handlers[REPLAY_JOB_KIND] = partial(run_replay_job, session_factory=session_factory, queue=queue)
+        handlers[PROJECTION_JOB_KIND] = partial(run_projection_job, session_factory=session_factory)
         if queue is not None:
             handlers[SOURCE_EMBED_JOB_KIND] = partial(
                 _embed_source_job,
