@@ -1,7 +1,7 @@
 """Interview drift and contradiction detection (AI-10, 08 §3: recall ≥ 0.8, false-positive rate ≤ 0.2).
 
 A stated fact drifts when it disagrees with the identity card (card fields and the persona's own survey
-answers) or with a fact stated earlier in the same interview:
+answers), or, for facts the card does not hold, with a fact stated earlier in the same interview:
 - Likert: a difference of 2 or more points (1 point is ordinary rewording noise);
 - choice and card fields: any different value (case and surrounding space ignored);
 - age: any different number.
@@ -32,11 +32,13 @@ def check(card_facts: dict, earlier: dict, stated: list[dict]) -> tuple[list[dic
     findings, unverifiable = [], []
     for f in stated:
         about, value = f["about"], f["value"]
-        if about in card_facts and _disagree(about, card_facts[about], value):
-            findings.append({"about": about, "stated": value, "expected": card_facts[about], "source": "CARD"})
-        elif about in earlier and _disagree(about, earlier[about], value):
-            findings.append({"about": about, "stated": value, "expected": earlier[about], "source": "EARLIER_TURN"})
-        elif about not in card_facts and about not in earlier:
+        if about in card_facts:   # the card is the truth: returning to it after a slip is not drift
+            if _disagree(about, card_facts[about], value):
+                findings.append({"about": about, "stated": value, "expected": card_facts[about], "source": "CARD"})
+        elif about in earlier:
+            if _disagree(about, earlier[about], value):
+                findings.append({"about": about, "stated": value, "expected": earlier[about], "source": "EARLIER_TURN"})
+        else:
             unverifiable.append(about)
     return findings, unverifiable
 

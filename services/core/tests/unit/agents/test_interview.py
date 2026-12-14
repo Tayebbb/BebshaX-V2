@@ -40,6 +40,11 @@ def test_contradicting_an_earlier_turn_is_drift():
     assert found == [{"about": "q9@scn_Q", "stated": 4, "expected": 1, "source": "EARLIER_TURN"}]
 
 
+def test_returning_to_the_card_after_a_slip_is_not_drift():
+    found, _ = drift.check({"q2@scn_B": "Daily"}, {"q2@scn_B": "Weekly"}, [{"about": "q2@scn_B", "value": "Daily"}])
+    assert found == []
+
+
 def test_memory_prefers_relevant_and_fact_bearing_turns():
     m = Memory()
     m.add(Turn(1, "price of the monthly plan", "too high for me", [{"about": "q1@scn_A", "value": 2}]))
