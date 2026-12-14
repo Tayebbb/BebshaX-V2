@@ -21,7 +21,7 @@ from bebshax.jobs.worker import JobWorker
 from bebshax.llm import Gateway, GatewayConfig, Mode, Tier
 from bebshax.llm.types import EmbedResult
 from bebshax.tools.registry import Scope
-from evals.be06.recall import evaluate, load_dataset
+from evidence_recall import evaluate, load_dataset
 from test_demo_workspace_and_access import _test_app
 from test_evidence_search import _auth, _ingest, _start_run, _upload
 from test_run_lifecycle import _study

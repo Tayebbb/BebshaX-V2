@@ -10,7 +10,7 @@ from bebshax.domain.sources.embedding import EMBEDDING_SPACE
 from bebshax.domain.sources.search import PostgresEvidenceSearch
 from bebshax.llm import Budget, Mode, RunContext
 
-_DIRECTORY = Path(__file__).resolve().parent
+_DIRECTORY = Path(__file__).resolve().parents[4] / "evals" / "be06"
 _K = 8
 
 

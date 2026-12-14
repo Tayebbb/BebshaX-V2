@@ -11,7 +11,7 @@ Recall@8 is the number of distinct relevant judgments found in the first eight r
 Install the Core development dependencies and use a PostgreSQL 16 server with pgvector, such as the `postgres` service from [compose.yaml](../../compose.yaml). Supply a `DATABASE_URL` ending in a database name of the form `*_test`. The role needs permission to create and drop a temporary database and activate the database extensions in the application migrations. From the repository root, with the application's Python environment active, run:
 
 ```sh
-PYTHONPATH=services/core:. python -m pytest -q -s \
+PYTHONPATH=services/core python -m pytest -q -s \
   services/core/tests/integration/test_evidence_recall.py::test_measures_both_postgres_rankings_at_eight
 ```
 
@@ -26,7 +26,7 @@ BE06_EVAL_LIVE=1 \
 BE06_VERIFIED_ROUTE_REFERENCE='<recorded verification reference>' \
 EVIDENCE_EMBEDDINGS_ENABLED=true \
 BEBSHAX_GEMINI_EMBED_MODEL=gemini-embedding-2 \
-PYTHONPATH=services/core:. python -m pytest -q -s \
+PYTHONPATH=services/core python -m pytest -q -s \
   services/core/tests/integration/test_evidence_recall.py::test_verified_live_recall_gate
 ```
 
