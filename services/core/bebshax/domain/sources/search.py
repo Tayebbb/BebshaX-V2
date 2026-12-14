@@ -129,3 +129,31 @@ class PostgresEvidenceSearch:
             if self._on_ranking is not None:
                 self._on_ranking("full_text")
             return {"hits": [dict(hit) for hit in result.mappings()]}
+
+    async def resolve(self, scope: Scope, chunk_ids: list[str]) -> dict[str, dict]:
+        """Authoritative text for chunk ids, under the same eligibility as search (graph candidates, AX-BE-03)."""
+        if not chunk_ids:
+            return {}
+        statement = _eligible({}, scope).where(SourceChunk.id.in_(chunk_ids))
+        try:
+            async with self._sessions() as session:
+                rows = (await session.execute(statement)).mappings().all()
+        except SQLAlchemyError:
+            raise RuntimeError("Could not resolve Source evidence.") from None
+        return {row["chunk_id"]: dict(row) for row in rows}
+
+
+def graph_assisted(search: PostgresEvidenceSearch, graph):
+    """Wrap Postgres search with graph-assisted retrieval (AX-AI-02). `graph` None keeps the baseline."""
+    from bebshax.graph.retrieval import GraphAssistedSearch
+
+    last = {"method": "LEXICAL"}
+    prior = search._on_ranking
+
+    def note(kind: str) -> None:
+        last["method"] = "HYBRID" if kind == "hybrid" else "LEXICAL"
+        if prior is not None:
+            prior(kind)
+
+    search._on_ranking = note
+    return GraphAssistedSearch(base=search, resolve=search.resolve, graph=graph, base_method=lambda: last["method"])
