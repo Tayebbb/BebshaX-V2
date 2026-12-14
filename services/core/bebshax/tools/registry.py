@@ -82,6 +82,8 @@ NODE_TOOLS: dict[str, frozenset[str]] = {
     "stats": frozenset({"compute_stats"}),
     "robustness": frozenset({"compute_stats", "compute_robustness"}),
     "critic": frozenset({"resolve_citation", "search_evidence"}),
+    # The read-only MCP server (AI-13, ADR-007): external agents get search and persona preview only.
+    "mcp": frozenset({"search_evidence", "select_personas"}),
 }
 
 
