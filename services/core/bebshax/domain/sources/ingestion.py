@@ -14,11 +14,11 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from bebshax.data.models.sources import Source, SourceChunk, SourceStagedUpload
 
-from .extraction import ExtractionError, TextChunk, chunk_text, extract_text
+from .extraction import PDF_MEDIA_TYPE, ExtractionError, TextChunk, chunk_text, extract_text
 from .fetch import FetchBlocked, FetchError, FetchedSource, fetch_source
 from .policy import SOURCE_RETENTION
 
-_URL_MEDIA_TYPES = frozenset({"text/html", "text/plain", "text/markdown"})
+_URL_MEDIA_TYPES = frozenset({"text/html", "text/plain", "text/markdown", PDF_MEDIA_TYPE})
 _DUPLICATE_CONTENT = "A Source with identical content already exists in this Study."
 logger = logging.getLogger(__name__)
 
@@ -66,11 +66,14 @@ async def ingest_source(
                 )
             else:
                 extension = PurePosixPath(payload.get("filename") or "").suffix.lower()
-                if kind != "FILE" or extension not in {".txt", ".md"}:
+                if kind != "FILE" or extension not in {".txt", ".md", ".pdf"}:
                     raise ExtractionError("Source type is unsupported.")
                 if content is None:
                     raise ExtractionError("Source upload is unavailable.")
-                chunks = await asyncio.to_thread(lambda: list(chunk_text(extract_text(content))))
+                media_type = PDF_MEDIA_TYPE if extension == ".pdf" else "text/plain"
+                chunks = await asyncio.to_thread(
+                    lambda: list(chunk_text(extract_text(content, media_type=media_type))),
+                )
         except (ExtractionError, FetchError) as exc:
             error_message = str(exc)
             if isinstance(exc, FetchBlocked):
