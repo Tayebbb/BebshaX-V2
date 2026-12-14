@@ -10,15 +10,15 @@ Started 14 Dec 2026 (T+0 = this commit). Audited against `origin/main` at `07fe1
 |---|---:|
 | Total tasks (09 roadmap incl. stretch + 10 extension, de-duplicated) | 93 |
 | Formally accepted (reviewer sign-off recorded) | 0 |
-| Implemented, awaiting review or validation | 29 |
-| Standalone LIVE-tested (agents) | 8 |
+| Implemented, awaiting review or validation | 30 |
+| Standalone LIVE-tested (agents) | 9 |
 | Production-integrated (runs in the product worker with real services) | 0 |
 | Deployed (staging, FAKE/health only) | 1 |
 | Partially implemented | 24 |
-| Not started | 40 |
+| Not started | 39 |
 | Blocked by an unbuilt dependency (of the unfinished) | 24 |
 | Need human work (reviews, video, conversations, organizer contact) | 7 |
-| Estimated remaining engineering + human hours | 230 h |
+| Estimated remaining engineering + human hours | 222 h |
 
 Implementation is not acceptance. **No task is formally accepted:** no reviewer sign-off is recorded anywhere. **No task is production-integrated:** the Run worker (`jobs/run_common.py`) still builds FAKE tools, so every LIVE agent result is standalone.
 
@@ -70,7 +70,7 @@ Reconciliation notes:
 | AI-07 | Critic / verifier | Samprity | Samprity | Implemented | Standalone LIVE-tested | AI-05, AI-06, ML-04 | Real resolve_citation + ML-04; κ | 1 | P0 | T+12 |
 | AI-08 | Synthesizer + PublishGate | Samprity | Samprity | Implemented | Standalone LIVE-tested | AI-07, BE-07 | Wire real PublishGate; LIVE run in product | 1 | P0 | T+14 |
 | AI-09 | Robustness sweep | Samprity | Samprity | Implemented | Standalone LIVE-tested | AI-06, ML-05 | Re-run on ML-05 | 0.5 | P1 | T+15 |
-| AI-10 | Interview node (identity, memory, drift) | Samprity | Samprity | Not started | None | AI-06 | Node + drift detector; 20 scripted interviews recall/FPR | 8 | P1 | T+12 |
+| AI-10 | Interview node (identity, memory, drift) | Samprity | Samprity | Implemented | Standalone LIVE-tested | AI-06 | Done: recall 10/10, FPR 0/10 scripted; LIVE 6 interviews. Needs BE-08 API + FE-09; human transcript review | 1 | P1 | T+12 |
 | AI-11 | Bounded replan | Samprity | Samprity | Implemented | Standalone LIVE-tested | AI-07 | Sazid review | 0 | P1 | T+15 |
 | AI-12 | Web search → stored sources | Samprity | Samprity | Not started | None | BE-06, C-00 (provider+key) | Search provider adapter via the SSRF fetcher; URL+retrieval time | 5 | P1 | T+16 |
 | AI-13 | Read-only MCP server | Samprity | Samprity | Implemented | Standalone LIVE-tested | AI-08, BE-02 | Mount /mcp in API; deploy | 1 | P1 | T+14 |
@@ -251,6 +251,7 @@ Newest first. Each entry: what changed, rung reached, commit, evidence.
 
 | Time | Task | Change | Rung | Commit | Evidence |
 |---|---|---|---|---|---|
+| T+4 | AI-10 | Interview session (identity card + survey facts, memory 0.6·cos + 0.25·recency + 0.15·importance, 4-turn limit, untrusted question, SYNTHETIC label) and drift detector. Scripted: recall 10/10, FPR 0/10. LIVE (gpt-4o-mini, 6 interviews, 141 checkable facts): 1 flagged, a real slip. The LIVE run also exposed a detector bug (returning to the card value was flagged), fixed in `cb327d8` | Standalone LIVE | `287028f`–`cb327d8` | `evals/reports/2026-12-14-cb327d8-ai10-FAKE.md`, `evals/reports/2026-12-14-cb327d8-ai10-LIVE.md` |
 | T+3 | AX-BE-04 | Delta Bronze/Silver/Gold + DuckDB reads; MERGE dedupe; pinned snapshots; scoped reads; purge with re-pinning. 3 acceptance tests on real FAKE runs. Neo4j still blocked: no Docker or Java on this machine | Unit (local Delta) | `ed8f0e9`–`6323034` | `tests/unit/lakehouse/` |
 | T+2 | ML-04, ML-05 | Seeded percentile bootstrap, paired deltas, DIST, normalised-entropy diversity; robustness verdicts. A row-order bug found and fixed before commit. 10/10 planted cases; full FAKE workflow publishes on them | Unit | `a5a4a8c`, `2263a92`, `3814aae` | `tests/unit/ml/`, `tests/unit/agents/test_real_stats.py` |
 | T+1 | AI-04 | Classifier on REASONING tier only. LIVE mixed route: 27/27 policy + 11/11 plans PASS; G8 + G8-bn PUBLISHED PASS | LIVE (standalone) | `86d850b`, `a261617` | `evals/reports/2026-12-14-86d850b-ai04-live.md`, `evals/reports/2026-12-14-3814aae-ai08-LIVE-focused.md` |
