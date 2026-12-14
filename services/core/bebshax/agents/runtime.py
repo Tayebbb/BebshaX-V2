@@ -65,6 +65,9 @@ class Deps:
     data: DataStore
     gate: PublishGate
     retry_internal_errors: bool = False
+    # EV-03 ablation only ("Full − Critic"): skip the verifier and accept every claim unchecked. Only the
+    # evaluation runner sets this; the product's run worker never does.
+    ablation_no_critic: bool = False
     # Passage text seen by this process, keyed by chunk id. Never stored in run_step or checkpoints.
     passages: dict[str, str] = field(default_factory=dict, repr=False)
 

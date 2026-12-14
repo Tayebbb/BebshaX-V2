@@ -119,6 +119,11 @@ async def critic(state: ResearchState, runtime: Runtime[Deps]) -> dict:
     hyp_ids = {h["id"] for h in state["plan"]["hypotheses"]}
 
     async def run():
+        if d.ablation_no_critic:   # EV-03 "Full − Critic": nothing is checked, nothing is replanned
+            claims = {c["ref"]: {"support": "SUPPORTED", "check": "ABLATED",
+                                 "reason": "Verifier switched off for the EV-03 ablation; not checked."} for c in drafts}
+            return {"critique": {"claims": claims, "contradictions": [], "gaps": [], "unresolved": 0,
+                                 "verifier_ok": True}, "replan": {"queries": [], "skipped": None}}
         await d.emit("tool.called", "critic", {"tool": "resolve_citation", "call_id": "batch",
                                                "args_summary": f"Citations of {len(drafts)} claims."}, f"{key}:rc:called")
         decided, passages, n_cit = await check_citations(d, drafts)
