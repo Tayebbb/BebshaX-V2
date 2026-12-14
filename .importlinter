@@ -74,12 +74,13 @@ source_modules = bebshax.tools
 forbidden_modules = bebshax.api
 
 [importlinter:contract:ml-evidence]
-name = ml, evidence and lakehouse must not import agents or llm (Embedder port instead)
+name = ml, evidence, lakehouse and graph must not import agents or llm (Embedder port instead)
 type = forbidden
 source_modules =
     bebshax.ml
     bebshax.evidence
     bebshax.lakehouse
+    bebshax.graph
 forbidden_modules =
     bebshax.agents
     bebshax.llm
