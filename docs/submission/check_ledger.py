@@ -12,6 +12,11 @@ ROOT = Path(__file__).resolve().parents[2]
 LEDGER = ROOT / "docs" / "submission" / "evidence-ledger.md"
 TICK = re.compile(r"`([^`]+)`")
 SHA = re.compile(r"[0-9a-f]{7,40}")
+# Phrases that must not appear as claims in public-facing pages (ledger "Never claim" list).
+PUBLIC = [ROOT / "docs" / "method-and-results.md", ROOT / "docs" / "submission" / "demo-labels.md"]
+FORBIDDEN = re.compile(r"more diverse panel|improves? retrieval|production[- ]ready|proven demand|real customers say"
+                       r"|validated demand|represents? the (real )?population", re.I)
+NEGATION = re.compile(r"\b(no|not|never|don't|do not)\b", re.I)
 PATHISH = re.compile(r"^[\w./-]+\.(py|md|json|yaml|yml|csv|txt)$")
 
 
@@ -42,6 +47,10 @@ def main() -> int:
                 paths += 1
                 if not (ROOT / tok).exists():
                     problems.append(f"line {n}: missing path {tok}")
+    for page in PUBLIC:
+        for n, line in enumerate(page.read_text(encoding="utf-8").splitlines(), 1):
+            if FORBIDDEN.search(line) and not NEGATION.search(line):
+                problems.append(f"{page.name} line {n}: unsupported claim wording: {FORBIDDEN.search(line).group(0)}")
     for p in problems:
         print(p)
     print(f"checked {paths} paths and {shas} commits: {len(problems)} problem(s)")
