@@ -178,4 +178,3 @@ def test_pdf_upload_and_url_ingestion(
                 assert "secret malformed document" not in caplog.text
 
     asyncio.run(exercise())
-
