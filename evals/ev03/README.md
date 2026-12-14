@@ -43,3 +43,18 @@ Re-run: `python evals/ev03/run_ev03.py --mode LIVE` from `services/core` with th
 - A1 (single agent + tools) and Full − Critic arms.
 - Repeat runs (one seed each here) and real retrieval instead of fixture sources.
 - Reviewer sign-off (Pantha per roadmap).
+
+## A1 and Full − Critic arms (built 15 Dec, FAKE only)
+
+- **A1 single agent** ([a1.py](a1.py)): one model in one tool-calling loop over the same tools (select personas,
+  up to 6 searches, answer the panel itself, compute stats, finish with claims). No Critic, no Guard step, max 10 turns.
+- **Full − Critic**: the full workflow with the eval-only switch `Deps.ablation_no_critic`. The verifier checks
+  nothing and never replans; every claim is marked `ABLATED`. The product's run worker never sets this switch.
+  Unit tests: `services/core/tests/unit/agents/test_ablation_no_critic.py`.
+- Run: `python evals/ev03/run_ev03.py --mode FAKE|LIVE --only G1,...,G8 --arms B0,A1,Full-Critic`.
+- **FAKE smoke run (G1, G4)**: all four arms complete
+  ([report](../reports/2026-12-15-419205d-ev03-B0-A1-Full-Critic-FAKE.json)). FAKE answers are templated, so these
+  numbers only prove the arms run; they are **not results**. In FAKE mode citation validity is the same for Full and
+  Full − Critic (0.75), because the fake publish gate stores every claim either way; only the human fabricated-claim
+  audit can measure what the Critic removes.
+- **Not run LIVE**: 16 runs (A1 and Full − Critic × G1–G8), estimated $10–15, on hold until there is budget.
