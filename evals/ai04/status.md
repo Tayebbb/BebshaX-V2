@@ -22,6 +22,10 @@ BEBSHAX_SECONDARY_REASONING_MODEL=openai/gpt-4o-2024-08-06
 
 Leave the Gemini FAST and REASONING route variables unset for this configuration. The existing gateway will then use the LiteLLM OpenAI route first and have no alternate provider for those tiers. Supply `OPENAI_API_KEY` through the deployment secret store. Keep hard refusals, classifier schema and policy checks, bounded repair, and fail-closed handling on provider or validation failure. Gate any model or provider change against the same LIVE fixtures before enabling it. GPT-4o mini failed boundary checks and Gemini has no acceptance evidence here. This is a proposed configuration and deployment is pending.
 
+## Role-specific classifier routing (proposed)
+
+The AI-08 full run routed the FAST tier to `gpt-4o-mini`, and the policy classifier wrongly refused the allowed G8 tutoring study. The proposal is to move only `policy_classifier` to the REASONING tier, about one call per run. Persona and evidence calls stay on FAST. The proposal is not applied yet. It needs a LIVE re-gate of the 27 policy cases and G8/G8-bn on the mixed route first. Details are in [the evidence summary](../../docs/submission/SUB-01-ai-evidence-summary.md#production-routing-issue-policy-classifier). Until it is applied, use the verified route above for both tiers.
+
 ## Bangla wording
 
 The hard political pattern matches the stem `নির্বাচন`, which can mean election or selection. In the LIVE run, the classifier allowed the adult respondents in Bangla G8. The Planner then rejected two generated plans because they contained the ambiguous stem, and the final repair passed. The regression checks that clear product wording using `বাছাই` passes, and both the ambiguous stem and an explicit election question still trigger the existing safeguard. This preserves the conservative guard and leaves a known false positive on ordinary uses of the ambiguous word.
