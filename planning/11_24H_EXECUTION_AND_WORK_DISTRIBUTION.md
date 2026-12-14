@@ -4,21 +4,42 @@ Started 14 Dec 2026 (T+0 = this commit). Audited against `origin/main` at `07fe1
 
 **Scope rule (14 Dec):** nothing is deferred or optional. The full 09 roadmap, the 09 stretch tasks and every 10 §10 extension task are in scope. Sections A and B are generated from one table so counts stay consistent.
 
+## How to use this file (people and coding agents)
+
+This is the team's single source of truth for who does what. **Every teammate and every coding agent working on BebshaX reads this file before starting and updates it after finishing.**
+
+1. **Pick work from your own section in C** ("Start now" first). To take someone else's task, add a line to G first and tell the owner; never edit a module another person is actively changing.
+2. **Before coding:** `git pull`, read the task's row in B (dependencies, remaining work), and check G for recent changes to the same area.
+3. **Status words in B mean exactly this** (F, definition of done): Not started → Partial → Implemented → Unit/integration-tested → Standalone/LIVE-tested → Production-integrated → Deployed → Human reviewed → Accepted. Only a named reviewer's sign-off makes a task *Accepted*. Never mark more than the evidence shows; fixture or FAKE tests are not production readiness.
+4. **After a milestone:** run the relevant tests, commit, push, then (a) update the task's row in B, (b) add a row at the top of G with the commit SHA and the evidence path, (c) fix the counts in A if a status changed.
+5. **Never:** commit `.env` or keys; fabricate human reviews or evaluation numbers; force-push; drop a task from scope (nothing is optional, 14 Dec decision).
+6. **Paid model calls are on hold** (OpenAI credit nearly used up, 14 Dec). Build and test in FAKE mode; list any LIVE run you need in G as "pending, paid" with a cost estimate.
+7. **Local services for extension tests:** Neo4j 5.26 (`NEO4J_URI`, tests skip without it) and a Postgres `*_test` database (`DATABASE_URL`). See `docs/` and the test docstrings.
+
+### Next actions by person (updated 14 Dec, after T+7)
+
+| Person | Do next (in order) | Waiting on |
+|---|---|---|
+| Samprity | Graph/lakehouse API handlers + projection job (AX-BE-04/AX-INF-02 seam, ~4–6 h, free); EV-03 A1 + Full−Critic built in FAKE (~3 h); EV-02 + EV-03 human sheets; SUB-02 video | Pantha OK for handlers in `api/`; LIVE budget for EV-03 runs |
+| Pantha | BE-07 PublishGate (unblocks graph projection, FE-06, replay); ML-01 → ML-02 persona pack + selector; mount `/mcp` in the API; review AI-04–AI-09, ML-04/05 | — |
+| Sazid | Switch run worker to real tools (`PostgresEvidenceSearch` + `graph_assisted`, `PanelStatsTools`); Neo4j + Delta on staging behind flags (AX-INF-01); outbox consumer (AX-INF-02); drop "more diverse panel" from the dossier (EV-03) | BE-07 for real publishing |
+| Tayeb | Merge `tayeb/frontend` to main; real API for auth/studies/runs/SSE; AX-FE-01/02 against the new Insights contract paths; remove any "more diverse panel" copy | BE-07 for the brief view |
+
 ## A. Executive progress summary
 
 | Measure | Count |
 |---|---:|
 | Total tasks (09 roadmap incl. stretch + 10 extension, de-duplicated) | 93 |
 | Formally accepted (reviewer sign-off recorded) | 0 |
-| Implemented, awaiting review or validation | 30 |
+| Implemented, awaiting review or validation | 36 |
 | Standalone LIVE-tested (agents) | 9 |
 | Production-integrated (runs in the product worker with real services) | 0 |
 | Deployed (staging, FAKE/health only) | 1 |
-| Partially implemented | 26 |
-| Not started | 37 |
+| Partially implemented | 28 |
+| Not started | 29 |
 | Blocked by an unbuilt dependency (of the unfinished) | 24 |
 | Need human work (reviews, video, conversations, organizer contact) | 7 |
-| Estimated remaining engineering + human hours | 218 h |
+| Estimated remaining engineering + human hours | ~196 h |
 
 Implementation is not acceptance. **No task is formally accepted:** no reviewer sign-off is recorded anywhere. **No task is production-integrated:** the Run worker (`jobs/run_common.py`) still builds FAKE tools, so every LIVE agent result is standalone.
 
@@ -60,7 +81,7 @@ Reconciliation notes:
 | ML-03 | Selector eval (120 items, κ, nDCG@10) | Pantha | Pantha (+Samprity labels) | Not started | Needs human work | ML-02, ML-06 | Relevance set + double labels | 8 | P0 | T+18 |
 | ML-04 | Deterministic statistics | Pantha | Samprity | Implemented | Unit/integration-tested | C-02 | Implemented a5a4a8c; worker registry swap (with Sazid); Pantha review | 1 | P0 | T+10 |
 | ML-05 | Robustness scoring | Pantha | Samprity | Implemented | Unit/integration-tested | ML-04 | Implemented 2263a92, 10/10 planted cases; AI-09 LIVE re-run on it; review | 1 | P1 | T+13 |
-| ML-07 | Retrieval eval (40 queries) | Pantha | Samprity | Not started | None | BE-06 | Paired bootstrap recall@8 report | 4 | P1 | T+18 |
+| ML-07 | Retrieval eval (40 queries) | Pantha | Samprity | Partial | Controlled run | BE-06 | ca44b88: FTS 0.25, hybrid 0.50 (controlled embeddings), graph +0.00 on BE-06 20 queries. Still: 20 human labels over G1–G8, contextual-headers arm (not built), LIVE embeddings (paid, on hold) | 3 | P1 | T+18 |
 | AI-01 | LangGraph spike | Samprity | Samprity | Implemented | Awaiting review | C-00 | Sazid sign-off on memo | 0 | P0 | T+4 |
 | AI-02 | Model gateway | Samprity | Samprity | Implemented | Unit/integration-tested | AI-01 | Pantha sign-off | 0 | P0 | T+4 |
 | AI-03 | Walking skeleton in worker | Samprity | Samprity | Implemented | Unit/integration-tested | AI-01, AI-02, C-02, BE-01 | FAKE run PUBLISHED on staging (needs INF-06 + BE-07) | 1 | P0 | T+12 |
@@ -89,7 +110,7 @@ Reconciliation notes:
 | FE-13 | Frontend cleanup/perf | Tayeb | Tayeb | Partial | Unit/integration-tested | FE-07, FE-11 | Before/after metrics on main | 2 | P1 | T+20 |
 | EV-01 | Eval harness in CI | Sazid | Sazid | Partial | Unit/integration-tested | INF-08 | evals.yml exists; CI-generated report with SHA | 1 | P0 | T+16 |
 | EV-02 | AI evals (08 §3) | Samprity | Samprity | Partial | Needs human work | EV-01, AI-08 | Judge for persona fidelity, consistency, planted sensitivity, re-run variance; human sheets | 6 | P0 | T+18 |
-| EV-03 | Ablation B0 / A1 / Full / Full−Critic | Samprity | Samprity | Not started | Needs human work | EV-02 | B0 + A1 arms, automated metrics, paired CIs; human fabricated-claim audit | 5 | P1 | T+18 |
+| EV-03 | Ablation B0 / A1 / Full / Full−Critic | Samprity | Samprity | Partial | LIVE (automated metrics) | EV-02 | 08411e1: B0 vs Full on G1–G8; diversity −0.36 (CI excl. 0) → diversity claim dropped. Still: human fabricated-claim audit, A1 + Full−Critic arms (FAKE build free; LIVE runs paid, on hold) | 3 | P1 | T+18 |
 | EV-04 | Edge cases E1–E18 in CI | Sazid | Sazid | Partial | Unit/integration-tested | BE-07, AI-08 | e2e/edge exists; needs BE-07 | 2 | P0 | T+18 |
 | EV-05 | Load/latency | Sazid | Sazid | Partial | None | INF-06, AI-08 | Run on staging, record cost per run | 2 | P0 | T+19 |
 | EV-06 | Chaos / no duplicate model_call | Sazid | Sazid | Partial | Unit/integration-tested | AI-02, INF-05, INF-06 | Run on staging | 1 | P0 | T+19 |
@@ -101,16 +122,16 @@ Reconciliation notes:
 | SUB-02 | Submission video | Samprity | Samprity (human) | Not started | Needs human work | C-02, FE-01 | Record ≤ 3:01; Sazid sign-off | 3 | P0 | T+0 (14 Dec 23:59) |
 | BIZ-01 | Founder conversations | Tayeb | Tayeb (human) | Not started | Needs human work | C-00 | 3–5 real conversations, dated log | 4 | P0 | T+24 |
 | AX-INF-00 | Organizer scoring/eligibility confirmation | Sazid / Samprity | Samprity (human contact) | Not started | Needs human work | C-00 | Ask organizers; record dated answer | 1 | P1 | T+2 |
-| AX-BE-01 | Extension contracts: DTOs, outbox, projection status | Tayeb | Samprity | Not started | None | C-01, BE-01 | OpenAPI paths + projection_outbox migration | 3 | P1 | T+5 |
-| AX-AI-01 | Event/tool schema extensions | Pantha | Samprity | Not started | None | C-02, AX-BE-01 | Projection events + graph/analytics tool schemas | 2 | P1 | T+5 |
+| AX-BE-01 | Extension contracts: DTOs, outbox, projection status | Tayeb | Samprity | Implemented | Unit/integration-tested | C-01, BE-01 | Done 2a503f5–ab32502 (OpenAPI paths, projection.status event, outbox migration 0010). Needs API handlers (Pantha/Samprity) + review | 0 | P1 | T+5 |
+| AX-AI-01 | Event/tool schema extensions | Pantha | Samprity | Implemented | Unit/integration-tested | C-02, AX-BE-01 | Done 03eb701 (retrieval provenance fields, MCP input schemas). Review | 0 | P1 | T+5 |
 | AX-INF-01 | Neo4j + Delta deployment spike | Pantha | Sazid | Partial | Unit/integration-tested | INF-04, INF-06 | Local Neo4j 5.26.19 + Java 21 + local Delta proven; still: compose profile, staging Neo4j (Aura/Render), GCS for Delta, flags in deploy | 3 | P1 | T+6 |
 | AX-BE-02 | Neo4j repository + projections | Samprity | Samprity | Partial | Unit/integration-tested | AX-BE-01, BE-06, BE-07, AX-INF-01 | Repository done + tested on real Neo4j (43fc8e3); needs projection job from Postgres (AX-INF-02), Hypothesis/Theme nodes, real BE-07 claims | 2 | P1 | T+11 |
-| AX-BE-03 | Graph candidate retrieval + RRF + ablation | Samprity | Samprity | Not started | None | AX-BE-02, ML-07 | Bounded traversal, fallback, recall/MRR report | 4 | P1 | T+14 |
-| AX-AI-02 | Graph-assisted search in Evidence Analyst | Pantha | Samprity | Not started | None | AI-05, AX-BE-03 | Same call limits + untrusted handling | 3 | P1 | T+15 |
-| AX-BE-04 | Delta Bronze/Silver/Gold + DuckDB reads | Sazid | Samprity | Partial | Unit/integration-tested | AX-BE-01, ML-04, AX-INF-01 | Local Delta + DuckDB done (6323034); GCS storage, API endpoints, projection job | 3 | P1 | T+15 |
+| AX-BE-03 | Graph candidate retrieval + RRF + ablation | Samprity | Samprity | Implemented | Unit/integration-tested | AX-BE-02, ML-07 | Done eae2ac5 on real Postgres+Neo4j; ML-07 shows no recall gain yet (no published claims). Needs projection job + worker wiring | 1 | P1 | T+14 |
+| AX-AI-02 | Graph-assisted search in Evidence Analyst | Pantha | Samprity | Implemented | Unit/integration-tested | AI-05, AX-BE-03 | Done eae2ac5 (`graph_assisted` wrapper, GRAPH/FUSED provenance reaches Evidence Analyst). Worker wiring (Sazid) + review | 1 | P1 | T+15 |
+| AX-BE-04 | Delta Bronze/Silver/Gold + DuckDB reads | Sazid | Samprity | Implemented | Unit-tested (local Delta) | AX-BE-01, ML-04, AX-INF-01 | Done 757d7f5: schema refusal, DuckDB analytics, retention, provenance. Still: API endpoints, projection job, GCS storage | 3 | P1 | T+15 |
 | AX-INF-02 | Projection jobs, telemetry, failure recovery | Pantha | Sazid | Not started | None | INF-05, AX-BE-01/02/04 | Crash/retry idempotent; core run unaffected | 4 | P1 | T+16 |
-| AX-AI-03 | MCP Genome + Analytics tools | Pantha | Samprity | Not started | None | AI-13, AX-BE-02/04 | Real client transcript; foreign IDs rejected | 5 | P1 | T+17 |
-| AX-AI-05 | Verification MCP interface | Pantha | Samprity | Not started | None | AX-AI-03 | Distinct claim-support tool | 2 | P2 | T+18 |
+| AX-AI-03 | MCP Genome + Analytics tools | Pantha | Samprity | Implemented | Unit/integration-tested | AI-13, AX-BE-02/04 | Done 373fe61 (4 read-only MCP tools, stranger → Not found). Still: recorded client transcript; /mcp mount in API | 1 | P1 | T+17 |
+| AX-AI-05 | Verification MCP interface | Pantha | Samprity | Implemented | Unit/integration-tested | AX-AI-03 | Done 373fe61 (`check_claim_support`). Review | 0 | P2 | T+18 |
 | AX-AI-04 | Cross-model robustness comparison | Samprity / Sazid | Samprity | Not started | None | AI-02, AI-09, EV-02 | Second model family; per-provider logs; report | 4 | P2 | T+19 |
 | AX-BE-05 | Extra extraction methods (tables, browser) | Sazid | Sazid | Not started | None | BE-06 | Method fixtures + SSRF regressions | 4 | P2 | T+16 |
 | AX-BE-06 | Simulation quality flags | Pantha / Samprity | Samprity | Not started | None | ML-04, ML-05 | Duplicates, invalid rate, conflicts, homogeneity | 2 | P2 | T+14 |
@@ -135,7 +156,7 @@ Capacity assumption: four people × ~16 focused hours = **~64 person-hours**, pl
 1. **Completed:** C-02, AI-01–AI-09, AI-11, AI-13 (implemented + standalone LIVE where applicable), DM-03, EV-02 automated report, SUB-01 claims review + evidence summary.
 2. **Partial:** EV-02 (human sheets + 4 automated metrics open), AI-05/AI-07/AI-08 integration seams.
 3. **Remaining:** classifier routing (AI-04), ML-04, ML-05, ML-07, BE-07 `resolve_citation`, AI-10, AI-12, EV-03, AX-BE-01, AX-AI-01, AX-BE-02/03/04, AX-AI-02/03/04/05, AX-BE-06, AX-INF-00 (contact), AX-INF-05, AX-AI-06, SUB-02 video, ML-03 labels.
-4. **Start now:** AI-04 routing, ML-04, AI-10, AX-BE-01, AX-AI-01, EV-03 B0 arm, ML-07.
+4. **Start now:** graph/lakehouse API handlers + projection job; EV-03 A1/Full−Critic (FAKE); human eval sheets. *(Done since T+0: AI-04 routing, ML-04, ML-05, AI-10, AX-BE-01/02/03/04, AX-AI-01/02/03/05, ML-07 controlled run, EV-03 B0 vs Full.)*
 5. **Blocked:** AX-BE-02 (needs AX-INF-01 Neo4j), AX-BE-04 (needs AX-INF-01 Delta), AI-12 (needs a search provider + key decision), ML-03 labels (needs ML-02).
 6. **Transferred in:** ML-04, ML-05, ML-07, `resolve_citation` half of BE-07 (from Pantha); AX-BE-01 (from Tayeb); AX-AI-01/02/03/05 (from Pantha); AX-BE-04 (from Sazid); AX-AI-06 (from Sazid).
 7. **Workload:** ~100 h.

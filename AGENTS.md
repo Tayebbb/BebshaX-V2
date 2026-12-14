@@ -16,3 +16,7 @@ Default triage label vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`
 ### Domain docs
 
 Single-context layout (`GLOSSARY.md` and `docs/adr/` at the repo root). See `docs/agents/domain.md`.
+
+## Work distribution and progress
+
+Before starting any task, read [planning/11_24H_EXECUTION_AND_WORK_DISTRIBUTION.md](planning/11_24H_EXECUTION_AND_WORK_DISTRIBUTION.md): it says who owns each task, what is done, what is left and the rules for updating it. After each milestone, update its task row (section B) and add a dated entry with the commit SHA and evidence to its progress log (section G).
