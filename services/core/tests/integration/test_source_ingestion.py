@@ -105,3 +105,38 @@ def test_uploaded_text_reaches_a_terminal_state(
                     assert len(chunk["text"]) <= 4000
 
     asyncio.run(exercise())
+
+
+def test_disabled_intake_does_not_write_to_postgres(baseline_sessions, disposable_database, monkeypatch):
+    monkeypatch.setenv("SOURCE_INGESTION_ENABLED", "false")
+    apply_migrations(disposable_database)
+
+    async def exercise():
+        async with baseline_sessions() as sessions, AsyncConnectionPool(disposable_database) as pool:
+            queue = JobQueue(pool)
+            app = _test_app(sessions)
+            app.state.queue = queue
+            auth = {"Authorization": "Bearer " + _make_token(sub="disabled-owner", email="disabled@example.com")}
+            async with httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app), base_url="http://test", headers=auth,
+            ) as client:
+                workspace = (await client.get("/v1/me")).json()["workspaces"][0]["id"]
+                url = (await _study(client, workspace)) + "/sources"
+
+                responses = [
+                    await client.post(url, files={"file": ("notes.txt", b"Study notes", "text/plain")}),
+                    await client.post(url, json={"kind": "URL", "uri": "https://example.com/notes"}),
+                ]
+                for response in responses:
+                    assert response.status_code == 503, response.text
+                    assert response.json()["error"]["code"] == "UNAVAILABLE"
+
+                async with sessions.begin() as session:
+                    assert await reconcile_pending_source_dispatches(session, queue) == 0
+                with psycopg.connect(disposable_database) as conn:
+                    assert conn.execute("SELECT count(*) FROM source").fetchone() == (0,)
+                    assert conn.execute("SELECT count(*) FROM source_staged_upload").fetchone() == (0,)
+                    assert conn.execute("SELECT count(*) FROM source_ingestion_request").fetchone() == (0,)
+                    assert conn.execute("SELECT count(*) FROM jobs").fetchone() == (0,)
+
+    asyncio.run(exercise())

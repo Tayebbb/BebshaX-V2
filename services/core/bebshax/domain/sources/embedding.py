@@ -49,14 +49,22 @@ class EvidenceEmbeddings:
             texts, context, prompt_id=prompt_id, required_route=EMBEDDING_ROUTE,
             validate=lambda result: _validate(result, len(texts)),
         )
-        return result.vectors
+        return [_normalize(vector) for vector in result.vectors]
+
+
+def _normalize(vector: list[float]) -> list[float]:
+    # Cosine ranks are invariant to scale. Normalize before conversion to pgvector's float32.
+    scale = max(abs(value) for value in vector)
+    scaled = [value / scale for value in vector]
+    norm = math.hypot(*scaled)
+    return [value / norm for value in scaled]
 
 
 def _validate(result: EmbedResult, count: int) -> None:
     if len(result.vectors) != count or any(
         len(vector) != EMBEDDING_DIMENSIONS
-        or not all(math.isfinite(value) and abs(value) <= 3.4028234663852886e38 for value in vector)
-        or not any(abs(value) >= 1e-45 for value in vector)
+        or not all(math.isfinite(value) for value in vector)
+        or not any(vector)
         for vector in result.vectors
     ):
         raise ProviderError(FailureKind.INVALID_OUTPUT, "Evidence embeddings are invalid.")

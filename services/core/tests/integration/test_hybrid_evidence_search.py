@@ -32,15 +32,17 @@ class ControlledEmbeddings:
     def __init__(self):
         self.requests = []
         self.error = False
-        self.bad_output = False
+        self.bad_output = None
 
     async def embed(self, model, texts):
         assert model == "gemini-embedding-2"
         self.requests.append(texts)
         if self.error:
             raise ProviderError(FailureKind.AUTH, "private provider diagnostics")
-        if self.bad_output:
+        if self.bad_output == "dimension":
             return EmbedResult([[1.0]], 0)
+        if self.bad_output == "count":
+            return EmbedResult([], 0)
         return EmbedResult([
             [0.0, 1.0] + [0.0] * 766 if text == "picnic receipts" else [1.0, 0.0] + [0.0] * 766
             for text in texts
@@ -99,8 +101,9 @@ def test_registry_falls_back_then_backfills_and_ranks_pinned_chunks(
                 assert await search() == [lexical]
                 assert provider.requests == []
 
+                assert await reconcile_source_embeddings(sessions, enabled=False) == 0
                 assert await reconcile_source_embeddings(sessions, enabled=True) == 3
-                provider.bad_output = True
+                provider.bad_output = "dimension"
                 assert await indexing.run_once()
                 assert await search() == [lexical]
                 assert ["picnic"] not in provider.requests
@@ -108,7 +111,7 @@ def test_registry_falls_back_then_backfills_and_ranks_pinned_chunks(
                     source["status"] == "READY" for source in (await client.get(f"{study}/sources")).json()["items"]
                 )
 
-                provider.bad_output = False
+                provider.bad_output = None
                 assert await indexing.run_once()
                 assert await indexing.run_once()
                 assert await reconcile_source_embeddings(sessions, enabled=True) == 0
@@ -124,15 +127,20 @@ def test_registry_falls_back_then_backfills_and_ranks_pinned_chunks(
                 assert context.budget.used_calls == 3
 
 
+                provider.bad_output = "count"
+                assert await search() == [lexical]
+                assert paths[-1] == "full_text"
+                provider.bad_output = None
                 provider.error = True
                 assert await search() == [lexical]
                 assert paths[-1] == "full_text"
-                assert context.budget.used_calls == 4
+                assert context.budget.used_calls == 5
                 async with sessions() as session:
                     calls = (await session.scalars(select(ModelCall))).all()
                     assert {entry.run_id for entry in calls} == {run}
                     assert [entry.status for entry in calls].count("ok") == 3
-                    failure, = [entry for entry in calls if entry.status == "error"]
-                    assert failure.failure_kind == "AUTH"
+                    assert {entry.failure_kind for entry in calls if entry.status == "error"} == {
+                        "AUTH", "INVALID_OUTPUT",
+                    }
 
     asyncio.run(exercise())
