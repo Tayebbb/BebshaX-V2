@@ -30,6 +30,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "services" / "core"))
 sys.path.insert(0, str(REPO / "evals" / "ai04"))
+sys.path.insert(0, str(REPO / "evals" / "ev03"))
 
 from run_ai04 import GOLDEN, STUDY_KEYS, gateway_for  # noqa: E402
 
@@ -105,21 +106,21 @@ def usage(gw, run_id: str) -> dict:
     return {"calls": len(rs), "tokens": sum(r.tokens_in + r.tokens_out for r in rs)}
 
 
-async def full_arm(gw, mode: Mode, g: dict) -> dict:
-    run_id = f"run_F{g['id']}"
+async def full_arm(gw, mode: Mode, g: dict, *, no_critic: bool = False) -> dict:
+    run_id = f"run_{'N' if no_critic else 'F'}{g['id'].replace('-', '')}"
     store = MemoryStore()
     store.register_run(run_id, mode.value)
     tools = FakeTools(store)
     ctx = RunContext(run_id=run_id, mode=mode, budget=Budget(max_calls=400, max_tokens=2_000_000))
     deps = Deps(run_id=run_id, workspace_id="ws_eval", gateway=gw, llm_ctx=ctx, tools=tools.registry(),
-                store=store, data=store, gate=FakePublishGate())
+                store=store, data=store, gate=FakePublishGate(), ablation_no_critic=no_critic)
     runner = ResearchRunner(deps, InMemorySaver())
     t = perf_counter()
     out = await runner.start({"mode": mode.value, "seed": 42, "lang": g["lang"], "persona_pack": "bn_in_proxy",
                               "study": {k: g[k] for k in STUDY_KEYS}})
     if out.status == "AWAITING_APPROVAL":
         out = await runner.approve()
-    row = {"arm": "Full", "status": out.status, "success": out.status == "PUBLISHED", "degraded": ctx.degraded,
+    row = {"arm": "Full-Critic" if no_critic else "Full", "status": out.status, "success": out.status == "PUBLISHED", "degraded": ctx.degraded,
            "elapsed_s": round(perf_counter() - t, 1), **usage(gw, run_id)}
     state = (await runner.app.aget_state(runner.config)).values
     questions = (state.get("plan") or {}).get("questions") or []
@@ -166,43 +167,99 @@ async def b0_arm(gw, mode: Mode, g: dict, questions: list[dict]) -> dict:
                                       / (PANEL * len(g["scenarios"]))), 4)}
 
 
-def paired(rows: list[dict], key: str) -> dict:
-    d = [r["Full"][key] - r["B0"][key] for r in rows
-         if r["Full"].get(key) is not None and r["B0"].get(key) is not None]
+async def a1_arm(gw, mode: Mode, g: dict, questions: list[dict]) -> dict:
+    from a1 import run_a1
+    run_id = f"run_A{g['id'].replace('-', '')}"
+    store = MemoryStore()
+    store.register_run(run_id, mode.value)
+    tools = FakeTools(store)
+    t = perf_counter()
+    out = await run_a1(gw, mode, g, questions, tools, store, run_id, {k: g[k] for k in STUDY_KEYS})
+    resp = [r for r in out["responses"] if r["valid"]]
+    answers = [(r["scenario_id"], a["question_id"], a.get("likert", a.get("choice"))) for r in resp for a in r["answers"]]
+    claims = [{"type": c["type"], "cites": c["citations"]} for c in out["claims"]]
+    return {"arm": "A1", "success": out["finished"] and bool(resp) and bool(claims), "error": out.get("error"),
+            "turns": out["turns"], "searches": out["searches"], "elapsed_s": round(perf_counter() - t, 1),
+            **usage(gw, run_id), "diversity": diversity(questions, answers), "citation_validity": cite_validity(claims),
+            "claims": len(claims), "valid_responses": len(resp),
+            "completeness": round(min(1.0, len({(r["persona_id"], r["scenario_id"]) for r in resp})
+                                      / (PANEL * len(g["scenarios"]))), 4)}
+
+
+def fake_gateway():
+    """FAKE mode: the usual FakeLLM roles plus deterministic stand-ins for the B0 and A1 prompts."""
+    from a1 import fake_a1
+
+    from bebshax.agents.fake_llm import FakeLLM
+    from bebshax.llm import Gateway, GatewayConfig, Route
+    llm = FakeLLM()
+    provider = llm.provider()
+
+    def fake_b0(req):
+        inp = json.loads(req.messages[0]["content"])
+        qs, scns = inp["questions"], [s["id"] for s in inp["study"]["scenarios"]]
+        def value(q, i):
+            return str(i % 5 + 1) if q["kind"] == "LIKERT5" else (q["options"][i % len(q["options"])]
+                                                                  if q["kind"] == "CHOICE" else f"Answer {i}.")
+        return {"brief": "Fake brief.", "claims": [{"type": "EVIDENCE", "text": "Lunch costs 120-180 taka.",
+                                                     "citations": [inp["sources"][0]["chunk_id"]]}],
+                "responses": [{"persona": i + 1, "scenario_id": s, "answers": [{"question_id": q["id"], "value": value(q, i)}
+                                                                               for q in qs]}
+                              for i in range(PANEL) for s in scns[:1]]}
+    provider.responses.update({"ev03_a1": fake_a1, "ev03_b0": fake_b0})
+    cfg = GatewayConfig()
+    for t in Tier:
+        cfg.routes[(Mode.FAKE, t)] = [Route("fake", f"fake-{t.value}")]
+    return Gateway(config=cfg, providers={"fake": provider})
+
+
+def paired(rows: list[dict], key: str, a: str = "Full", b: str = "B0") -> dict:
+    d = [r[a][key] - r[b][key] for r in rows
+         if a in r and b in r and r[a].get(key) is not None and r[b].get(key) is not None]
     if not d:
         return {"n": 0}
     rng = random.Random(7)
     boots = sorted(mean(rng.choice(d) for _ in d) for _ in range(2000))
     lo, hi = boots[50], boots[1949]
-    return {"n": len(d), "full_minus_b0": round(mean(d), 4), "ci95": [round(lo, 4), round(hi, 4)],
+    return {"n": len(d), "delta": f"{a} - {b}", "value": round(mean(d), 4), "ci95": [round(lo, 4), round(hi, 4)],
             "ci_excludes_0": lo > 0 or hi < 0}
 
 
-async def main_async(mode: Mode, only: list[str]) -> dict:
-    gw = gateway_for(mode)
+async def main_async(mode: Mode, only: list[str], arms: list[str]) -> dict:
+    gw = fake_gateway() if mode is Mode.FAKE else gateway_for(mode)
     rows = []
     for sid in only:
         g = json.loads((GOLDEN / "studies" / f"{sid}.json").read_text(encoding="utf-8"))
-        full, questions = await full_arm(gw, mode, g)
-        b0 = await b0_arm(gw, mode, g, questions)
-        rows.append({"id": sid, "Full": full, "B0": b0})
-        print(sid, json.dumps({"Full": full, "B0": b0}), flush=True)
+        full, questions = await full_arm(gw, mode, g)      # always run: it supplies the approved questions
+        row = {"id": sid, "Full": full}
+        if "B0" in arms:
+            row["B0"] = await b0_arm(gw, mode, g, questions)
+        if "A1" in arms:
+            row["A1"] = await a1_arm(gw, mode, g, questions)
+        if "Full-Critic" in arms:
+            row["Full-Critic"], _ = await full_arm(gw, mode, g, no_critic=True)
+        rows.append(row)
+        print(sid, json.dumps(row), flush=True)
     keys = ("success", "completeness", "citation_validity", "diversity", "elapsed_s", "calls", "tokens")
     for r in rows:
-        for arm in ("Full", "B0"):
+        for arm in [a for a in ("Full", *arms) if a in r]:
             r[arm]["success"] = float(bool(r[arm]["success"]))
-    return {"rows": rows, "paired": {k: paired(rows, k) for k in keys}}
+    others = [a for a in arms if a != "Full"]
+    return {"arms": ["Full", *others], "rows": rows,
+            "paired": {f"Full vs {o}": {k: paired(rows, k, "Full", o) for k in keys} for o in others}}
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--mode", choices=["FAKE", "LIVE"], default="LIVE")
     ap.add_argument("--only", default=",".join(STUDIES))
+    ap.add_argument("--arms", default="B0", help="comparison arms besides Full: B0,A1,Full-Critic")
     a = ap.parse_args()
     mode = Mode(a.mode)
-    res = asyncio.run(main_async(mode, a.only.split(",")))
+    arms = [x for x in a.arms.split(",") if x]
+    res = asyncio.run(main_async(mode, a.only.split(","), arms))
     sha = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=REPO).stdout.strip()
-    out = REPO / "evals" / "reports" / f"{dt.date.today()}-{sha}-ev03-{mode.value}.json"
+    out = REPO / "evals" / "reports" / f"{dt.date.today()}-{sha}-ev03-{'-'.join(arms)}-{mode.value}.json"
     out.write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(res["paired"], indent=2))
     print("wrote", out)
