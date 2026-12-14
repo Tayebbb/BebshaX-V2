@@ -345,7 +345,15 @@ html:has(.study-action-bar) {
    rail, so it spans the full width. */
 @media (min-width: 768px) {
   .next-step-bar--pinned {
-    left: 11rem;
+    --workspace-gutter: max(0px, (100% - 1200px) / 2);
+    left: calc(var(--workspace-gutter) + 11rem);
+    right: var(--workspace-gutter);
+  }
+}
+
+@media (min-width: 1280px) {
+  .next-step-bar--pinned {
+    left: calc(var(--workspace-gutter) + 13rem);
   }
 }
 

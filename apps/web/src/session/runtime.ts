@@ -120,7 +120,8 @@ export async function createRuntime() {
    * for it.
    */
   const warmUp = async () => {
-    if (publicPage) return
+    if (publicPage || identity.credential !== 'signed-in') return
+    const scope = identity.scope
     performance.mark('warm-start')
     await client.prefetch()
     performance.mark('warm-prefetch-done')
@@ -133,9 +134,10 @@ export async function createRuntime() {
      * the component's own fresh window is longer than the time between this
      * and the render, so the component does not ask for it a second time.
      */
-    const warm = async <T,>(key: readonly unknown[], ask: (signal?: AbortSignal) => Promise<T>) => {
+    const warm = async <T,>(key: readonly unknown[], ask: (signal?: AbortSignal) => Promise<T>, mark?: string) => {
       const answer = await ask()
-      queryClient.setQueryData(key as unknown[], answer)
+      if (identity.scope === scope) queryClient.setQueryData(key, answer)
+      if (mark) performance.mark(mark)
       return answer
     }
 
@@ -145,10 +147,10 @@ export async function createRuntime() {
     // anything else, so this request was the first of two in a row on their
     // critical path.
     const session = warm(
-      apiKey(identity.scope, 'auth', 'me'),
+      apiKey(scope, 'auth', 'me'),
       signal => client.api.auth.getMe({}, signal),
+      'warm-session-done',
     )
-    session.then(() => performance.mark('warm-session-done'))
 
     // The brief is asked for as soon as the address is known, so the request
     // travels while the route's chunks are still on the wire. The component
@@ -164,18 +166,18 @@ export async function createRuntime() {
     const briefRunId = runIdFromPath(location.pathname)
     const brief = briefRunId
       ? warm(
-        apiKey(identity.scope, 'runs', briefRunId, 'brief'),
+        apiKey(scope, 'runs', briefRunId, 'brief'),
         signal => client.api.briefs.getBrief({ path: { id: briefRunId } }, signal),
+        'warm-brief-done',
       )
       : undefined
-    brief?.then(() => performance.mark('warm-brief-done'))
     const snapshot = briefRunId
       ? warm(
-        apiKey(identity.scope, 'runs', briefRunId, 'snapshot'),
+        apiKey(scope, 'runs', briefRunId, 'snapshot'),
         signal => client.api.runs.getRun({ path: { id: briefRunId } }, signal),
+        'warm-snapshot-done',
       )
       : undefined
-    snapshot?.then(() => performance.mark('warm-snapshot-done'))
 
     // The brief's own claims are asked for at the same time as the brief.
     //
@@ -208,13 +210,14 @@ export async function createRuntime() {
     const claims = brief
       ? (async () => {
         const answer = await brief
+        if (identity.scope !== scope) return
         const ids = [...new Set([
           ...answer.sections.flatMap(section => section.claim_ids),
           ...answer.contradictions.flatMap(item => [item.claim_a_id, item.claim_b_id]),
           ...answer.validation_plan.map(item => item.claim_id),
         ])]
         await Promise.all(ids.map(id => warm(
-          apiKey(identity.scope, 'claims', id),
+          apiKey(scope, 'claims', id),
           signal => client.api.evidence.getClaim({ path: { id } }, signal),
         )))
         return answer
@@ -237,12 +240,14 @@ export async function createRuntime() {
     const studies = location.pathname === '/studies'
       ? (async () => {
         const me = await session
+        if (identity.scope !== scope) return
         const workspace = me.workspaces.find(item => item.kind === 'PERSONAL') ?? me.workspaces[0]
         if (!workspace) return
         const query = { sort: 'updated_at' as const, limit: RECENT_DECISION_LIMIT }
         const answer = await client.api.studies.listStudies({ path: { ws: workspace.id }, query }, undefined)
+        if (identity.scope !== scope) return
         queryClient.setQueryData(
-          apiKey(identity.scope, 'workspaces', workspace.id, 'studies', 'pages', query),
+          apiKey(scope, 'workspaces', workspace.id, 'studies', 'pages', query),
           { pages: [answer], pageParams: [undefined] },
         )
       })()
@@ -259,7 +264,7 @@ export async function createRuntime() {
     // cache when they have arrived. The paragraph at the top of the brief,
     // which is the largest contentful paint on this route, does not depend on
     // them.
-    await Promise.all([session, brief, snapshot, studies].filter(Boolean))
+    await Promise.allSettled([session, brief, snapshot, studies])
     performance.mark('warm-critical-done')
   }
 

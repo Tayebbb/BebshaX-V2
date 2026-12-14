@@ -78,11 +78,18 @@ async function resolveRoute(pathname: string): Promise<ResolvedRoute[]> {
  * resolved is loaded on demand, so it travels in its own chunk rather than in
  * the entry.
  */
-function runLazy(component: ReactNode | undefined, load: () => Promise<{ Component: () => ReactNode }>) {
-  if (component) return async () => ({ Component: () => component })
-  return load
+function preparedRoute(component: RouteComponent | undefined, load: () => Promise<{ Component: RouteComponent }>) {
+  return component ? { Component: component } : { lazy: load }
 }
 
+const loadStudies = async () => {
+  const { StudiesPage } = await import('./pages/studies')
+  return { Component: () => <ProtectedStudy><StudiesPage /></ProtectedStudy> }
+}
+const loadDecisions = async () => {
+  const { DecisionsPage } = await import('./pages/decisions')
+  return { Component: () => <ProtectedStudy><DecisionsPage /></ProtectedStudy> }
+}
 const loadRunLayout = async () => {
   const { RunRoute } = await import('./pages/run-layout')
   const layout = () => <div className="run-root"><Protected><RunRoute /></Protected></div>
@@ -134,8 +141,8 @@ export async function startRouter(pathname: string) {
         const { ComponentGallery } = await import('./pages/component-gallery')
         return { Component: () => <Protected><ComponentGallery /></Protected> }
       }} />}
-      {studiesRoute && <Route path="/studies" element={studiesRoute()} />}
-      {decisionsRoute && <Route path="/decisions" element={decisionsRoute()} />}
+      <Route path="/studies" {...preparedRoute(studiesRoute, loadStudies)} />
+      <Route path="/decisions" {...preparedRoute(decisionsRoute, loadDecisions)} />
       <Route path="/studies/new" lazy={async () => {
         const { StudyFormPage } = await import('./pages/study-form')
         return { Component: () => <ProtectedStudy><StudyFormPage /></ProtectedStudy> }
@@ -155,12 +162,12 @@ export async function startRouter(pathname: string) {
       */}
       <Route
         path="/runs/:runId"
-        lazy={runLazy(runRoute ? runRoute() : undefined, loadRunLayout)}
+        {...preparedRoute(runRoute, loadRunLayout)}
       >
-        <Route index lazy={runLazy(overviewRoute ? overviewRoute() : undefined, loadRunOverview)} />
-        <Route path="brief" lazy={runLazy(briefRoute ? briefRoute() : undefined, loadRunBrief)} />
-        <Route path="evidence" lazy={runLazy(evidenceRoute ? evidenceRoute() : undefined, loadRunEvidence)} />
-        <Route path="personas/:personaId" lazy={runLazy(personaRoute ? personaRoute() : undefined, loadRunPersona)} />
+        <Route index {...preparedRoute(overviewRoute, loadRunOverview)} />
+        <Route path="brief" {...preparedRoute(briefRoute, loadRunBrief)} />
+        <Route path="evidence" {...preparedRoute(evidenceRoute, loadRunEvidence)} />
+        <Route path="personas/:personaId" {...preparedRoute(personaRoute, loadRunPersona)} />
       </Route>
       <Route path="*" element={<NotFound />} />
     </Route>,

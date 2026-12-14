@@ -1,12 +1,11 @@
-"""Measure LCP under a slow 4G profile.
+"""Measure LCP and initial-load CLS under a slow 4G profile.
 
 The quality bar asks for an LCP under 2.5 seconds on slow 4G. This script
 measures it against a throttled connection and fails when the budget is
 missed, so the claim is enforced rather than asserted.
 
-The profile matches the Lighthouse "Slow 4G" preset: 1.6 Mbps down, 750 Kbps
-up and 150ms round-trip latency, with a 4x multiplier on the resolved
-address to model DNS and connection setup.
+The probe uses 1.6 Mbps download, 750 Kbps upload and 150 ms of CDP network
+latency, with 4× CPU throttling.
 
 The measurement runs against the production build, because the dev server
 serves unbundled modules and would measure the development experience
@@ -76,7 +75,7 @@ ROLE_SEED = (
 
 
 async def measure(context, page, path):
-    """Return the largest contentful paint in milliseconds for one route."""
+    """Return LCP and the largest layout-shift session for one cold load."""
     cdp = await context.new_cdp_session(page)
     await cdp.send("Network.enable")
     # `Network.emulateNetworkConditions` has to be its own call. Passing
@@ -109,11 +108,27 @@ async def measure(context, page, path):
     await page.add_init_script(
         """
         window.__lcp = 0;
+        window.__cls = 0;
         new PerformanceObserver(list => {
           for (const entry of list.getEntries()) {
             window.__lcp = entry.startTime;
           }
         }).observe({ type: 'largest-contentful-paint', buffered: true });
+        let session = 0;
+        let first = -Infinity;
+        let last = -Infinity;
+        new PerformanceObserver(list => {
+          for (const entry of list.getEntries()) {
+            if (entry.hadRecentInput) continue;
+            if (entry.startTime - last >= 1000 || entry.startTime - first >= 5000) {
+              first = entry.startTime;
+              session = 0;
+            }
+            last = entry.startTime;
+            session += entry.value;
+            window.__cls = Math.max(window.__cls, session);
+          }
+        }).observe({ type: 'layout-shift', buffered: true });
         """
     )
     # The `load` event waits for every image and font, which on slow 4G can
@@ -123,7 +138,7 @@ async def measure(context, page, path):
     # LCP keeps updating until the first user interaction, so give the page a
     # moment to settle and to fetch the fonts and images it needs.
     await page.wait_for_timeout(5000)
-    lcp = await page.evaluate("window.__lcp || 0")
+    lcp, cls = await page.evaluate("[window.__lcp, window.__cls]")
     # A page that reports no largest contentful paint at all did not paint
     # anything the browser would count. That is a real failure, not a fast
     # load, so it is reported rather than averaged into the samples.
@@ -138,14 +153,15 @@ async def measure(context, page, path):
     # throttle did not apply and the number cannot be trusted.
     throttled = lcp >= 400
     await cdp.detach()
-    return lcp, throttled
+    return lcp, throttled, cls
 
 
 async def main():
     report = {}
     failures = []
     samples_by_route = {name: [] for name, _ in ROUTES}
-    throttled_by_route = {name: False for name, _ in ROUTES}
+    shifts_by_route = {name: [] for name, _ in ROUTES}
+    throttled_by_route = {name: True for name, _ in ROUTES}
     async with async_playwright() as pw:
         browser = await pw.chromium.launch()
         # The routes are measured in round-robin order rather than one route
@@ -175,7 +191,7 @@ async def main():
                     await context.add_init_script(ROLE_SEED)
                     page = await context.new_page()
                     try:
-                        lcp, run_throttled = await measure(context, page, path)
+                        lcp, run_throttled, cls = await measure(context, page, path)
                         error = None
                     except Exception as failure:  # noqa: BLE001 - report and keep going
                         lcp = 0
@@ -189,13 +205,19 @@ async def main():
                 if not run_throttled and round_index > 0:
                     failures.append(f"{name}: the slow 4G throttle did not apply")
                 if round_index > 0 and lcp > 0:
-                    throttled_by_route[name] = throttled_by_route[name] or run_throttled
+                    throttled_by_route[name] = throttled_by_route[name] and run_throttled
                     samples_by_route[name].append(lcp)
+                    shifts_by_route[name].append(cls)
         for name, _ in ROUTES:
             samples = samples_by_route[name]
-            throttled = throttled_by_route[name]
+            throttled = len(samples) == MEASURE_RUNS and throttled_by_route[name]
+            if not samples:
+                report[name] = {"samples_ms": [], "cls_samples": [], "pass": False}
+                failures.append(f"{name}: no valid samples")
+                continue
             # The median of the runs is the number the budget is judged on.
             ordered = sorted(samples)
+            shifts = shifts_by_route[name]
             lcp = ordered[len(ordered) // 2]
             ok = 0 < lcp < LCP_BUDGET_MS
             if not ok and lcp:
@@ -203,6 +225,8 @@ async def main():
             report[name] = {
                 "lcp_ms": round(lcp),
                 "samples_ms": [round(sample) for sample in samples],
+                "cls_samples": [round(shift, 5) for shift in shifts],
+                "cls_max": round(max(shifts), 5),
                 # The best run is the closest this route gets on a machine
                 # that is not busy. When the median and the best diverge a
                 # lot, the machine was busy during the run and the median is
@@ -215,7 +239,8 @@ async def main():
             print(
                 f"{name:10s} lcp={lcp:7.0f}ms budget={LCP_BUDGET_MS}ms "
                 f"throttled={throttled} {'ok' if ok and throttled else 'FAIL'} "
-                f"samples={[round(sample) for sample in samples]} best={ordered[0]:.0f}ms"
+                f"samples={[round(sample) for sample in samples]} best={ordered[0]:.0f}ms "
+                f"max_cls={max(shifts):.5f}"
             )
         await browser.close()
     REPORT.parent.mkdir(parents=True, exist_ok=True)

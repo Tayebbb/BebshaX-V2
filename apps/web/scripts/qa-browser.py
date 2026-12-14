@@ -193,9 +193,43 @@ async def run(browser, width, state):
         result = await p.evaluate("""async () => {
    const a=await axe.run({runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}})
    return {violations:a.violations.map(rule=>({id:rule.id,nodes:rule.nodes.map(n=>({target:n.target,summary:n.failureSummary}))})),
-       incomplete:a.incomplete.map(rule=>({id:rule.id,total:rule.nodes.length})),
+       incomplete:a.incomplete.map(rule=>({
+         id:rule.id,total:rule.nodes.length,nodes:rule.nodes.map(n=>({target:n.target,summary:n.failureSummary}))
+       })),
        overflow:document.documentElement.scrollWidth-innerWidth}
   }""")
+        # A fixed header or footer can obscure an otherwise readable node at
+        # the starting scroll position. Audit that node again in the reading
+        # area, where a user would scroll to read it.
+        contrast = next((rule for rule in result["incomplete"] if rule["id"] == "color-contrast"), None)
+        if contrast:
+            for finding in contrast["nodes"][:]:
+                if len(finding["target"]) != 1 or not isinstance(finding["target"][0], str):
+                    continue
+                recheck = await p.evaluate("""async selector => {
+                  const node = document.querySelector(selector);
+                  if (!node) return null;
+                  const x = scrollX, y = scrollY;
+                  node.scrollIntoView({block: 'center', inline: 'nearest', behavior: 'instant'});
+                  try {
+                    const audit = await axe.run(node, {runOnly: ['color-contrast']});
+                    return {
+                      passed: audit.passes.some(rule => rule.nodes.some(item => item.target.includes(selector)
+                        || (node === document.querySelector(item.target[0])))),
+                      failures: audit.violations.map(rule => ({id: rule.id, nodes: rule.nodes.map(item =>
+                        ({target: item.target, summary: item.failureSummary}))})),
+                    };
+                  } finally {
+                    scrollTo({left: x, top: y, behavior: 'instant'});
+                  }
+                }""", finding["target"][0])
+                if recheck:
+                    result["violations"].extend(recheck["failures"])
+                    if recheck["passed"]:
+                        contrast["nodes"].remove(finding)
+            contrast["total"] = len(contrast["nodes"])
+            if not contrast["total"]:
+                result["incomplete"].remove(contrast)
         seen = set()
         steps = []
         content = {"label": None, "count": None, "min": None, "ok": True}
@@ -304,6 +338,11 @@ async def keyboard_flows(browser):
         await page.goto(base + path, wait_until="domcontentloaded")
         await ready.wait_for(state="visible")
 
+    # A fresh visitor may follow a saved link directly to a protected route.
+    # The guard must handle that navigation without an unhandled rejection.
+    await goto("/runs/run_DemoEN/brief", page.get_by_text("Sign in to open this workspace."))
+    await expect(page.locator("main h1")).to_have_count(0)
+
     skip = page.get_by_role("link", name="Skip to content")
     await goto("/?role=visitor&state=dark-en", page.locator("#landing-title"))
     await activate(skip)
@@ -312,6 +351,12 @@ async def keyboard_flows(browser):
     # brief, so one activation must land on the brief.
     await activate(page.get_by_role("link", name="Try a sample decision").first)
     await expect(page.locator("main h1")).to_contain_text("Decision brief")
+    await activate(page.get_by_role("link", name="Today", exact=True))
+    await expect(page).to_have_url(f"{base}/studies")
+    await expect(page.locator("main h1")).to_contain_text("Today")
+    await activate(page.get_by_role("link", name="Decisions", exact=True))
+    await expect(page).to_have_url(f"{base}/decisions")
+    await expect(page.locator("main h1")).to_contain_text("Decisions")
 
     # Today no longer carries the decision search box: it shows the Continue
     # card and at most three recent decisions. Search belongs to Decisions.
@@ -435,13 +480,13 @@ async def main():
     async with async_playwright() as p:
         chrome = os.getenv("BEBSHAX_QA_CHROMIUM")
         b = await p.chromium.launch(**({"executable_path": chrome} if chrome else {}))
-        # The final QA matrix covers the three widths the brief asks for, in
-        # both themes and both languages.
-        widths = (390, 768, 1440)
+        # Include the supported range endpoints as well as the usual QA widths.
+        widths = (320, 390, 768, 1440, 1920)
         states = ("dark-en", "light-en", "dark-bn", "light-bn")
-        cases = [(w, t) for w in widths for t in states]
-        nested = await asyncio.gather(*(run(b, w, t) for w, t in cases))
-        rows = [r for group in nested for r in group]
+        rows = []
+        for width in widths:
+            groups = await asyncio.gather(*(run(b, width, state) for state in states))
+            rows.extend(row for group in groups for row in group)
         report.write_text(
             json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8"
         )
@@ -449,6 +494,7 @@ async def main():
             r
             for r in rows
             if r["violations"]
+            or r["incomplete"]
             or r["issues"]
             or r["errors"]
             or r["overflow"] > 0
@@ -456,6 +502,8 @@ async def main():
         ]
         print(f"{len(rows)} audited cases, {len(failed)} with findings")
         for r in failed:
+            if r["incomplete"]:
+                print(f"  axe needs review: {r['route']} {r['width']}px {r['state']} {r['incomplete']}")
             if not r["content"]["ok"]:
                 detail = r["content"].get("counts") or {}
                 markers = ", ".join(

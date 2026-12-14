@@ -1,5 +1,5 @@
 import { AlertCircle, Check, Inbox, ShieldAlert } from 'lucide-react'
-import { Suspense, cloneElement, lazy, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
+import { Suspense, cloneElement, lazy, useEffect, useRef, useState, type MouseEvent, type ReactElement, type ReactNode } from 'react'
 import { asAppError } from '../../api/errors'
 import { useI18n } from '../../hooks'
 import { cn } from '../../lib'
@@ -24,15 +24,13 @@ export function Dialog({
   children: ReactNode
 }) {
   const [open, setOpen] = useState(false)
-  const triggerRef = useRef<HTMLElement | null>(null)
+  const [opener, setOpener] = useState<HTMLElement | null>(null)
   const wasOpen = useRef(false)
   // The trigger keeps its own element type, so it stays a real button with
   // the keyboard behaviour that comes with it.
   const triggerWithHandler = cloneElement(trigger, {
-    ref: (node: HTMLElement | null) => {
-      triggerRef.current = node
-    },
-    onClick: (event: MouseEvent) => {
+    onClick: (event: MouseEvent<HTMLElement>) => {
+      setOpener(event.currentTarget)
       ;(trigger.props as { onClick?: (event: MouseEvent) => void }).onClick?.(event)
       setOpen(true)
     },
@@ -41,9 +39,9 @@ export function Dialog({
   // return the focus to the trigger when it closes. Returning it by hand
   // keeps the keyboard flow the same as any other dialog.
   useEffect(() => {
-    if (wasOpen.current && !open) triggerRef.current?.focus()
+    if (wasOpen.current && !open) opener?.focus()
     wasOpen.current = open
-  }, [open])
+  }, [open, opener])
   return (
     <>
       {triggerWithHandler}

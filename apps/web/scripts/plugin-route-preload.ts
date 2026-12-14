@@ -200,16 +200,10 @@ export function routeModulePreload(): Plugin {
         // arrived, and the adapter needs the schema layer.
         addTo(api, 'src/api/adapters.ts')
         addTo(routeChunk, 'src/pages/route-skeleton.tsx')
-        // The app shell shows the role switcher as soon as it renders, so the
-        // switcher's chunk is needed on every app screen. It was being asked
-        // for only after the entry chunk had been parsed and run, which put
-        // it at the back of the queue: the header was waiting for a control
-        // that the reader sees first.
-        addTo(routeChunk, 'src/components/role-switcher.tsx')
         return [...entryImports, ...api, ...routeChunk]
       }
 
-      const htmlChunk = Object.values(bundle).find(chunk => chunk.type === 'asset' && chunk.fileName.endsWith('.html'))
+      const htmlChunk = bundle['index.html']
       if (!htmlChunk || htmlChunk.type !== 'asset') return
       const rootHtml = String(htmlChunk.source)
 
@@ -314,7 +308,11 @@ export function routeModulePreload(): Plugin {
         const html = withoutBundlerLinks
           .replace('</head>', `${assets}</head>`)
           .replace(/(<script type="module"[^>]*src="\/assets\/[^"]+"><\/script>)/, `$1${links}`)
-        this.emitFile({ type: 'asset', fileName: document.file, source: html })
+        if (document.file === htmlChunk.fileName) {
+          htmlChunk.source = html
+        } else {
+          this.emitFile({ type: 'asset', fileName: document.file, source: html })
+        }
       }
     },
   }

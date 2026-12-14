@@ -61,9 +61,9 @@ export function RunTitle({ surface, action }: { surface: 'overview' | 'brief' | 
       <bdi className="break-all font-mono text-12 text-ink-2">{record.id}</bdi>
     </div>
     <StudyHeader title={t(`research.${surface}`)} description={t(`research.${surface}Help`)} action={action} />
-    <div className="flex flex-wrap justify-between gap-2 text-14 text-ink-2">
-      {study.data && <p lang={study.data.lang} className="break-words">{study.data.title}</p>}
-      <p>{t('research.seed')} <bdi className="font-mono tabular-nums text-ink">{new Intl.NumberFormat(language, { useGrouping: false }).format(record.seed)}</bdi></p>
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 text-14 text-ink-2">
+      {study.data && <p lang={study.data.lang} className="col-start-1 row-start-1 break-words">{study.data.title}</p>}
+      <p className="col-start-2 row-start-1">{t('research.seed')} <bdi className="font-mono tabular-nums text-ink">{new Intl.NumberFormat(language, { useGrouping: false }).format(record.seed)}</bdi></p>
     </div>
   </header>
 }

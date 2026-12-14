@@ -1,4 +1,4 @@
-import { Suspense, lazy, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useI18n, useRole } from '../hooks'
 import { useSession } from '../session/context'
 import { diagnostics } from '../api/diagnostics'
@@ -6,11 +6,7 @@ import { ErrorState } from './core/feedback'
 import { PrototypeDataLabel } from './core/prototype-label'
 import { Button, Chip } from './ui'
 import { useOnline } from '../session/network'
-
-// The role switcher is a demo affordance built on a Radix dropdown, which
-// pulls in a large amount of vendor code. It is loaded only when it is
-// actually shown, so the landing page does not carry it.
-const RoleSwitcher = lazy(() => import('./role-switcher').then(module => ({ default: module.RoleSwitcher })))
+import { RoleSwitcher } from './role-switcher'
 
 export function RequestFailure({ error, retry, retryLabel }: { error: unknown; retry?: () => void; retryLabel?: 'action.retry' | 'action.reconnect' }) {
   return <ErrorState error={error} retry={retry} retryLabel={retryLabel} />
@@ -23,9 +19,7 @@ export function AccountControl({ leaveSignInToGuard = false }: { leaveSignInToGu
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<unknown>()
   if (session.mode === 'mock') {
-    return <Suspense fallback={<span className="inline-block h-11 w-24" aria-hidden="true" />}>
-      <RoleSwitcher />
-    </Suspense>
+    return <RoleSwitcher />
   }
   if (session.status === 'loading') return <span role="status" className="text-12 text-ink-2">{t('auth.loading')}</span>
   const signedOut = session.status === 'signed-out'
