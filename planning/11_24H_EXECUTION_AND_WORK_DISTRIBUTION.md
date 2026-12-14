@@ -14,11 +14,11 @@ Started 14 Dec 2026 (T+0 = this commit). Audited against `origin/main` at `07fe1
 | Standalone LIVE-tested (agents) | 9 |
 | Production-integrated (runs in the product worker with real services) | 0 |
 | Deployed (staging, FAKE/health only) | 1 |
-| Partially implemented | 24 |
-| Not started | 39 |
+| Partially implemented | 26 |
+| Not started | 37 |
 | Blocked by an unbuilt dependency (of the unfinished) | 24 |
 | Need human work (reviews, video, conversations, organizer contact) | 7 |
-| Estimated remaining engineering + human hours | 222 h |
+| Estimated remaining engineering + human hours | 218 h |
 
 Implementation is not acceptance. **No task is formally accepted:** no reviewer sign-off is recorded anywhere. **No task is production-integrated:** the Run worker (`jobs/run_common.py`) still builds FAKE tools, so every LIVE agent result is standalone.
 
@@ -103,8 +103,8 @@ Reconciliation notes:
 | AX-INF-00 | Organizer scoring/eligibility confirmation | Sazid / Samprity | Samprity (human contact) | Not started | Needs human work | C-00 | Ask organizers; record dated answer | 1 | P1 | T+2 |
 | AX-BE-01 | Extension contracts: DTOs, outbox, projection status | Tayeb | Samprity | Not started | None | C-01, BE-01 | OpenAPI paths + projection_outbox migration | 3 | P1 | T+5 |
 | AX-AI-01 | Event/tool schema extensions | Pantha | Samprity | Not started | None | C-02, AX-BE-01 | Projection events + graph/analytics tool schemas | 2 | P1 | T+5 |
-| AX-INF-01 | Neo4j + Delta deployment spike | Pantha | Sazid | Not started | None | INF-04, INF-06 | compose profile, pinned images, flags, staging smoke | 4 | P1 | T+6 |
-| AX-BE-02 | Neo4j repository + projections | Samprity | Samprity | Not started | None | AX-BE-01, BE-06, BE-07, AX-INF-01 | Idempotent projection of sources + published run graph | 6 | P1 | T+11 |
+| AX-INF-01 | Neo4j + Delta deployment spike | Pantha | Sazid | Partial | Unit/integration-tested | INF-04, INF-06 | Local Neo4j 5.26.19 + Java 21 + local Delta proven; still: compose profile, staging Neo4j (Aura/Render), GCS for Delta, flags in deploy | 3 | P1 | T+6 |
+| AX-BE-02 | Neo4j repository + projections | Samprity | Samprity | Partial | Unit/integration-tested | AX-BE-01, BE-06, BE-07, AX-INF-01 | Repository done + tested on real Neo4j (43fc8e3); needs projection job from Postgres (AX-INF-02), Hypothesis/Theme nodes, real BE-07 claims | 2 | P1 | T+11 |
 | AX-BE-03 | Graph candidate retrieval + RRF + ablation | Samprity | Samprity | Not started | None | AX-BE-02, ML-07 | Bounded traversal, fallback, recall/MRR report | 4 | P1 | T+14 |
 | AX-AI-02 | Graph-assisted search in Evidence Analyst | Pantha | Samprity | Not started | None | AI-05, AX-BE-03 | Same call limits + untrusted handling | 3 | P1 | T+15 |
 | AX-BE-04 | Delta Bronze/Silver/Gold + DuckDB reads | Sazid | Samprity | Partial | Unit/integration-tested | AX-BE-01, ML-04, AX-INF-01 | Local Delta + DuckDB done (6323034); GCS storage, API endpoints, projection job | 3 | P1 | T+15 |
@@ -251,6 +251,7 @@ Newest first. Each entry: what changed, rung reached, commit, evidence.
 
 | Time | Task | Change | Rung | Commit | Evidence |
 |---|---|---|---|---|---|
+| T+5 | AX-INF-01 (local), AX-BE-02 | Java 21.0.13.1 (Temurin) and Neo4j Community 5.26.19 installed outside the repo (`E:\bebshaX\tools`), SHA-256 verified, bound to 127.0.0.1, usage reporting off. Graph model + Neo4j repository: composite uniqueness per label, MERGE projection, version reconcile, run/source purge, bounded 2-hop/30-node traversal, NEO4J_URI feature flag. Tested on the real server with an actual FAKE run: idempotent replay, update reconcile, deletes, workspace isolation, evidence-only SUPPORTED_BY | Unit + local Neo4j integration | `3f97871`–`43fc8e3` | `tests/integration/test_graph_neo4j.py` (skips without NEO4J_URI) |
 | T+4 | AI-10 | Interview session (identity card + survey facts, memory 0.6·cos + 0.25·recency + 0.15·importance, 4-turn limit, untrusted question, SYNTHETIC label) and drift detector. Scripted: recall 10/10, FPR 0/10. LIVE (gpt-4o-mini, 6 interviews, 141 checkable facts): 1 flagged, a real slip. The LIVE run also exposed a detector bug (returning to the card value was flagged), fixed in `cb327d8` | Standalone LIVE | `287028f`–`cb327d8` | `evals/reports/2026-12-14-cb327d8-ai10-FAKE.md`, `evals/reports/2026-12-14-cb327d8-ai10-LIVE.md` |
 | T+3 | AX-BE-04 | Delta Bronze/Silver/Gold + DuckDB reads; MERGE dedupe; pinned snapshots; scoped reads; purge with re-pinning. 3 acceptance tests on real FAKE runs. Neo4j still blocked: no Docker or Java on this machine | Unit (local Delta) | `ed8f0e9`–`6323034` | `tests/unit/lakehouse/` |
 | T+2 | ML-04, ML-05 | Seeded percentile bootstrap, paired deltas, DIST, normalised-entropy diversity; robustness verdicts. A row-order bug found and fixed before commit. 10/10 planted cases; full FAKE workflow publishes on them | Unit | `a5a4a8c`, `2263a92`, `3814aae` | `tests/unit/ml/`, `tests/unit/agents/test_real_stats.py` |
