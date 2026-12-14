@@ -20,7 +20,7 @@ from .tables import PROJECTED, SCHEMA_VERSION, TABLES
 
 
 def _now() -> str:
-    return datetime.now(UTC).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="microseconds")
 
 
 @dataclass
