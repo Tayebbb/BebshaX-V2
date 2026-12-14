@@ -206,13 +206,40 @@ async def run(browser, width, state):
             for finding in contrast["nodes"][:]:
                 if len(finding["target"]) != 1 or not isinstance(finding["target"][0], str):
                     continue
-                recheck = await p.evaluate("""async selector => {
+                recheck = await p.evaluate(r"""async selector => {
                   const node = document.querySelector(selector);
                   if (!node) return null;
                   const x = scrollX, y = scrollY;
                   const position = {block: 'center', inline: 'nearest', behavior: 'instant'};
                   const afterLayout = () => new Promise(resolve =>
                     requestAnimationFrame(() => requestAnimationFrame(resolve)));
+                  const measureSolidText = () => {
+                    if (node.childElementCount || !node.textContent.trim()) return null;
+                    const style = getComputedStyle(node);
+                    if (style.backgroundImage !== 'none') return null;
+                    const opaqueRgb = value => {
+                      const channels = /^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/.exec(value);
+                      return channels?.slice(1).map(Number);
+                    };
+                    const foreground = opaqueRgb(style.color);
+                    const background = opaqueRgb(style.backgroundColor);
+                    if (!foreground || !background) return null;
+                    for (let ancestor = node; ancestor; ancestor = ancestor.parentElement) {
+                      const paint = getComputedStyle(ancestor);
+                      if (paint.opacity !== '1' || paint.mixBlendMode !== 'normal' || paint.filter !== 'none') return null;
+                    }
+                    const range = document.createRange();
+                    range.selectNodeContents(node);
+                    const lines = Array.from(range.getClientRects()).filter(line => line.width && line.height);
+                    if (!lines.length || !lines.every(line => [0.1, 0.5, 0.9].every(fraction =>
+                      document.elementFromPoint(line.x + line.width * fraction, line.y + line.height / 2) === node
+                    ))) return null;
+                    const luminance = rgb => rgb.map(value => value / 255)
+                      .map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
+                      .reduce((total, value, index) => total + value * [0.2126, 0.7152, 0.0722][index], 0);
+                    const [low, high] = [luminance(foreground), luminance(background)].sort((a, b) => a - b);
+                    return (high + 0.05) / (low + 0.05);
+                  };
                   try {
                     node.scrollIntoView(position);
                     await afterLayout();
@@ -220,9 +247,13 @@ async def run(browser, width, state):
                     node.scrollIntoView(position);
                     await afterLayout();
                     const audit = await axe.run(node, {runOnly: ['color-contrast']});
+                    // Only independently confirm solid text when every rendered
+                    // line is directly visible and both colors are opaque.
+                    const measuredRatio = audit.incomplete.length ? measureSolidText() : null;
                     return {
                       passed: audit.passes.some(rule => rule.nodes.some(item => item.target.includes(selector)
                         || (node === document.querySelector(item.target[0])))),
+                      measuredRatio,
                       failures: audit.violations.map(rule => ({id: rule.id, nodes: rule.nodes.map(item =>
                         ({target: item.target, summary: item.failureSummary}))})),
                     };
@@ -232,7 +263,11 @@ async def run(browser, width, state):
                 }""", finding["target"][0])
                 if recheck:
                     result["violations"].extend(recheck["failures"])
-                    if recheck["passed"]:
+                    if recheck["passed"] or (recheck["measuredRatio"] or 0) >= 4.5:
+                        if recheck["measuredRatio"] is not None:
+                            result.setdefault("measuredContrast", []).append({
+                                "target": finding["target"], "ratio": round(recheck["measuredRatio"], 2)
+                            })
                         contrast["nodes"].remove(finding)
             contrast["total"] = len(contrast["nodes"])
             if not contrast["total"]:
