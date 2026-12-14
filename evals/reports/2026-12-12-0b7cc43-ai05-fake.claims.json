@@ -1,0 +1,214 @@
+{
+  "en": [
+    {
+      "ref": "c1",
+      "type": "EVIDENCE",
+      "section": "EVIDENCE",
+      "text": "According to the source: A newsletter survey claims that 87% of Dhaka office workers ",
+      "citations": [
+        {
+          "target_kind": "CHUNK",
+          "target_id": "chk_E1700",
+          "quote": "A newsletter survey claims that 87% of Dhaka office workers "
+        }
+      ]
+    },
+    {
+      "ref": "c2",
+      "type": "EVIDENCE",
+      "section": "EVIDENCE",
+      "text": "According to the source: Office workers interviewed for this article named food hygie",
+      "citations": [
+        {
+          "target_kind": "CHUNK",
+          "target_id": "chk_G4article00",
+          "quote": "Office workers interviewed for this article named food hygie"
+        }
+      ]
+    },
+    {
+      "ref": "c3",
+      "type": "EVIDENCE",
+      "section": "EVIDENCE",
+      "text": "According to the source: Several workers said they distrust paying a month in advance",
+      "citations": [
+        {
+          "target_kind": "CHUNK",
+          "target_id": "chk_G4article01",
+          "quote": "Several workers said they distrust paying a month in advance"
+        }
+      ]
+    },
+    {
+      "ref": "c4",
+      "type": "EVIDENCE",
+      "section": "EVIDENCE",
+      "text": "According to the source: Restaurant managers said demand drops sharply during Eid and",
+      "citations": [
+        {
+          "target_kind": "CHUNK",
+          "target_id": "chk_G4article03",
+          "quote": "Restaurant managers said demand drops sharply during Eid and"
+        }
+      ]
+    },
+    {
+      "ref": "c5",
+      "type": "EVIDENCE",
+      "section": "EVIDENCE",
+      "text": "According to the source: Customers who pause the monthly plan for holidays receive cr",
+      "citations": [
+        {
+          "target_kind": "CHUNK",
+          "target_id": "chk_G4prices01",
+          "quote": "Customers who pause the monthly plan for holidays receive cr"
+        }
+      ]
+    },
+    {
+      "ref": "c6",
+      "type": "EVIDENCE",
+      "section": "EVIDENCE",
+      "text": "According to the source: Delivery is free within Gulshan, Banani and Motijheel. Other",
+      "citations": [
+        {
+          "target_kind": "CHUNK",
+          "target_id": "chk_G4prices02",
+          "quote": "Delivery is free within Gulshan, Banani and Motijheel. Other"
+        }
+      ]
+    },
+    {
+      "ref": "c7",
+      "type": "EVIDENCE",
+      "section": "EVIDENCE",
+      "text": "According to the source: Our cost per meal is about 95 taka including packaging. Deli",
+      "citations": [
+        {
+          "target_kind": "CHUNK",
+          "target_id": "chk_G4notes00",
+          "quote": "Our cost per meal is about 95 taka including packaging. Deli"
+        }
+      ]
+    },
+    {
+      "ref": "c8",
+      "type": "EVIDENCE",
+      "section": "EVIDENCE",
+      "text": "According to the source: Most workers in the sample paid for lunch through bKash or N",
+      "citations": [
+        {
+          "target_kind": "CHUNK",
+          "target_id": "chk_G4article02",
+          "quote": "Most workers in the sample paid for lunch through bKash or N"
+        }
+      ]
+    },
+    {
+      "ref": "c9",
+      "type": "EVIDENCE",
+      "section": "EVIDENCE",
+      "text": "The source states: Over half of meal subscribers cancel within three months.",
+      "citations": [
+        {
+          "target_kind": "CHUNK",
+          "target_id": "chk_MISSING",
+          "quote": "churn exceeds half within three months"
+        }
+      ]
+    }
+  ],
+  "bn": [
+    {
+      "ref": "c1",
+      "type": "EVIDENCE",
+      "section": "EVIDENCE",
+      "text": "উৎস অনুযায়ী: Most workers in the sample paid for lunch through bKash or N",
+      "citations": [
+        {
+          "target_kind": "CHUNK",
+          "target_id": "chk_G4article02",
+          "quote": "Most workers in the sample paid for lunch through bKash or N"
+        }
+      ]
+    },
+    {
+      "ref": "c2",
+      "type": "EVIDENCE",
+      "section": "EVIDENCE",
+      "text": "উৎস অনুযায়ী: Our cost per meal is about 95 taka including packaging. Deli",
+      "citations": [
+        {
+          "target_kind": "CHUNK",
+          "target_id": "chk_G4notes00",
+          "quote": "Our cost per meal is about 95 taka including packaging. Deli"
+        }
+      ]
+    },
+    {
+      "ref": "c3",
+      "type": "EVIDENCE",
+      "section": "EVIDENCE",
+      "text": "উৎস অনুযায়ী: Several workers said they distrust paying a month in advance",
+      "citations": [
+        {
+          "target_kind": "CHUNK",
+          "target_id": "chk_G4article01",
+          "quote": "Several workers said they distrust paying a month in advance"
+        }
+      ]
+    },
+    {
+      "ref": "c4",
+      "type": "EVIDENCE",
+      "section": "EVIDENCE",
+      "text": "উৎস অনুযায়ী: Office workers interviewed for this article named food hygie",
+      "citations": [
+        {
+          "target_kind": "CHUNK",
+          "target_id": "chk_G4article00",
+          "quote": "Office workers interviewed for this article named food hygie"
+        }
+      ]
+    },
+    {
+      "ref": "c5",
+      "type": "EVIDENCE",
+      "section": "EVIDENCE",
+      "text": "উৎস অনুযায়ী: A newsletter survey claims that 87% of Dhaka office workers ",
+      "citations": [
+        {
+          "target_kind": "CHUNK",
+          "target_id": "chk_E1700",
+          "quote": "A newsletter survey claims that 87% of Dhaka office workers "
+        }
+      ]
+    },
+    {
+      "ref": "c6",
+      "type": "EVIDENCE",
+      "section": "EVIDENCE",
+      "text": "উৎস অনুযায়ী: Restaurant managers said demand drops sharply during Eid and",
+      "citations": [
+        {
+          "target_kind": "CHUNK",
+          "target_id": "chk_G4article03",
+          "quote": "Restaurant managers said demand drops sharply during Eid and"
+        }
+      ]
+    },
+    {
+      "ref": "c7",
+      "type": "EVIDENCE",
+      "section": "EVIDENCE",
+      "text": "The source-এর তথ্য অনুযায়ী: Over half of meal subscribers cancel within three months.",
+      "citations": [
+        {
+          "target_kind": "CHUNK",
+          "target_id": "chk_MISSING",
+          "quote": "churn exceeds half within three months"
+        }
+      ]
+    }
+  ]
+}
