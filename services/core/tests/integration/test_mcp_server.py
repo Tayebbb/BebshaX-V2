@@ -1,4 +1,5 @@
-"""AI-13 acceptance: the read-only MCP server lists exactly three read tools, answers the owner over
+"""AI-13 acceptance: the read-only MCP server lists only read tools (the core three plus the AX-AI-03/05
+extensions, tested in test_mcp_extended.py), answers the owner over
 streamable HTTP and stdio-style tokens, and treats another Workspace's Run as not found (EV-07)."""
 from __future__ import annotations
 
