@@ -210,8 +210,15 @@ async def run(browser, width, state):
                   const node = document.querySelector(selector);
                   if (!node) return null;
                   const x = scrollX, y = scrollY;
-                  node.scrollIntoView({block: 'center', inline: 'nearest', behavior: 'instant'});
+                  const position = {block: 'center', inline: 'nearest', behavior: 'instant'};
+                  const afterLayout = () => new Promise(resolve =>
+                    requestAnimationFrame(() => requestAnimationFrame(resolve)));
                   try {
+                    node.scrollIntoView(position);
+                    await afterLayout();
+                    // Deferred regions can change height once they enter the viewport.
+                    node.scrollIntoView(position);
+                    await afterLayout();
                     const audit = await axe.run(node, {runOnly: ['color-contrast']});
                     return {
                       passed: audit.passes.some(rule => rule.nodes.some(item => item.target.includes(selector)

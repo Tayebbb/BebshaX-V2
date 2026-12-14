@@ -48,7 +48,7 @@ export function BriefClaim({ claim, anchor }: { claim: ClaimDetail; anchor?: boo
       <Verification claim={claim} />
     </div>
     <div className="min-w-0 space-y-3">
-      <p className="run-prose break-words whitespace-pre-wrap">{claim.text}</p>
+      <p className="run-prose break-words whitespace-pre-wrap bg-surface text-ink">{claim.text}</p>
       {claim.type === 'SYNTHETIC' && <p className="text-12 text-synthetic">{t('research.simulation')}</p>}
       {isFinding(claim) && claim.citations.map(citation => {
         if (citation.target_kind !== 'PANEL_STAT' || !citation.target || !['CI', 'DELTA'].includes(citation.target.kind)) return null
