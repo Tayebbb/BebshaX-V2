@@ -16,11 +16,12 @@ from bebshax.lakehouse.store import Lakehouse
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "agents"))
 from test_real_stats import RealStatsHarness  # noqa: E402
+from test_skeleton import initial  # noqa: E402
 
 
 def finished_run(run_id: str, seed: int, workspace="ws_A", study="std_1") -> dict:
     h = RealStatsHarness(run_id=run_id)
-    first = asyncio.run(h.runner.start({**__import__("conftest").initial(), "seed": seed}))
+    first = asyncio.run(h.runner.start({**initial(), "seed": seed}))
     assert first.status == "AWAITING_APPROVAL"
     assert asyncio.run(h.runner.approve()).status == "PUBLISHED"
     s = h.store
