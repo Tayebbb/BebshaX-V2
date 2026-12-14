@@ -30,6 +30,7 @@ from bebshax.domain.sources.dispatch import reconcile_pending_source_dispatches
 from bebshax.domain.sources.embedding import configured_evidence_embeddings
 from bebshax.domain.sources.embedding_jobs import reconcile_source_embeddings
 from bebshax.domain.sources.expiry import expire_sources
+from bebshax.domain.sources.ingestion_reconcile import reconcile_failed_source_jobs
 from bebshax.jobs.handlers import default_handlers
 from bebshax.jobs.migrate import (
     LATEST_MIGRATION_VERSION,
@@ -38,7 +39,6 @@ from bebshax.jobs.migrate import (
 )
 from bebshax.jobs.queue import JobQueue
 from bebshax.jobs.reconcile import make_on_job_terminal, reconcile_runs
-from bebshax.jobs.source_reconcile import reconcile_failed_source_jobs
 from bebshax.jobs.worker import JobWorker
 
 logger = logging.getLogger(__name__)

@@ -5,10 +5,10 @@ import asyncio
 
 import httpx
 from psycopg_pool import AsyncConnectionPool
-from sqlalchemy import select
+from sqlalchemy import select, update
 
-from bebshax.data.models import ModelCall
-
+from bebshax.data.models import ModelCall, SourceChunk
+from bebshax.domain.runs.model_calls import PostgresRunCallRecorder
 from bebshax.domain.sources.embedding import EvidenceEmbeddings
 from bebshax.domain.sources.embedding_jobs import SOURCE_EMBED_JOB_KIND, reconcile_source_embeddings
 from bebshax.domain.sources.search import PostgresEvidenceSearch
@@ -16,7 +16,6 @@ from bebshax.jobs import JobQueue, apply_migrations
 from bebshax.jobs.handlers import default_handlers
 from bebshax.jobs.worker import JobWorker
 from bebshax.llm import Budget, Gateway, GatewayConfig, Mode, Route, RunContext, Tier
-from bebshax.llm.recorder import PostgresRunCallRecorder
 from bebshax.llm.types import EmbedResult, FailureKind, ProviderError
 from bebshax.tools.fakes import FakeTools
 from bebshax.tools.registry import Scope
@@ -142,5 +141,26 @@ def test_registry_falls_back_then_backfills_and_ranks_pinned_chunks(
                     assert {entry.failure_kind for entry in calls if entry.status == "error"} == {
                         "AUTH", "INVALID_OUTPUT",
                     }
+
+                key = f"source-embed:gemini-embedding-2:768:{semantic}"
+                completed = await queue.get_by_idempotency_key(key)
+                assert completed.status == "succeeded"
+                async with sessions.begin() as session:
+                    await session.execute(update(SourceChunk).where(
+                        SourceChunk.source_id == semantic,
+                    ).values(embedding=None, embedding_space=None))
+                assert await reconcile_source_embeddings(sessions, enabled=True) == 0
+                async with pool.connection() as connection:
+                    await connection.execute(
+                        "UPDATE jobs SET updated_at = NOW() - INTERVAL '2 hours' WHERE id = %s", (completed.id,),
+                    )
+                scheduled = await asyncio.gather(
+                    reconcile_source_embeddings(sessions, enabled=True),
+                    reconcile_source_embeddings(sessions, enabled=True),
+                )
+                assert sorted(scheduled) == [0, 1]
+                retried = await queue.get_by_idempotency_key(key)
+                assert retried.id == completed.id
+                assert (retried.status, retried.attempts, retried.result) == ("queued", 0, None)
 
     asyncio.run(exercise())

@@ -82,7 +82,8 @@ def test_worker_expires_sources_pinned_to_an_active_run(
                 production = create_app()
                 async with production.router.lifespan_context(production):
                     async with asyncio.timeout(3):
-                        while (await client.get(study + "/sources")).json()["items"] != [
+                        # The API exposes the sweep outcome through polling.
+                        while (await client.get(study + "/sources")).json()["items"] != [  # noqa: ASYNC110
                             item for item in before if item["id"] == fresh
                         ]:
                             await asyncio.sleep(0.02)

@@ -4,7 +4,7 @@
 
 **Blocked by:** [05: Search a Run's pinned Sources with full-text search](05-search-a-runs-pinned-sources-with-full-text-search.md)
 
-**Status:** development delivered. LIVE verification and activation pending.
+**Status:** ready-for-human
 
 - [x] Backfill and retry embeddings from already searchable Source Chunks with Source-scoped ingestion. The query path uses the calling Run's gateway accounting. Embedding failures leave the Source `READY`.
 - [x] Restrict indexing and querying to the configured `gemini-embedding-2` route with explicit 768-dimensional output. Validate exact batch counts and finite usable vectors. Verify both paths with controlled embeddings.
@@ -15,6 +15,8 @@
 
 
 ## LIVE verification handoff
+
+Development is delivered. LIVE verification and activation remain open.
 
 `EVIDENCE_EMBEDDINGS_ENABLED` defaults to off. The worker can process `source.embed` jobs after the activation decision. Confirm the inventory of queue consumers before enabling dispatch in a shared environment.
 

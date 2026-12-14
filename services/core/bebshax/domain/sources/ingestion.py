@@ -17,6 +17,7 @@ from bebshax.data.models.sources import Source, SourceChunk, SourceStagedUpload
 from .extraction import PDF_MEDIA_TYPE, ExtractionError, TextChunk, chunk_text, extract_text
 from .fetch import FetchBlocked, FetchError, FetchedSource, fetch_source
 from .policy import SOURCE_RETENTION
+from .scope import source_job_scope
 
 _URL_MEDIA_TYPES = frozenset({"text/html", "text/plain", "text/markdown", PDF_MEDIA_TYPE})
 _DUPLICATE_CONTENT = "A Source with identical content already exists in this Study."
@@ -31,9 +32,7 @@ async def ingest_source(
 ) -> dict[str, str]:
     """Ingest a Source with the trusted scope supplied by the application outbox."""
     scope = (
-        Source.id == payload["source_id"],
-        Source.workspace_id == payload["workspace_id"],
-        Source.study_id == payload["study_id"],
+        *source_job_scope(payload),
         Source.status == "PENDING",
         Source.created_at > func.clock_timestamp() - SOURCE_RETENTION,
     )
@@ -59,11 +58,7 @@ async def ingest_source(
         try:
             if kind == "URL" and uri:
                 fetched = await fetch_source(uri, media_types=_URL_MEDIA_TYPES)
-                chunks = await asyncio.to_thread(
-                    lambda: list(chunk_text(extract_text(
-                        fetched.content, media_type=fetched.media_type, charset=fetched.charset,
-                    ))),
-                )
+                content, media_type, charset = fetched.content, fetched.media_type, fetched.charset
             else:
                 extension = PurePosixPath(payload.get("filename") or "").suffix.lower()
                 if kind != "FILE" or extension not in {".txt", ".md", ".pdf"}:
@@ -71,9 +66,10 @@ async def ingest_source(
                 if content is None:
                     raise ExtractionError("Source upload is unavailable.")
                 media_type = PDF_MEDIA_TYPE if extension == ".pdf" else "text/plain"
-                chunks = await asyncio.to_thread(
-                    lambda: list(chunk_text(extract_text(content, media_type=media_type))),
-                )
+                charset = None
+            chunks = await asyncio.to_thread(
+                lambda: list(chunk_text(extract_text(content, media_type=media_type, charset=charset))),
+            )
         except (ExtractionError, FetchError) as exc:
             error_message = str(exc)
             if isinstance(exc, FetchBlocked):

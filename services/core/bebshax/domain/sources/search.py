@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from sqlalchemy import Interval, and_, func, literal, literal_column, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from bebshax.data.models import Run, Source, SourceChunk
@@ -83,6 +84,21 @@ class PostgresEvidenceSearch:
         self._on_ranking = on_ranking
 
     async def __call__(self, args: dict, scope: Scope) -> dict:
+        query = args["query"]
+        if "\x00" in query:
+            return {"hits": []}
+        try:
+            query.encode("utf-8")
+        except UnicodeEncodeError:
+            return {"hits": []}
+
+        try:
+            return await self._search(args, scope)
+        except SQLAlchemyError:
+            # Database errors may include the query in their bound parameters.
+            raise RuntimeError("Could not search Source evidence.") from None
+
+    async def _search(self, args: dict, scope: Scope) -> dict:
         eligible = _eligible(args, scope)
         terms = func.plainto_tsquery(literal_column("'simple'::regconfig"), args["query"])
         limit = args.get("k", 8)

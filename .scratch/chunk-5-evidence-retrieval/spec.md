@@ -2,7 +2,9 @@
 
 **BE-06 · P0 · 12 h estimated · Owner Pantha · Reviewer Sazid**
 
-**Status:** ready-for-agent
+**Status:** ready-for-human
+
+Development is delivered. Staging verification, LIVE embedding verification and activation, and the official recall score remain open.
 
 ## Problem Statement
 
@@ -62,7 +64,7 @@ Use the authenticated Source API, the real worker and PostgreSQL storage, and th
 | Area | Required evidence |
 | --- | --- |
 | Intake and extraction | URL HTML, direct PDF and text, and PDF/TXT/Markdown uploads become searchable. Verify digests, origin, exact offsets with English and Bangla text, stable chunk order, and the hard cap. Unsupported or empty extractions and same-Study duplicates reach `FAILED` without partially published chunks. |
-| Defensive fetch and activation | Exercise the existing URL fetch policy with controlled fixtures. Verify the E16 defensive outcome, the safe audit signal for policy blocking, and that document content cannot initiate a fetch. Verify disabled intake returns `503` without writes and shared workers support or filter the ingestion kind before enabling it. |
+| Defensive fetch and activation | Exercise the existing URL fetch policy with controlled fixtures. Verify the E16 ingestion checks for inert document instructions and safe policy-block audit metadata. Full E16 verification requires durable Evidence Analyst Run activation, which is outside this implementation. Verify disabled intake returns `503` without writes and shared workers support or filter the ingestion kind before enabling it. |
 | Dispatch and recovery | Interrupt dispatch after queue enqueue, repeat a job, lose a worker lease, and exhaust retries. Check logical job deduplication, fenced writes, terminal status, staging cleanup, and both orderings of deletion or expiry racing ingestion. |
 | Pinned search | Invoke the real tool through the registry using a persisted Run. Cover foreign Workspaces, a different Study in the same Workspace, optional filters, missing pins, Sources added or made ready after Run creation, and deleted or expired pinned Sources. Validate schema, stable ordering, `k`, and exact text and offsets. |
 | Embedding and fallback | Verify a live 768-dimensional embed route works for both indexing and querying. Exercise disabled hybrid, missing or incompatible vectors, provider unavailability, and backfill. Check that the complete eligible corpus remains available to full-text search during those conditions. |

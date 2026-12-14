@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 
 import httpx
+import pytest
 from psycopg_pool import AsyncConnectionPool
 from sqlalchemy import func, select, update
 
@@ -43,7 +44,10 @@ async def _start_run(client, study):
     return result.json()["id"]
 
 
-def test_evidence_analyst_searches_ingested_source(baseline_sessions, disposable_database, monkeypatch):
+@pytest.mark.parametrize(("query", "can_search"), [("PICNIC", True), ("PICNIC\x00", False), ("PICNIC\ud800", False)])
+def test_evidence_analyst_searches_ingested_source(
+    baseline_sessions, disposable_database, monkeypatch, query, can_search,
+):
     monkeypatch.setenv("SOURCE_INGESTION_ENABLED", "true")
     apply_migrations(disposable_database)
 
@@ -69,8 +73,11 @@ def test_evidence_analyst_searches_ingested_source(baseline_sessions, disposable
                 registry = FakeTools(data=None).registry()
                 registry.impls["search_evidence"] = PostgresEvidenceSearch(sessions)
                 result = await registry.call(
-                    "search_evidence", {"query": "PICNIC", "k": 1}, Scope(workspace, run), node="evidence_analyst",
+                    "search_evidence", {"query": query, "k": 1}, Scope(workspace, run), node="evidence_analyst",
                 )
+                if not can_search:
+                    assert result == {"hits": []}
+                    return
                 hit, = result["hits"]
                 assert hit["source_id"] == source
                 assert hit["text"] == "\n\nবাংলা picnic prices"

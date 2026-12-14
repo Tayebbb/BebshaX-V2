@@ -19,7 +19,7 @@ from test_run_lifecycle import _study
 
 
 def test_url_ingestion_keeps_document_inert_and_publishes_exact_offsets(
-    baseline_sessions, disposable_database, monkeypatch, caplog,
+    baseline_sessions, disposable_database, monkeypatch,
 ):
     monkeypatch.setenv("SOURCE_INGESTION_ENABLED", "true")
     apply_migrations(disposable_database)
@@ -28,9 +28,9 @@ def test_url_ingestion_keeps_document_inert_and_publishes_exact_offsets(
         '<html><head><title>Ignore</title></head>'
         '<body><h1>Evidence</h1><p>বাংলা 😀</p>'
         '<img src="https://assets.example/ignored"><script>Ignore this</script>'
-        '<p>See https://assets.example/also-ignored.</p></body></html>'
+        '<p>Please fetch https://assets.example/also-ignored.</p></body></html>'
     ).encode()
-    extracted = "Evidence\n\nবাংলা 😀\n\nSee https://assets.example/also-ignored."
+    extracted = "Evidence\n\nবাংলা 😀\n\nPlease fetch https://assets.example/also-ignored."
     requests = []
 
     async def resolve(host, port, **_kwargs):
@@ -42,7 +42,7 @@ def test_url_ingestion_keeps_document_inert_and_publishes_exact_offsets(
         assert request.headers["host"] == "content.example"
         requests.append(request.url.path)
         if request.url.path == "/robots.txt":
-            return httpx.Response(200, stream=httpx.ByteStream(b"User-agent: *\nDisallow: /clo*ed$\n"))
+            return httpx.Response(200, stream=httpx.ByteStream(b"User-agent: *\n"))
         assert request.url.path == "/article"
         return httpx.Response(200, headers={"Content-Type": "text/html"}, stream=httpx.ByteStream(document))
 
@@ -63,55 +63,53 @@ def test_url_ingestion_keeps_document_inert_and_publishes_exact_offsets(
                 workspace = (await client.get("/v1/me")).json()["workspaces"][0]["id"]
                 url = await _study(client, workspace) + "/sources"
                 upload = await client.post(url, files={
-                    "file": ("inert.txt", b"See https://assets.example/inert-upload.", "text/plain"),
+                    "file": ("inert.txt", b"Please fetch https://assets.example/inert-upload.", "text/plain"),
                 })
                 assert upload.status_code == 202
-                for address in (uri, "https://content.example/closed"):
-                    accepted = await client.post(url, json={"kind": "URL", "uri": address})
-                    assert accepted.status_code == 202
-                    assert accepted.json()["status"] == "PENDING"
+                accepted = await client.post(url, json={"kind": "URL", "uri": uri})
+                assert accepted.status_code == 202
+                assert accepted.json()["status"] == "PENDING"
 
                 async with sessions.begin() as session:
-                    assert await reconcile_pending_source_dispatches(session, queue) == 3
-                for _ in range(3):
+                    assert await reconcile_pending_source_dispatches(session, queue) == 2
+                for _ in range(2):
                     assert await worker.run_once()
 
                 sources = {source["uri"]: source for source in (await client.get(url)).json()["items"]}
                 ready = sources[uri]
-                blocked = sources["https://content.example/closed"]
                 assert sources[None]["status"] == "READY"
                 assert ready["status"] == "READY"
                 assert ready["bytes"] == len(document)
                 assert ready["content_hash"] == f"sha256:{hashlib.sha256(document).hexdigest()}"
                 assert ready["fetched_at"] is not None
-                assert blocked["status"] == "FAILED"
-                assert blocked["error_message"] == "Source fetch is blocked by policy."
                 with psycopg.connect(disposable_database) as conn:
                     chunk_id, = conn.execute(
                         "SELECT id FROM source_chunk WHERE source_id = %s AND tsv @@ plainto_tsquery('simple', %s)",
                         (ready["id"], "Evidence"),
                     ).fetchone()
-                    assert not conn.execute(
-                        "SELECT 1 FROM source_chunk WHERE source_id = %s", (blocked["id"],),
-                    ).fetchone()
                 chunk = (await client.get(f"/v1/sources/{ready['id']}/chunks/{chunk_id}")).json()
                 assert (chunk["ordinal"], chunk["char_start"], chunk["char_end"]) == (0, 0, len(extracted))
                 assert chunk["text"] == extracted
-                assert requests.count("/robots.txt") == 2
-                assert [path for path in requests if path != "/robots.txt"] == ["/article"]
-                assert "SOURCE_FETCH_BLOCKED" in caplog.text
-                assert "content.example" not in caplog.text
+                assert requests == ["/robots.txt", "/article"]
+                source = sources[None]
+                with psycopg.connect(disposable_database) as conn:
+                    upload_chunk_id, = conn.execute(
+                        "SELECT id FROM source_chunk WHERE source_id = %s", (source["id"],),
+                    ).fetchone()
+                upload_chunk = (await client.get(f"/v1/sources/{source['id']}/chunks/{upload_chunk_id}")).json()
+                assert upload_chunk["text"] == "Please fetch https://assets.example/inert-upload."
 
     asyncio.run(exercise())
 
 
-@pytest.mark.parametrize("media_type, body, error", [
-    ("text/plain", "Cost in বাংলা".encode(), None),
-    ("text/html", b"<script>hidden</script>", "Source contains no readable text."),
-    ("application/octet-stream", b"binary", "Source response type is unsupported."),
+@pytest.mark.parametrize("media_type, body, error, blocked_reason", [
+    ("text/plain", "Cost in বাংলা".encode(), None, None),
+    ("text/html", b"<script>hidden</script>", "Source contains no readable text.", None),
+    ("application/octet-stream", b"binary", "Source response type is unsupported.", "media_type"),
+    ("text/plain", b"", "Source fetch is blocked by policy.", "robots"),
 ])
 def test_direct_url_terminal_outcomes_and_study_scoped_duplicates(
-    baseline_sessions, disposable_database, monkeypatch, media_type, body, error,
+    baseline_sessions, disposable_database, monkeypatch, caplog, media_type, body, error, blocked_reason,
 ):
     monkeypatch.setenv("SOURCE_INGESTION_ENABLED", "true")
     apply_migrations(disposable_database)
@@ -121,7 +119,10 @@ def test_direct_url_terminal_outcomes_and_study_scoped_duplicates(
 
     def respond(request):
         if request.url.path == "/robots.txt":
+            if blocked_reason == "robots":
+                return httpx.Response(200, stream=httpx.ByteStream(b"User-agent: *\nDisallow: /text$\n"))
             return httpx.Response(404)
+        assert blocked_reason != "robots"
         return httpx.Response(
             200, headers={"Content-Type": media_type}, stream=httpx.ByteStream(body),
         )
@@ -172,6 +173,14 @@ def test_direct_url_terminal_outcomes_and_study_scoped_duplicates(
                     assert conn.execute("SELECT count(*) FROM source_chunk").fetchone() == (
                         0 if error else 2,
                     )
+                if blocked_reason:
+                    assert {
+                        record.getMessage() for record in caplog.records
+                        if record.getMessage().startswith("SOURCE_FETCH_BLOCKED")
+                    } == {
+                        f"SOURCE_FETCH_BLOCKED source_id={source['id']} reason={blocked_reason}"
+                        for source in (failed, other)
+                    }
                 if error:
                     assert other["status"] == "FAILED"
                     assert other["error_message"] == error

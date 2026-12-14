@@ -29,7 +29,7 @@ class FetchBlocked(FetchError):
     """A permanent policy refusal with a safe audit reason."""
 
     def __init__(self, reason: str):
-        super().__init__(_BLOCKED_MESSAGE)
+        super().__init__("Source response type is unsupported." if reason == "media_type" else _BLOCKED_MESSAGE)
         self.reason = reason
 
 
@@ -121,7 +121,7 @@ async def _request(url: httpx.URL, media_types: frozenset[str] | None) -> _Respo
             if response.status_code == 200:
                 media_type = response.headers.get("content-type", "").partition(";")[0].strip().lower()
                 if media_types is not None and media_type not in media_types:
-                    raise FetchError("Source response type is unsupported.")
+                    raise FetchBlocked("media_type")
                 body = await _read_response(response)
             return _Response(response.status_code, response.headers, body, response.charset_encoding)
         finally:

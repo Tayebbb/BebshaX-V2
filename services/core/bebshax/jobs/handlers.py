@@ -13,6 +13,7 @@ from bebshax.agents.ports import FakePublishGate, MemoryStore
 from bebshax.agents.runner import ResearchRunner
 from bebshax.agents.runtime import Deps
 from bebshax.domain.runs.dispatch import EXECUTE_JOB_KIND, PLAN_JOB_KIND, REPLAY_JOB_KIND
+from bebshax.domain.runs.store import LeaseLostError
 from bebshax.domain.sources.dispatch import SOURCE_INGEST_JOB_KIND
 from bebshax.domain.sources.embedding import EvidenceEmbeddings
 from bebshax.domain.sources.embedding_jobs import SOURCE_EMBED_JOB_KIND, embed_source_job
@@ -149,19 +150,33 @@ async def run_research_job(
     return result
 
 
+def _source_lease_fence(job: Job, queue: JobQueue) -> Callable[[AsyncSession], Awaitable[None]]:
+    async def fence(session: AsyncSession) -> None:
+        if not await queue.fence_lease(session, job.id, job.attempts):
+            raise LeaseLostError("Source job lease lost")
+
+    return fence
+
+
 async def _ingest_source_job(
     job: Job,
     *,
     session_factory: async_sessionmaker[AsyncSession],
     queue: JobQueue,
 ) -> dict[str, str]:
-    from bebshax.jobs.worker import LeaseLostError
+    return await ingest_source(job.payload, session_factory=session_factory, fence=_source_lease_fence(job, queue))
 
-    async def fence(session: AsyncSession) -> None:
-        if not await queue.fence_lease(session, job.id, job.attempts):
-            raise LeaseLostError("Source ingestion lease lost")
 
-    return await ingest_source(job.payload, session_factory=session_factory, fence=fence)
+async def _embed_source_job(
+    job: Job,
+    *,
+    session_factory: async_sessionmaker[AsyncSession],
+    queue: JobQueue,
+    embeddings: EvidenceEmbeddings | None,
+) -> dict[str, str]:
+    return await embed_source_job(
+        job.payload, session_factory=session_factory, fence=_source_lease_fence(job, queue), embeddings=embeddings,
+    )
 
 
 def default_handlers(
@@ -177,7 +192,7 @@ def default_handlers(
         handlers[REPLAY_JOB_KIND] = partial(run_replay_job, session_factory=session_factory, queue=queue)
         if queue is not None:
             handlers[SOURCE_EMBED_JOB_KIND] = partial(
-                embed_source_job, session_factory=session_factory, queue=queue, embeddings=source_embeddings,
+                _embed_source_job, session_factory=session_factory, queue=queue, embeddings=source_embeddings,
             )
             handlers[SOURCE_INGEST_JOB_KIND] = partial(
                 _ingest_source_job, session_factory=session_factory, queue=queue,

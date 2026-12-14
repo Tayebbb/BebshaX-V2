@@ -4,7 +4,7 @@
 
 **Blocked by:** [08: Add hybrid search with full-text fallback](08-add-hybrid-search-with-full-text-fallback.md)
 
-**Status:** ready-for-agent
+**Status:** ready-for-human
 
 - [x] Check in 20 English and Bangla queries with relevant Source Chunk labels and enough corpus and configuration information to reproduce the comparison.
 - [ ] Evaluate full-text and hybrid with the same eligible Source Chunks, label set, and `k = 8`. Confirm the hybrid run exercised hybrid ranking using the verified compatible embedding path.

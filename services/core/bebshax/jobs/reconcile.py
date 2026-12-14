@@ -13,8 +13,8 @@ from bebshax.domain.runs.events import TERMINAL_STATES
 from bebshax.domain.runs.expiry import expire_run_recordings
 from bebshax.domain.runs.reconcile import reconcile_terminal_job
 from bebshax.domain.sources.dispatch import SOURCE_INGEST_JOB_KIND
+from bebshax.domain.sources.ingestion_reconcile import reconcile_failed_source_jobs
 from bebshax.jobs.queue import Job, JobQueue
-from bebshax.jobs.source_reconcile import reconcile_failed_source_jobs
 
 
 async def reconcile_runs(

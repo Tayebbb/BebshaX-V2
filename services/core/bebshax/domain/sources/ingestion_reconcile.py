@@ -5,8 +5,9 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bebshax.data.models.sources import Source, SourceChunk, SourceIngestionRequest, SourceStagedUpload
-from bebshax.domain.sources.dispatch import SOURCE_INGEST_JOB_KIND
-from bebshax.domain.sources.policy import SOURCE_RETENTION
+
+from .dispatch import SOURCE_INGEST_JOB_KIND
+from .policy import SOURCE_RETENTION
 
 _jobs = table(
     "jobs",
