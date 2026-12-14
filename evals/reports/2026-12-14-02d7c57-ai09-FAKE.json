@@ -1,0 +1,82 @@
+[
+  {
+    "case": "G4",
+    "study": "G4",
+    "lang": "en",
+    "status": "PUBLISHED",
+    "degraded": false,
+    "calls": 154,
+    "verdict_counts": {
+      "STABLE": 1,
+      "FRAGILE": 1,
+      "INCONCLUSIVE": 0
+    },
+    "sweep_note": "1 stable, 1 fragile, 0 inconclusive finding(s) (checked: paraphrase, reorder).",
+    "skipped": null,
+    "replans": 0,
+    "critic_passes": 1,
+    "claim_robustness": [
+      "FRAGILE",
+      "STABLE"
+    ]
+  },
+  {
+    "case": "G4-bn",
+    "study": "G4-bn",
+    "lang": "bn",
+    "status": "PUBLISHED",
+    "degraded": false,
+    "calls": 151,
+    "verdict_counts": {
+      "STABLE": 0,
+      "FRAGILE": 0,
+      "INCONCLUSIVE": 2
+    },
+    "sweep_note": "0 stable, 0 fragile, 2 inconclusive finding(s) (checked: paraphrase, reorder).",
+    "skipped": null,
+    "replans": 0,
+    "critic_passes": 1,
+    "claim_robustness": [
+      "INCONCLUSIVE"
+    ]
+  },
+  {
+    "case": "sweep-disabled",
+    "study": "G4",
+    "lang": "en",
+    "status": "PUBLISHED",
+    "degraded": false,
+    "calls": 56,
+    "verdict_counts": null,
+    "sweep_note": "",
+    "skipped": {
+      "reason": "DISABLED_IN_PLAN",
+      "estimated_calls": 0,
+      "remaining_calls": 547
+    },
+    "replans": 0,
+    "critic_passes": 1,
+    "claim_robustness": []
+  },
+  {
+    "case": "gap-never-closes",
+    "study": "G4",
+    "lang": "en",
+    "status": "PUBLISHED",
+    "degraded": false,
+    "calls": 158,
+    "verdict_counts": {
+      "STABLE": 1,
+      "FRAGILE": 1,
+      "INCONCLUSIVE": 0
+    },
+    "sweep_note": "1 stable, 1 fragile, 0 inconclusive finding(s) (checked: paraphrase, reorder).",
+    "skipped": null,
+    "replans": 1,
+    "critic_passes": 2,
+    "claim_robustness": [
+      "FRAGILE",
+      "STABLE"
+    ]
+  }
+]
