@@ -2,7 +2,7 @@
 
 Reviewer: Samprity, the AI-claims reviewer named in the dossier. I checked each row of the [claims ledger](SUB-01-dossier.md#3-claims-ledger-internal--for-sampritys-review) against the repository on 14 Dec. The ledger was written at `48b711d`, and a lot has merged since.
 
-> **Push first.** Rows marked ★ depend on Samprity's commits up to `cd00489`. Those commits exist locally and are **not on `origin/main` yet** (`origin/main` is at `87c7e77`). Claim them only after they are pushed. Otherwise keep the old wording.
+> **Pushed.** Rows marked ★ depend on Samprity's commits, which reached `origin/main` at `6a193ac` on 14 Dec, so those rows can now be upgraded. See the [evidence summary](SUB-01-ai-evidence-summary.md) for paste-ready text.
 
 ## Verdicts
 
