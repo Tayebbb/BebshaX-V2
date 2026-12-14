@@ -10,15 +10,15 @@ Started 14 Dec 2026 (T+0 = this commit). Audited against `origin/main` at `07fe1
 |---|---:|
 | Total tasks (09 roadmap incl. stretch + 10 extension, de-duplicated) | 93 |
 | Formally accepted (reviewer sign-off recorded) | 0 |
-| Implemented, awaiting review or validation | 27 |
+| Implemented, awaiting review or validation | 29 |
 | Standalone LIVE-tested (agents) | 8 |
 | Production-integrated (runs in the product worker with real services) | 0 |
 | Deployed (staging, FAKE/health only) | 1 |
-| Partially implemented | 23 |
-| Not started | 43 |
-| Blocked by an unbuilt dependency (of the unfinished) | 25 |
+| Partially implemented | 24 |
+| Not started | 40 |
+| Blocked by an unbuilt dependency (of the unfinished) | 24 |
 | Need human work (reviews, video, conversations, organizer contact) | 7 |
-| Estimated remaining engineering + human hours | 245 h |
+| Estimated remaining engineering + human hours | 230 h |
 
 Implementation is not acceptance. **No task is formally accepted:** no reviewer sign-off is recorded anywhere. **No task is production-integrated:** the Run worker (`jobs/run_common.py`) still builds FAKE tools, so every LIVE agent result is standalone.
 
@@ -58,13 +58,13 @@ Reconciliation notes:
 | ML-06 | bn_in_proxy pack + labels | Pantha | Pantha | Not started | None | ML-01 | region_label on 100%; CC-BY manifest | 6 | P0 | T+10 |
 | ML-02 | Persona selector (TF-IDF+BM25 RRF) | Pantha | Pantha | Not started | None | ML-01 | Deterministic; abstains, no padding | 8 | P0 | T+12 |
 | ML-03 | Selector eval (120 items, κ, nDCG@10) | Pantha | Pantha (+Samprity labels) | Not started | Needs human work | ML-02, ML-06 | Relevance set + double labels | 8 | P0 | T+18 |
-| ML-04 | Deterministic statistics | Pantha | Samprity | Not started | None | C-02 | Property tests; byte-identical (NFR-4) | 8 | P0 | T+10 |
-| ML-05 | Robustness scoring | Pantha | Samprity | Not started | None | ML-04 | Planted-case tests | 4 | P1 | T+13 |
+| ML-04 | Deterministic statistics | Pantha | Samprity | Implemented | Unit/integration-tested | C-02 | Implemented a5a4a8c; worker registry swap (with Sazid); Pantha review | 1 | P0 | T+10 |
+| ML-05 | Robustness scoring | Pantha | Samprity | Implemented | Unit/integration-tested | ML-04 | Implemented 2263a92, 10/10 planted cases; AI-09 LIVE re-run on it; review | 1 | P1 | T+13 |
 | ML-07 | Retrieval eval (40 queries) | Pantha | Samprity | Not started | None | BE-06 | Paired bootstrap recall@8 report | 4 | P1 | T+18 |
 | AI-01 | LangGraph spike | Samprity | Samprity | Implemented | Awaiting review | C-00 | Sazid sign-off on memo | 0 | P0 | T+4 |
 | AI-02 | Model gateway | Samprity | Samprity | Implemented | Unit/integration-tested | AI-01 | Pantha sign-off | 0 | P0 | T+4 |
 | AI-03 | Walking skeleton in worker | Samprity | Samprity | Implemented | Unit/integration-tested | AI-01, AI-02, C-02, BE-01 | FAKE run PUBLISHED on staging (needs INF-06 + BE-07) | 1 | P0 | T+12 |
-| AI-04 | Guard + planner + approval | Samprity | Samprity | Implemented | Standalone LIVE-tested | AI-03 | Role-specific classifier routing + re-gate; human rubric; Pantha review | 2 | P0 | T+3 |
+| AI-04 | Guard + planner + approval | Samprity | Samprity | Implemented | Standalone LIVE-tested | AI-03 | Routing fix done + LIVE re-gated (86d850b); human rubric; Pantha review | 0.5 | P0 | T+3 |
 | AI-05 | Evidence Analyst | Samprity | Samprity | Implemented | Standalone LIVE-tested | AI-03, BE-06 | Worker activation of real search; human citation audit | 1 | P0 | T+12 |
 | AI-06 | Persona panel + SelectPanel | Samprity | Samprity | Implemented | Standalone LIVE-tested | AI-03, ML-02 | Wire ML-02 when it lands | 1 | P0 | T+14 |
 | AI-07 | Critic / verifier | Samprity | Samprity | Implemented | Standalone LIVE-tested | AI-05, AI-06, ML-04 | Real resolve_citation + ML-04; κ | 1 | P0 | T+12 |
@@ -107,7 +107,7 @@ Reconciliation notes:
 | AX-BE-02 | Neo4j repository + projections | Samprity | Samprity | Not started | None | AX-BE-01, BE-06, BE-07, AX-INF-01 | Idempotent projection of sources + published run graph | 6 | P1 | T+11 |
 | AX-BE-03 | Graph candidate retrieval + RRF + ablation | Samprity | Samprity | Not started | None | AX-BE-02, ML-07 | Bounded traversal, fallback, recall/MRR report | 4 | P1 | T+14 |
 | AX-AI-02 | Graph-assisted search in Evidence Analyst | Pantha | Samprity | Not started | None | AI-05, AX-BE-03 | Same call limits + untrusted handling | 3 | P1 | T+15 |
-| AX-BE-04 | Delta Bronze/Silver/Gold + DuckDB reads | Sazid | Samprity | Not started | None | AX-BE-01, ML-04, AX-INF-01 | Two versioned snapshots; stats parity | 7 | P1 | T+15 |
+| AX-BE-04 | Delta Bronze/Silver/Gold + DuckDB reads | Sazid | Samprity | Partial | Unit/integration-tested | AX-BE-01, ML-04, AX-INF-01 | Local Delta + DuckDB done (6323034); GCS storage, API endpoints, projection job | 3 | P1 | T+15 |
 | AX-INF-02 | Projection jobs, telemetry, failure recovery | Pantha | Sazid | Not started | None | INF-05, AX-BE-01/02/04 | Crash/retry idempotent; core run unaffected | 4 | P1 | T+16 |
 | AX-AI-03 | MCP Genome + Analytics tools | Pantha | Samprity | Not started | None | AI-13, AX-BE-02/04 | Real client transcript; foreign IDs rejected | 5 | P1 | T+17 |
 | AX-AI-05 | Verification MCP interface | Pantha | Samprity | Not started | None | AX-AI-03 | Distinct claim-support tool | 2 | P2 | T+18 |
@@ -251,4 +251,7 @@ Newest first. Each entry: what changed, rung reached, commit, evidence.
 
 | Time | Task | Change | Rung | Commit | Evidence |
 |---|---|---|---|---|---|
+| T+3 | AX-BE-04 | Delta Bronze/Silver/Gold + DuckDB reads; MERGE dedupe; pinned snapshots; scoped reads; purge with re-pinning. 3 acceptance tests on real FAKE runs. Neo4j still blocked: no Docker or Java on this machine | Unit (local Delta) | `ed8f0e9`–`6323034` | `tests/unit/lakehouse/` |
+| T+2 | ML-04, ML-05 | Seeded percentile bootstrap, paired deltas, DIST, normalised-entropy diversity; robustness verdicts. A row-order bug found and fixed before commit. 10/10 planted cases; full FAKE workflow publishes on them | Unit | `a5a4a8c`, `2263a92`, `3814aae` | `tests/unit/ml/`, `tests/unit/agents/test_real_stats.py` |
+| T+1 | AI-04 | Classifier on REASONING tier only. LIVE mixed route: 27/27 policy + 11/11 plans PASS; G8 + G8-bn PUBLISHED PASS | LIVE (standalone) | `86d850b`, `a261617` | `evals/reports/2026-12-14-86d850b-ai04-live.md`, `evals/reports/2026-12-14-3814aae-ai08-LIVE-focused.md` |
 | T+0 | — | Baseline audit; remote main `07fe18b`; `tayeb/frontend` 37 commits unmerged; no open teammate work on BE-07/ML-* found on any branch | — | `07fe18b` | this document |
