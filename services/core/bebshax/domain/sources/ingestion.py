@@ -8,7 +8,7 @@ from collections.abc import Awaitable, Callable, Mapping
 from datetime import UTC, datetime
 from pathlib import PurePosixPath
 
-from sqlalchemy import delete, insert, select
+from sqlalchemy import delete, func, insert, select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -16,6 +16,7 @@ from bebshax.data.models.sources import Source, SourceChunk, SourceStagedUpload
 
 from .extraction import ExtractionError, TextChunk, chunk_text, extract_text
 from .fetch import FetchBlocked, FetchError, FetchedSource, fetch_source
+from .policy import SOURCE_RETENTION
 
 _URL_MEDIA_TYPES = frozenset({"text/html", "text/plain", "text/markdown"})
 _DUPLICATE_CONTENT = "A Source with identical content already exists in this Study."
@@ -34,6 +35,7 @@ async def ingest_source(
         Source.workspace_id == payload["workspace_id"],
         Source.study_id == payload["study_id"],
         Source.status == "PENDING",
+        Source.created_at > func.clock_timestamp() - SOURCE_RETENTION,
     )
     target = select(Source).where(*scope)
     staged = (
