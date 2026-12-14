@@ -29,6 +29,7 @@ from bebshax.data.database import create_engine
 from bebshax.domain.sources.dispatch import reconcile_pending_source_dispatches
 from bebshax.domain.sources.embedding import configured_evidence_embeddings
 from bebshax.domain.sources.embedding_jobs import reconcile_source_embeddings
+from bebshax.domain.sources.expiry import expire_sources
 from bebshax.jobs.handlers import default_handlers
 from bebshax.jobs.migrate import (
     LATEST_MIGRATION_VERSION,
@@ -56,6 +57,8 @@ async def _reconcile_jobs(
     sessions: async_sessionmaker[AsyncSession], queue: JobQueue, *, embeddings_enabled: bool = False,
 ) -> None:
     await reconcile_runs(sessions, queue)
+    async with sessions.begin() as session:
+        await expire_sources(session)
     async with sessions.begin() as session:
         await reconcile_pending_source_dispatches(session, queue)
     async with sessions.begin() as session:
