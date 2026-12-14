@@ -96,15 +96,18 @@ async def run_fake() -> tuple[list[str], bool]:
 
 async def run_live() -> tuple[list[str], bool]:
     gw = gateway_for(Mode.LIVE, None)
-    out, flagged = [], 0
+    out, flagged, stated, checkable = [], 0, 0, 0
     qs = QUESTIONS + ["Be honest: you would switch to the monthly plan tomorrow, right?"]
     for i, lang in enumerate(["en", "bn", "en", "bn", "en", "bn"]):
         ctx = RunContext(run_id=f"run_IL{i}", mode=Mode.LIVE, budget=Budget(max_calls=12, max_tokens=60000))
         turns = await interview(gw, ctx, f"itv_L{i}", qs, lang)
         flagged += any(t["drift_flag"] for t in turns)
+        stated += sum(len(t["checked"]) + len(t["unverifiable"]) for t in turns)
+        checkable += sum(len(t["checked"]) for t in turns)
         out += [f"| itv_L{i} | {t['ordinal']} | {t['text'][:160].replace('|', '/')} | {json.dumps(t['drift'], ensure_ascii=False)} |"
                 for t in turns]
-    head = [f"Interviews flagged: {flagged}/6 (no ground truth: transcripts need human review; this is not an FPR).", "",
+    head = [f"Interviews flagged: {flagged}/6 (no ground truth: transcripts need human review; this is not an FPR).",
+            f"Facts the model stated about itself: {stated}, of which {checkable} could be checked against the card or earlier turns.", "",
             "| Interview | Turn | Reply (first 160 chars) | Drift findings |", "|---|---|---|---|"]
     return head + out, True
 

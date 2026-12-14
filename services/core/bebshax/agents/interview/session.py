@@ -58,4 +58,5 @@ class InterviewSession:
         self.memory.add(turn)
         return {"interview_id": self.interview_id, "persona_id": self.persona["persona_id"], "ordinal": ordinal,
                 "role": "persona", "text": out["reply"], "provenance": "SYNTHETIC", "drift_flag": bool(findings),
-                "drift": findings, "unverifiable": unverifiable}
+                "drift": findings, "unverifiable": unverifiable,
+                "checked": [f["about"] for f in out["stated_facts"] if f["about"] not in unverifiable]}
