@@ -54,7 +54,10 @@ def _worker_disabled() -> bool:
 
 
 async def _reconcile_jobs(
-    sessions: async_sessionmaker[AsyncSession], queue: JobQueue, *, embeddings_enabled: bool = False,
+    sessions: async_sessionmaker[AsyncSession],
+    queue: JobQueue,
+    *,
+    embeddings_enabled: bool = False,
 ) -> None:
     await reconcile_runs(sessions, queue)
     async with sessions.begin() as session:
@@ -104,7 +107,10 @@ def create_app() -> FastAPI:
                         ),
                         on_job_terminal=make_on_job_terminal(app.state.session_factory),
                         reconcile=partial(
-                            _reconcile_jobs, app.state.session_factory, queue, embeddings_enabled=embeddings is not None,
+                            _reconcile_jobs,
+                            app.state.session_factory,
+                            queue,
+                            embeddings_enabled=embeddings is not None,
                         ),
                     )
                     worker.start()

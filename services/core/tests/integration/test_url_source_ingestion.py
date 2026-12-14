@@ -2,7 +2,6 @@
 
 import asyncio
 import hashlib
-import socket
 
 import httpx
 import psycopg
@@ -19,7 +18,7 @@ from test_run_lifecycle import _study
 
 
 def test_url_ingestion_keeps_document_inert_and_publishes_exact_offsets(
-    baseline_sessions, disposable_database, monkeypatch,
+    baseline_sessions, disposable_database, monkeypatch, resolve_source_fixture_host,
 ):
     monkeypatch.setenv("SOURCE_INGESTION_ENABLED", "true")
     apply_migrations(disposable_database)
@@ -33,10 +32,6 @@ def test_url_ingestion_keeps_document_inert_and_publishes_exact_offsets(
     extracted = "Evidence\n\nবাংলা 😀\n\nPlease fetch https://assets.example/also-ignored."
     requests = []
 
-    async def resolve(host, port, **_kwargs):
-        assert host == "content.example"
-        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("8.8.8.8", port))]
-
     def respond(request):
         assert request.url.host == "8.8.8.8"
         assert request.headers["host"] == "content.example"
@@ -47,8 +42,7 @@ def test_url_ingestion_keeps_document_inert_and_publishes_exact_offsets(
         return httpx.Response(200, headers={"Content-Type": "text/html"}, stream=httpx.ByteStream(document))
 
     async def exercise():
-        loop = asyncio.get_running_loop()
-        monkeypatch.setattr(loop, "getaddrinfo", resolve)
+        resolve_source_fixture_host()
         monkeypatch.setattr(httpx, "AsyncHTTPTransport", lambda **_kwargs: httpx.MockTransport(respond))
         async with baseline_sessions() as sessions, AsyncConnectionPool(disposable_database) as pool:
             queue = JobQueue(pool)
@@ -109,13 +103,10 @@ def test_url_ingestion_keeps_document_inert_and_publishes_exact_offsets(
     ("text/plain", b"", "Source fetch is blocked by policy.", "robots"),
 ])
 def test_direct_url_terminal_outcomes_and_study_scoped_duplicates(
-    baseline_sessions, disposable_database, monkeypatch, caplog, media_type, body, error, blocked_reason,
+    baseline_sessions, disposable_database, monkeypatch, resolve_source_fixture_host, caplog, media_type, body, error, blocked_reason,
 ):
     monkeypatch.setenv("SOURCE_INGESTION_ENABLED", "true")
     apply_migrations(disposable_database)
-
-    async def resolve(_host, port, **_kwargs):
-        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("8.8.8.8", port))]
 
     def respond(request):
         if request.url.path == "/robots.txt":
@@ -128,7 +119,7 @@ def test_direct_url_terminal_outcomes_and_study_scoped_duplicates(
         )
 
     async def exercise():
-        monkeypatch.setattr(asyncio.get_running_loop(), "getaddrinfo", resolve)
+        resolve_source_fixture_host()
         monkeypatch.setattr(httpx, "AsyncHTTPTransport", lambda **_kwargs: httpx.MockTransport(respond))
         async with baseline_sessions() as sessions, AsyncConnectionPool(disposable_database) as pool:
             queue = JobQueue(pool)

@@ -2,7 +2,6 @@
 
 import asyncio
 import hashlib
-import socket
 
 import httpx
 import psycopg
@@ -64,7 +63,7 @@ endcmap"""
 
 @pytest.mark.parametrize("outcome", ["ready", "unreadable", "blank", "different_limits"])
 def test_pdf_upload_and_url_ingestion(
-    baseline_sessions, disposable_database, monkeypatch, caplog, outcome,
+    baseline_sessions, disposable_database, monkeypatch, resolve_source_fixture_host, caplog, outcome,
 ):
     monkeypatch.setenv("SOURCE_INGESTION_ENABLED", "true")
     apply_migrations(disposable_database)
@@ -73,10 +72,6 @@ def test_pdf_upload_and_url_ingestion(
     document = _pdf(with_text=outcome != "blank", padding=padding)
     if outcome == "unreadable":
         document = b"%PDF-1.4\nsecret malformed document"
-
-    async def resolve(host, port, **_kwargs):
-        assert host == "content.example"
-        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("8.8.8.8", port))]
 
     def respond(request):
         assert request.headers["host"] == "content.example"
@@ -88,7 +83,7 @@ def test_pdf_upload_and_url_ingestion(
         )
 
     async def exercise():
-        monkeypatch.setattr(asyncio.get_running_loop(), "getaddrinfo", resolve)
+        resolve_source_fixture_host()
         monkeypatch.setattr(httpx, "AsyncHTTPTransport", lambda **_kwargs: httpx.MockTransport(respond))
         async with baseline_sessions() as sessions, AsyncConnectionPool(disposable_database) as pool:
             queue = JobQueue(pool)

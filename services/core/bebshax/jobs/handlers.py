@@ -175,7 +175,10 @@ async def _embed_source_job(
     embeddings: EvidenceEmbeddings | None,
 ) -> dict[str, str]:
     return await embed_source_job(
-        job.payload, session_factory=session_factory, fence=_source_lease_fence(job, queue), embeddings=embeddings,
+        job.payload,
+        session_factory=session_factory,
+        fence=_source_lease_fence(job, queue),
+        embeddings=embeddings,
     )
 
 
@@ -192,9 +195,14 @@ def default_handlers(
         handlers[REPLAY_JOB_KIND] = partial(run_replay_job, session_factory=session_factory, queue=queue)
         if queue is not None:
             handlers[SOURCE_EMBED_JOB_KIND] = partial(
-                _embed_source_job, session_factory=session_factory, queue=queue, embeddings=source_embeddings,
+                _embed_source_job,
+                session_factory=session_factory,
+                queue=queue,
+                embeddings=source_embeddings,
             )
             handlers[SOURCE_INGEST_JOB_KIND] = partial(
-                _ingest_source_job, session_factory=session_factory, queue=queue,
+                _ingest_source_job,
+                session_factory=session_factory,
+                queue=queue,
             )
     return handlers

@@ -1,4 +1,5 @@
 """Schedule or reopen keyed background jobs inside an application transaction."""
+
 from __future__ import annotations
 
 from datetime import timedelta
@@ -37,13 +38,19 @@ def retryable_job_key(key: ColumnElement[str], *, cooldown: timedelta) -> Column
 
 
 async def schedule_retryable_jobs(
-    session: AsyncSession, kind: str, candidates: Select, *, cooldown: timedelta,
+    session: AsyncSession,
+    kind: str,
+    candidates: Select,
+    *,
+    cooldown: timedelta,
 ) -> int:
     """Insert selected (key, payload) rows or reopen cooled-down jobs of the same kind."""
     statement = insert(_jobs).from_select(
         ("id", "kind", "idempotency_key", "payload"),
         candidates.with_only_columns(
-            func.gen_random_uuid(), literal(kind), *candidates.selected_columns,
+            func.gen_random_uuid(),
+            literal(kind),
+            *candidates.selected_columns,
         ),
     )
     upsert = statement.on_conflict_do_update(
