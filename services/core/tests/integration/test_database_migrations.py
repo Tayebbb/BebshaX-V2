@@ -16,7 +16,8 @@ APPLICATION_TABLES = set("""
     user workspace study scenario source source_chunk run run_step run_event api_idempotency
     persona_pack panel_member panel_response panel_stat claim citation contradiction brief model_call
 """.split())
-POST_BASELINE_TABLES = {"source_ingestion_request", "source_staged_upload", "run_dispatch", "run_admission"}
+POST_BASELINE_TABLES = {"source_ingestion_request", "source_staged_upload", "run_dispatch", "run_admission",
+                        "projection_outbox"}
 POST_BASELINE_COLUMNS = {
     "source_chunk": {"embedding", "embedding_space"},
     "run": {"terminal_at", "recording_expired_at", "fake_artifacts"},
