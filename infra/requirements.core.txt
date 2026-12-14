@@ -10,3 +10,6 @@ pgvector>=0.4.1,<0.5
 PyJWT[crypto]>=2.9,<3
 python-multipart>=0.0.12,<1
 pypdf>=7.3.1,<8
+deltalake>=1.0,<2
+duckdb>=1.1,<2
+pyarrow>=17
