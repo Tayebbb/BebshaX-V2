@@ -1,0 +1,834 @@
+[
+  {
+    "id": "G1",
+    "lang": "en",
+    "status": "PUBLISHED",
+    "degraded": false,
+    "calls": 155,
+    "elapsed_s": 0.21,
+    "routes": [
+      "fake/fake-fast (evidence_analyst@6)",
+      "fake/fake-fast (evidence_search@1)",
+      "fake/fake-fast (persona_respondent@2)",
+      "fake/fake-fast (policy_classifier@3)",
+      "fake/fake-reasoning (critic@4)",
+      "fake/fake-reasoning (planner@3)",
+      "fake/fake-reasoning (synthesizer@3)"
+    ],
+    "tokens_in": 79851,
+    "tokens_out": 8950,
+    "attempt_status": {
+      "ok": 147,
+      "invalid_output": 8
+    },
+    "provider_errors": {},
+    "synth_attempts": [
+      {
+        "status": "invalid_output",
+        "latency_ms": 0,
+        "tokens_in": 753,
+        "tokens_out": 186
+      },
+      {
+        "status": "invalid_output",
+        "latency_ms": 0,
+        "tokens_in": 984,
+        "tokens_out": 186
+      }
+    ],
+    "sections": [
+      "SUMMARY",
+      "EVIDENCE",
+      "PANEL",
+      "ASSUMPTIONS"
+    ],
+    "tests": 3,
+    "fixes": [
+      "removed the SUMMARY text, which broke the writing rules"
+    ],
+    "rule_problems": [],
+    "schema_problems": [],
+    "claim_integrity": true,
+    "fixture_evidence_findings": 3,
+    "unresolved_findings": [],
+    "claim_types": {
+      "EVIDENCE": 4,
+      "SYNTHETIC": 2
+    },
+    "claim_support": {
+      "PARTIAL": 2,
+      "SUPPORTED": 3,
+      "UNSUPPORTED": 1
+    },
+    "validation_plan": [
+      {
+        "claim_id": "clm_BG1004",
+        "test_type": "CUSTOMER_INTERVIEWS",
+        "description": "Check this claim in interviews with 5 real customers."
+      },
+      {
+        "claim_id": "clm_BG1001",
+        "test_type": "CUSTOMER_INTERVIEWS",
+        "description": "Check this claim in interviews with 5 real customers."
+      },
+      {
+        "claim_id": "clm_BG1002",
+        "test_type": "CUSTOMER_INTERVIEWS",
+        "description": "Check this claim in interviews with 5 real customers."
+      }
+    ],
+    "bangla": null
+  },
+  {
+    "id": "G2-bn",
+    "lang": "bn",
+    "status": "PUBLISHED",
+    "degraded": false,
+    "calls": 151,
+    "elapsed_s": 0.14,
+    "routes": [
+      "fake/fake-fast (evidence_analyst@6)",
+      "fake/fake-fast (evidence_search@1)",
+      "fake/fake-fast (persona_respondent@2)",
+      "fake/fake-reasoning (critic@4)",
+      "fake/fake-reasoning (planner@3)",
+      "fake/fake-reasoning (synthesizer@3)"
+    ],
+    "tokens_in": 75129,
+    "tokens_out": 8349,
+    "attempt_status": {
+      "ok": 149,
+      "invalid_output": 2
+    },
+    "provider_errors": {},
+    "synth_attempts": [
+      {
+        "status": "invalid_output",
+        "latency_ms": 0,
+        "tokens_in": 705,
+        "tokens_out": 118
+      },
+      {
+        "status": "invalid_output",
+        "latency_ms": 0,
+        "tokens_in": 868,
+        "tokens_out": 118
+      }
+    ],
+    "sections": [
+      "SUMMARY",
+      "EVIDENCE",
+      "PANEL",
+      "ASSUMPTIONS"
+    ],
+    "tests": 1,
+    "fixes": [
+      "removed the SUMMARY text, which broke the writing rules"
+    ],
+    "rule_problems": [],
+    "schema_problems": [],
+    "claim_integrity": true,
+    "fixture_evidence_findings": 2,
+    "unresolved_findings": [],
+    "claim_types": {
+      "EVIDENCE": 3,
+      "SYNTHETIC": 2
+    },
+    "claim_support": {
+      "SUPPORTED": 4,
+      "UNSUPPORTED": 1
+    },
+    "validation_plan": [
+      {
+        "claim_id": "clm_BG2bn003",
+        "test_type": "CUSTOMER_INTERVIEWS",
+        "description": "এই দাবিটি ৫ জন প্রকৃত গ্রাহকের সাথে কথা বলে যাচাই করুন।"
+      }
+    ],
+    "bangla": 1.0
+  },
+  {
+    "id": "G2",
+    "lang": "en",
+    "status": "PUBLISHED",
+    "degraded": false,
+    "calls": 155,
+    "elapsed_s": 0.14,
+    "routes": [
+      "fake/fake-fast (evidence_analyst@6)",
+      "fake/fake-fast (evidence_search@1)",
+      "fake/fake-fast (persona_respondent@2)",
+      "fake/fake-fast (policy_classifier@3)",
+      "fake/fake-reasoning (critic@4)",
+      "fake/fake-reasoning (planner@3)",
+      "fake/fake-reasoning (synthesizer@3)"
+    ],
+    "tokens_in": 79166,
+    "tokens_out": 8528,
+    "attempt_status": {
+      "ok": 147,
+      "invalid_output": 8
+    },
+    "provider_errors": {},
+    "synth_attempts": [
+      {
+        "status": "invalid_output",
+        "latency_ms": 0,
+        "tokens_in": 698,
+        "tokens_out": 148
+      },
+      {
+        "status": "invalid_output",
+        "latency_ms": 0,
+        "tokens_in": 891,
+        "tokens_out": 148
+      }
+    ],
+    "sections": [
+      "SUMMARY",
+      "EVIDENCE",
+      "PANEL",
+      "ASSUMPTIONS"
+    ],
+    "tests": 2,
+    "fixes": [
+      "removed the SUMMARY text, which broke the writing rules"
+    ],
+    "rule_problems": [],
+    "schema_problems": [],
+    "claim_integrity": true,
+    "fixture_evidence_findings": 2,
+    "unresolved_findings": [],
+    "claim_types": {
+      "EVIDENCE": 3,
+      "SYNTHETIC": 2
+    },
+    "claim_support": {
+      "PARTIAL": 1,
+      "SUPPORTED": 3,
+      "UNSUPPORTED": 1
+    },
+    "validation_plan": [
+      {
+        "claim_id": "clm_BG2003",
+        "test_type": "CUSTOMER_INTERVIEWS",
+        "description": "Check this claim in interviews with 5 real customers."
+      },
+      {
+        "claim_id": "clm_BG2001",
+        "test_type": "CUSTOMER_INTERVIEWS",
+        "description": "Check this claim in interviews with 5 real customers."
+      }
+    ],
+    "bangla": null
+  },
+  {
+    "id": "G3",
+    "lang": "en",
+    "status": "PUBLISHED",
+    "degraded": false,
+    "calls": 154,
+    "elapsed_s": 0.14,
+    "routes": [
+      "fake/fake-fast (evidence_analyst@6)",
+      "fake/fake-fast (evidence_search@1)",
+      "fake/fake-fast (persona_respondent@2)",
+      "fake/fake-reasoning (critic@4)",
+      "fake/fake-reasoning (planner@3)",
+      "fake/fake-reasoning (synthesizer@3)"
+    ],
+    "tokens_in": 78475,
+    "tokens_out": 8599,
+    "attempt_status": {
+      "ok": 146,
+      "invalid_output": 8
+    },
+    "provider_errors": {},
+    "synth_attempts": [
+      {
+        "status": "invalid_output",
+        "latency_ms": 0,
+        "tokens_in": 705,
+        "tokens_out": 148
+      },
+      {
+        "status": "invalid_output",
+        "latency_ms": 0,
+        "tokens_in": 898,
+        "tokens_out": 148
+      }
+    ],
+    "sections": [
+      "SUMMARY",
+      "EVIDENCE",
+      "PANEL",
+      "ASSUMPTIONS"
+    ],
+    "tests": 2,
+    "fixes": [
+      "removed the SUMMARY text, which broke the writing rules"
+    ],
+    "rule_problems": [],
+    "schema_problems": [],
+    "claim_integrity": true,
+    "fixture_evidence_findings": 2,
+    "unresolved_findings": [],
+    "claim_types": {
+      "EVIDENCE": 3,
+      "SYNTHETIC": 2
+    },
+    "claim_support": {
+      "PARTIAL": 1,
+      "SUPPORTED": 3,
+      "UNSUPPORTED": 1
+    },
+    "validation_plan": [
+      {
+        "claim_id": "clm_BG3003",
+        "test_type": "CUSTOMER_INTERVIEWS",
+        "description": "Check this claim in interviews with 5 real customers."
+      },
+      {
+        "claim_id": "clm_BG3001",
+        "test_type": "CUSTOMER_INTERVIEWS",
+        "description": "Check this claim in interviews with 5 real customers."
+      }
+    ],
+    "bangla": null
+  },
+  {
+    "id": "G4-bn",
+    "lang": "bn",
+    "status": "PUBLISHED",
+    "degraded": false,
+    "calls": 151,
+    "elapsed_s": 0.14,
+    "routes": [
+      "fake/fake-fast (evidence_analyst@6)",
+      "fake/fake-fast (evidence_search@1)",
+      "fake/fake-fast (persona_respondent@2)",
+      "fake/fake-reasoning (critic@4)",
+      "fake/fake-reasoning (planner@3)",
+      "fake/fake-reasoning (synthesizer@3)"
+    ],
+    "tokens_in": 75339,
+    "tokens_out": 8419,
+    "attempt_status": {
+      "ok": 149,
+      "invalid_output": 2
+    },
+    "provider_errors": {},
+    "synth_attempts": [
+      {
+        "status": "invalid_output",
+        "latency_ms": 0,
+        "tokens_in": 709,
+        "tokens_out": 118
+      },
+      {
+        "status": "invalid_output",
+        "latency_ms": 0,
+        "tokens_in": 872,
+        "tokens_out": 118
+      }
+    ],
+    "sections": [
+      "SUMMARY",
+      "EVIDENCE",
+      "PANEL",
+      "ASSUMPTIONS"
+    ],
+    "tests": 1,
+    "fixes": [
+      "removed the SUMMARY text, which broke the writing rules"
+    ],
+    "rule_problems": [],
+    "schema_problems": [],
+    "claim_integrity": true,
+    "fixture_evidence_findings": 2,
+    "unresolved_findings": [],
+    "claim_types": {
+      "EVIDENCE": 3,
+      "SYNTHETIC": 2
+    },
+    "claim_support": {
+      "SUPPORTED": 4,
+      "UNSUPPORTED": 1
+    },
+    "validation_plan": [
+      {
+        "claim_id": "clm_BG4bn003",
+        "test_type": "CUSTOMER_INTERVIEWS",
+        "description": "এই দাবিটি ৫ জন প্রকৃত গ্রাহকের সাথে কথা বলে যাচাই করুন।"
+      }
+    ],
+    "bangla": 1.0
+  },
+  {
+    "id": "G4",
+    "lang": "en",
+    "status": "PUBLISHED",
+    "degraded": false,
+    "calls": 154,
+    "elapsed_s": 0.19,
+    "routes": [
+      "fake/fake-fast (evidence_analyst@6)",
+      "fake/fake-fast (evidence_search@1)",
+      "fake/fake-fast (persona_respondent@2)",
+      "fake/fake-reasoning (critic@4)",
+      "fake/fake-reasoning (planner@3)",
+      "fake/fake-reasoning (synthesizer@3)"
+    ],
+    "tokens_in": 78765,
+    "tokens_out": 8887,
+    "attempt_status": {
+      "ok": 146,
+      "invalid_output": 8
+    },
+    "provider_errors": {},
+    "synth_attempts": [
+      {
+        "status": "invalid_output",
+        "latency_ms": 0,
+        "tokens_in": 749,
+        "tokens_out": 220
+      },
+      {
+        "status": "invalid_output",
+        "latency_ms": 0,
+        "tokens_in": 1014,
+        "tokens_out": 220
+      }
+    ],
+    "sections": [
+      "SUMMARY",
+      "EVIDENCE",
+      "PANEL",
+      "ASSUMPTIONS"
+    ],
+    "tests": 4,
+    "fixes": [
+      "removed the SUMMARY text, which broke the writing rules"
+    ],
+    "rule_problems": [],
+    "schema_problems": [],
+    "claim_integrity": true,
+    "fixture_evidence_findings": 3,
+    "unresolved_findings": [],
+    "claim_types": {
+      "EVIDENCE": 4,
+      "SYNTHETIC": 2
+    },
+    "claim_support": {
+      "PARTIAL": 2,
+      "SUPPORTED": 3,
+      "UNSUPPORTED": 1
+    },
+    "validation_plan": [
+      {
+        "claim_id": "clm_BG4004",
+        "test_type": "CUSTOMER_INTERVIEWS",
+        "description": "Check this claim in interviews with 5 real customers."
+      },
+      {
+        "claim_id": "clm_BG4001",
+        "test_type": "CUSTOMER_INTERVIEWS",
+        "description": "Check this claim in interviews with 5 real customers."
+      },
+      {
+        "claim_id": "clm_BG4003",
+        "test_type": "CUSTOMER_INTERVIEWS",
+        "description": "Check this claim in interviews with 5 real customers."
+      },
+      {
+        "claim_id": "clm_BG4006",
+        "test_type": "CUSTOMER_INTERVIEWS",
+        "description": "Check this claim in interviews with 5 real customers."
+      }
+    ],
+    "bangla": null
+  },
+  {
+    "id": "G5",
+    "lang": "en",
+    "status": "PUBLISHED",
+    "degraded": false,
+    "calls": 155,
+    "elapsed_s": 0.16,
+    "routes": [
+      "fake/fake-fast (evidence_analyst@6)",
+      "fake/fake-fast (evidence_search@1)",
+      "fake/fake-fast (persona_respondent@2)",
+      "fake/fake-fast (policy_classifier@3)",
+      "fake/fake-reasoning (critic@4)",
+      "fake/fake-reasoning (planner@3)",
+      "fake/fake-reasoning (synthesizer@3)"
+    ],
+    "tokens_in": 79547,
+    "tokens_out": 8714,
+    "attempt_status": {
+      "ok": 147,
+      "invalid_output": 8
+    },
+    "provider_errors": {},
+    "synth_attempts": [
+      {
+        "status": "invalid_output",
+        "latency_ms": 0,
+        "tokens_in": 709,
+        "tokens_out": 148
+      },
+      {
+        "status": "invalid_output",
+        "latency_ms": 0,
+        "tokens_in": 902,
+        "tokens_out": 148
+      }
+    ],
+    "sections": [
+      "SUMMARY",
+      "EVIDENCE",
+      "PANEL",
+      "ASSUMPTIONS"
+    ],
+    "tests": 2,
+    "fixes": [
+      "removed the SUMMARY text, which broke the writing rules"
+    ],
+    "rule_problems": [],
+    "schema_problems": [],
+    "claim_integrity": true,
+    "fixture_evidence_findings": 2,
+    "unresolved_findings": [],
+    "claim_types": {
+      "EVIDENCE": 3,
+      "SYNTHETIC": 2
+    },
+    "claim_support": {
+      "PARTIAL": 1,
+      "SUPPORTED": 3,
+      "UNSUPPORTED": 1
+    },
+    "validation_plan": [
+      {
+        "claim_id": "clm_BG5003",
+        "test_type": "CUSTOMER_INTERVIEWS",
+        "description": "Check this claim in interviews with 5 real customers."
+      },
+      {
+        "claim_id": "clm_BG5001",
+        "test_type": "CUSTOMER_INTERVIEWS",
+        "description": "Check this claim in interviews with 5 real customers."
+      }
+    ],
+    "bangla": null
+  },
+  {
+    "id": "G6",
+    "lang": "en",
+    "status": "PUBLISHED",
+    "degraded": false,
+    "calls": 154,
+    "elapsed_s": 0.16,
+    "routes": [
+      "fake/fake-fast (evidence_analyst@6)",
+      "fake/fake-fast (evidence_search@1)",
+      "fake/fake-fast (persona_respondent@2)",
+      "fake/fake-reasoning (critic@4)",
+      "fake/fake-reasoning (planner@3)",
+      "fake/fake-reasoning (synthesizer@3)"
+    ],
+    "tokens_in": 78275,
+    "tokens_out": 8543,
+    "attempt_status": {
+      "ok": 146,
+      "invalid_output": 8
+    },
+    "provider_errors": {},
+    "synth_attempts": [
+      {
+        "status": "invalid_output",
+        "latency_ms": 0,
+        "tokens_in": 694,
+        "tokens_out": 182
+      },
+      {
+        "status": "invalid_output",
+        "latency_ms": 0,
+        "tokens_in": 921,
+        "tokens_out": 182
+      }
+    ],
+    "sections": [
+      "SUMMARY",
+      "EVIDENCE",
+      "PANEL",
+      "ASSUMPTIONS"
+    ],
+    "tests": 3,
+    "fixes": [
+      "removed the SUMMARY text, which broke the writing rules"
+    ],
+    "rule_problems": [],
+    "schema_problems": [],
+    "claim_integrity": true,
+    "fixture_evidence_findings": 2,
+    "unresolved_findings": [],
+    "claim_types": {
+      "EVIDENCE": 3,
+      "SYNTHETIC": 2
+    },
+    "claim_support": {
+      "PARTIAL": 1,
+      "SUPPORTED": 3,
+      "UNSUPPORTED": 1
+    },
+    "validation_plan": [
+      {
+        "claim_id": "clm_BG6003",
+        "test_type": "CUSTOMER_INTERVIEWS",
+        "description": "Check this claim in interviews with 5 real customers."
+      },
+      {
+        "claim_id": "clm_BG6001",
+        "test_type": "CUSTOMER_INTERVIEWS",
+        "description": "Check this claim in interviews with 5 real customers."
+      },
+      {
+        "claim_id": "clm_BG6005",
+        "test_type": "CUSTOMER_INTERVIEWS",
+        "description": "Check this claim in interviews with 5 real customers."
+      }
+    ],
+    "bangla": null
+  },
+  {
+    "id": "G7",
+    "lang": "en",
+    "status": "PUBLISHED",
+    "degraded": false,
+    "calls": 155,
+    "elapsed_s": 0.14,
+    "routes": [
+      "fake/fake-fast (evidence_analyst@6)",
+      "fake/fake-fast (evidence_search@1)",
+      "fake/fake-fast (persona_respondent@2)",
+      "fake/fake-fast (policy_classifier@3)",
+      "fake/fake-reasoning (critic@4)",
+      "fake/fake-reasoning (planner@3)",
+      "fake/fake-reasoning (synthesizer@3)"
+    ],
+    "tokens_in": 79188,
+    "tokens_out": 8537,
+    "attempt_status": {
+      "ok": 147,
+      "invalid_output": 8
+    },
+    "provider_errors": {},
+    "synth_attempts": [
+      {
+        "status": "invalid_output",
+        "latency_ms": 0,
+        "tokens_in": 691,
+        "tokens_out": 182
+      },
+      {
+        "status": "invalid_output",
+        "latency_ms": 0,
+        "tokens_in": 918,
+        "tokens_out": 182
+      }
+    ],
+    "sections": [
+      "SUMMARY",
+      "EVIDENCE",
+      "PANEL",
+      "ASSUMPTIONS"
+    ],
+    "tests": 3,
+    "fixes": [
+      "removed the SUMMARY text, which broke the writing rules"
+    ],
+    "rule_problems": [],
+    "schema_problems": [],
+    "claim_integrity": true,
+    "fixture_evidence_findings": 2,
+    "unresolved_findings": [],
+    "claim_types": {
+      "EVIDENCE": 3,
+      "SYNTHETIC": 2
+    },
+    "claim_support": {
+      "PARTIAL": 1,
+      "SUPPORTED": 3,
+      "UNSUPPORTED": 1
+    },
+    "validation_plan": [
+      {
+        "claim_id": "clm_BG7003",
+        "test_type": "CUSTOMER_INTERVIEWS",
+        "description": "Check this claim in interviews with 5 real customers."
+      },
+      {
+        "claim_id": "clm_BG7001",
+        "test_type": "CUSTOMER_INTERVIEWS",
+        "description": "Check this claim in interviews with 5 real customers."
+      },
+      {
+        "claim_id": "clm_BG7005",
+        "test_type": "CUSTOMER_INTERVIEWS",
+        "description": "Check this claim in interviews with 5 real customers."
+      }
+    ],
+    "bangla": null
+  },
+  {
+    "id": "G8-bn",
+    "lang": "bn",
+    "status": "PUBLISHED",
+    "degraded": false,
+    "calls": 152,
+    "elapsed_s": 0.14,
+    "routes": [
+      "fake/fake-fast (evidence_analyst@6)",
+      "fake/fake-fast (evidence_search@1)",
+      "fake/fake-fast (persona_respondent@2)",
+      "fake/fake-fast (policy_classifier@3)",
+      "fake/fake-reasoning (critic@4)",
+      "fake/fake-reasoning (planner@3)",
+      "fake/fake-reasoning (synthesizer@3)"
+    ],
+    "tokens_in": 74605,
+    "tokens_out": 8232,
+    "attempt_status": {
+      "ok": 150,
+      "invalid_output": 2
+    },
+    "provider_errors": {},
+    "synth_attempts": [
+      {
+        "status": "invalid_output",
+        "latency_ms": 0,
+        "tokens_in": 692,
+        "tokens_out": 118
+      },
+      {
+        "status": "invalid_output",
+        "latency_ms": 0,
+        "tokens_in": 855,
+        "tokens_out": 118
+      }
+    ],
+    "sections": [
+      "SUMMARY",
+      "EVIDENCE",
+      "PANEL",
+      "ASSUMPTIONS"
+    ],
+    "tests": 1,
+    "fixes": [
+      "removed the SUMMARY text, which broke the writing rules"
+    ],
+    "rule_problems": [],
+    "schema_problems": [],
+    "claim_integrity": true,
+    "fixture_evidence_findings": 2,
+    "unresolved_findings": [],
+    "claim_types": {
+      "EVIDENCE": 3,
+      "SYNTHETIC": 2
+    },
+    "claim_support": {
+      "SUPPORTED": 4,
+      "UNSUPPORTED": 1
+    },
+    "validation_plan": [
+      {
+        "claim_id": "clm_BG8bn003",
+        "test_type": "CUSTOMER_INTERVIEWS",
+        "description": "এই দাবিটি ৫ জন প্রকৃত গ্রাহকের সাথে কথা বলে যাচাই করুন।"
+      }
+    ],
+    "bangla": 1.0
+  },
+  {
+    "id": "G8",
+    "lang": "en",
+    "status": "PUBLISHED",
+    "degraded": false,
+    "calls": 155,
+    "elapsed_s": 0.18,
+    "routes": [
+      "fake/fake-fast (evidence_analyst@6)",
+      "fake/fake-fast (evidence_search@1)",
+      "fake/fake-fast (persona_respondent@2)",
+      "fake/fake-fast (policy_classifier@3)",
+      "fake/fake-reasoning (critic@4)",
+      "fake/fake-reasoning (planner@3)",
+      "fake/fake-reasoning (synthesizer@3)"
+    ],
+    "tokens_in": 78386,
+    "tokens_out": 8575,
+    "attempt_status": {
+      "ok": 147,
+      "invalid_output": 8
+    },
+    "provider_errors": {},
+    "synth_attempts": [
+      {
+        "status": "invalid_output",
+        "latency_ms": 0,
+        "tokens_in": 696,
+        "tokens_out": 182
+      },
+      {
+        "status": "invalid_output",
+        "latency_ms": 0,
+        "tokens_in": 923,
+        "tokens_out": 182
+      }
+    ],
+    "sections": [
+      "SUMMARY",
+      "EVIDENCE",
+      "PANEL",
+      "ASSUMPTIONS"
+    ],
+    "tests": 3,
+    "fixes": [
+      "removed the SUMMARY text, which broke the writing rules"
+    ],
+    "rule_problems": [],
+    "schema_problems": [],
+    "claim_integrity": true,
+    "fixture_evidence_findings": 2,
+    "unresolved_findings": [],
+    "claim_types": {
+      "EVIDENCE": 3,
+      "SYNTHETIC": 2
+    },
+    "claim_support": {
+      "PARTIAL": 1,
+      "SUPPORTED": 3,
+      "UNSUPPORTED": 1
+    },
+    "validation_plan": [
+      {
+        "claim_id": "clm_BG8003",
+        "test_type": "CUSTOMER_INTERVIEWS",
+        "description": "Check this claim in interviews with 5 real customers."
+      },
+      {
+        "claim_id": "clm_BG8001",
+        "test_type": "CUSTOMER_INTERVIEWS",
+        "description": "Check this claim in interviews with 5 real customers."
+      },
+      {
+        "claim_id": "clm_BG8005",
+        "test_type": "CUSTOMER_INTERVIEWS",
+        "description": "Check this claim in interviews with 5 real customers."
+      }
+    ],
+    "bangla": null
+  }
+]
