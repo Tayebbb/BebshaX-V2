@@ -13,14 +13,14 @@ A founder decision question paired with market context, language, **Persona Pack
 _Avoid_: Project, survey, research, experiment
 
 **Study Snapshot**:
-The fixed record of a **Study**’s decision inputs and **Scenarios** as they were when a **Run** began.
+The fixed record of a **Study**’s decision inputs, **Scenarios**, and ready **Sources** when a **Run** began. A pinned **Source** is available to the **Run** only while the **Source** still exists.
 
 **Scenario**:
 A concrete option or variant within a **Study** against which a **Panel Member** evaluates the decision question.
 _Avoid_: Variant, arm, treatment, option
 
 **Source**:
-An external URL, uploaded document, or search artifact attached to a **Study** as primary evidence.
+An external URL, uploaded document, or search artifact attached to a **Study** as primary evidence. A **Source** is ready when its **Source Chunks** are searchable.
 _Avoid_: Document, attachment, file, reference
 
 **Source Chunk**:
