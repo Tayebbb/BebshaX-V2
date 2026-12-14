@@ -1,8 +1,7 @@
 """Gemini adapter (primary, ADR-002) using the official google-genai SDK.
 
 Structured output uses response_mime_type=application/json + response_json_schema, so the
-contracts/agent/*.schema.json files are passed as-is. The SDK is imported lazily so tests and
-FAKE runs do not need it. Not yet exercised against the live API: needs GEMINI_API_KEY.
+contracts/agent/*.schema.json files are passed as-is. The SDK is imported lazily for FAKE runs. Not yet exercised against the live API: needs GEMINI_API_KEY.
 """
 from __future__ import annotations
 
@@ -87,10 +86,22 @@ class GeminiProvider:
                               tokens_out=getattr(usage, "candidates_token_count", 0) or 0)
 
     async def embed(self, model: str, texts: list[str]) -> EmbedResult:
+        from google.genai import types as gt
+
+        config = None
+        contents: list[str] | list[gt.Content] = texts
+        if model == "gemini-embedding-2":
+            config = gt.EmbedContentConfig(output_dimensionality=768)
+            contents = [gt.Content(role="user", parts=[gt.Part(text=text)]) for text in texts]
         try:
-            resp = await self._c().aio.models.embed_content(model=model, contents=texts)
-        except ProviderError:
-            raise
-        except BaseException as exc:  # noqa: BLE001
-            raise classify(exc) from exc
-        return EmbedResult(vectors=[list(e.values) for e in resp.embeddings], tokens_in=sum(len(t) for t in texts) // 4)
+            resp = await asyncio.wait_for(
+                self._c().aio.models.embed_content(model=model, contents=contents, config=config), timeout=5,
+            )
+        except Exception as exc:
+            classified = exc if isinstance(exc, ProviderError) else classify(exc)
+            raise ProviderError(classified.kind, "Gemini embedding request failed.", classified.retry_after_s) from None
+        try:
+            vectors = [list(embedding.values) for embedding in resp.embeddings]
+        except (AttributeError, TypeError):
+            raise ProviderError(FailureKind.INVALID_OUTPUT, "Gemini embedding output is invalid.") from None
+        return EmbedResult(vectors=vectors, tokens_in=sum(len(text) for text in texts) // 4)

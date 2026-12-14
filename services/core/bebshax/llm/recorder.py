@@ -1,8 +1,4 @@
-"""Where model_call rows go. The gateway writes one CallRecord per attempt.
-
-The Postgres implementation writes to the model_call table (schema owned by data/, Pantha);
-it only needs to implement `record`. InMemoryRecorder is for tests and FAKE runs.
-"""
+"""Recorder protocol and its in-memory implementation."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field

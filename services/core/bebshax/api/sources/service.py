@@ -21,12 +21,10 @@ from bebshax.data.models.sources import (
     SourceStagedUpload,
 )
 from bebshax.data.models.studies import Study
+from bebshax.domain.sources.dispatch import SOURCE_INGEST_JOB_KIND
 
 from .schemas import SourceChunkOut, SourceOut, SourcePageOut, SourceUrlCreate
 from .upload import derive_file_title
-
-SOURCE_INGEST_JOB_KIND = "source.ingest"
-
 
 def derive_url_title(uri: str) -> str:
     """Derive a safe plain-text fallback title (1..300 chars) from a validated HTTP(S) URL."""

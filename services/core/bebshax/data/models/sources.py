@@ -48,6 +48,7 @@ class SourceChunk(Created, Scoped, Base):
     tsv = mapped_column(TSVECTOR, Computed("to_tsvector('simple'::regconfig, text)", persisted=True),
                         nullable=False)
     embedding = mapped_column(VECTOR(768), nullable=True)
+    embedding_space = mapped_column(String(64), nullable=True)
     __table_args__ = (
         reference("workspace_id source_id", "source", "workspace_id id", cascade=True),
         UniqueConstraint("source_id", "ordinal"),

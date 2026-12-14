@@ -2,7 +2,7 @@
 
 Owner: Samprity. Reviewer: Pantha. Spec: planning/05 §5, §7, §8.
 
-Every LLM node calls `Gateway.generate(request, run_context)`. No node talks to a provider directly.
+Model generation uses `Gateway.generate(request, run_context)`. Embeddings use `Gateway.embed(texts, run_context)`.
 
 ```python
 from bebshax.llm import Budget, Gateway, Mode, ModelRequest, RunContext, Tier, from_env
@@ -34,8 +34,10 @@ res.data        # validated JSON
 | Budget checked before every call, counting calls in flight (no overshoot during fan-out); failed calls count | `budget.py` |
 | Native JSON-schema output, validated; at most `max_repairs` re-prompts (Planner 2, others 1), then `InvalidOutput`. Never coerced | `gateway.generate` |
 | Cache: temperature 0 only, never `persona_respondent*` / `interview*`, primary-route results only, 7-day TTL | `cache.py`, `_check_cache_rules` |
-| One `CallRecord` (= `model_call` row) per attempt: failures, invalid outputs and cache hits included | `_record` |
+| One `CallRecord` per Run-scoped attempt or cache hit, including failures and invalid outputs | `_record` |
 | Cost estimate only from a configured price table; unpriced → `None`, never guessed | `config.cost_micros` |
+
+Evidence query embeddings use the calling Run's budget and recorder. Background Source Chunk indexing has no Run ID and uses its own per-batch gateway budget. Its outcome is tracked by the Source embedding job, and the gateway skips Run-level `model_call` records.
 
 The 8 failure kinds: `RATE_LIMIT`, `QUOTA`, `TIMEOUT`, `SERVER`, `AUTH`, `INVALID_OUTPUT`, `SAFETY_BLOCK`, `CONTEXT_LENGTH`.
 
@@ -50,12 +52,12 @@ pip install -r bebshax/llm/requirements.txt
 cd services/core && python -m pytest tests/unit/llm -q
 ```
 
-52 tests, all offline with FAKE providers. They cover the AI-02 acceptance (failover → degraded, budget raises, every call recorded, 8 kinds mapped) and the rules above.
+Offline tests cover failover, budgets, Run-scoped recording, failure classification, and Gemini embedding request serialization through the SDK with a local mock transport.
 
 ## Not done yet
 
 - **Live calls were not exercised.** The Gemini, LiteLLM and Ollama adapters are written against their documented APIs. The google-genai config fields and error attributes were checked against the installed SDK. No request has gone to a real endpoint. Needs a `GEMINI_API_KEY`, and Ollama on this machine.
 - **The secondary provider is undecided** (C-00, Sazid). The adapter works with any LiteLLM model string.
 - **Price table empty** until C-00 fills it from the pricing pages.
-- **Postgres recorder and cache store:** the `model_call` table belongs to `data/` (Pantha). `CallRecorder` and `Cache` are the protocols to implement.
+- **Postgres cache store:** `Cache` defines the persistence interface. The Run feature provides `PostgresRunCallRecorder` for the `model_call` table.
 - **Events:** the gateway emits only `model.degraded`. Nodes emit `budget.updated` at node boundaries from `budget.snapshot()`, as the golden fixtures do.

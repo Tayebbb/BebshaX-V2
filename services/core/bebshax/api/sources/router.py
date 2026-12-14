@@ -1,7 +1,6 @@
 """HTTP routes for Sources and Source Chunks."""
 from __future__ import annotations
 
-import os
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request, Response
@@ -14,6 +13,7 @@ from bebshax.api.validation import parse_json_model
 from bebshax.api.workspaces import WorkspaceAccess, require_resource_access
 from bebshax.data.models.sources import Source, SourceChunk
 from bebshax.data.models.studies import Study
+from bebshax.domain.sources.dispatch import source_ingestion_enabled
 
 from .schemas import SourceChunkOut, SourceOut, SourcePageOut, SourceUrlCreate
 from .service import (
@@ -29,10 +29,6 @@ router = APIRouter(tags=["Sources"])
 _require_study_read = require_resource_access(Study, writable=False)
 _require_study_write = require_resource_access(Study, writable=True)
 _require_source_write = require_resource_access(Source, writable=True)
-
-
-def _is_source_ingestion_enabled() -> bool:
-    return os.environ.get("SOURCE_INGESTION_ENABLED", "").strip().lower() in {"1", "true", "yes"}
 _require_chunk_read = require_resource_access(
     SourceChunk,
     writable=False,
@@ -53,7 +49,7 @@ async def create_study_source_route(
     content_type = (request.headers.get("content-type") or "").split(";", 1)[0].strip().lower()
     if content_type == "multipart/form-data":
         upload = await parse_multipart_source_upload(request)
-        if not _is_source_ingestion_enabled():
+        if not source_ingestion_enabled():
             raise ApiError(503, "UNAVAILABLE", "Source ingestion is currently disabled.")
         return await create_file_source(
             session,
@@ -67,7 +63,7 @@ async def create_study_source_route(
 
     payload = await parse_json_model(request, SourceUrlCreate)
 
-    if not _is_source_ingestion_enabled():
+    if not source_ingestion_enabled():
         raise ApiError(503, "UNAVAILABLE", "Source ingestion is currently disabled.")
 
     return await create_url_source(session, access, id, payload)

@@ -1,0 +1,20 @@
+{"id":"q01","language":"en","query":"delivery charges checkout","relevant":["c01","c02"]}
+{"id":"q02","language":"bn","query":"ডেলিভারি ফি চেকআউটে","relevant":["c01","c02"]}
+{"id":"q03","language":"en","query":"Did giving customers their money back encourage reuse of the detergent containers?","relevant":["c03","c04"]}
+{"id":"q04","language":"bn","query":"বোতল জামানত ফেরত","relevant":["c03","c04"]}
+{"id":"q05","language":"en","query":"How could office workers skip their food order without ending the whole plan?","relevant":["c05","c06"]}
+{"id":"q06","language":"bn","query":"ছুটির দিনে দুপুরের খাবারের অর্ডার বন্ধ রাখার উপায় কী ছিল?","relevant":["c05","c06"]}
+{"id":"q07","language":"en","query":"SMS appointment reminders","relevant":["c07","c08"]}
+{"id":"q08","language":"bn","query":"রোগী সময়মতো না আসার হার কমাতে আগের দিন কী পাঠানো হতো?","relevant":["c07","c08"]}
+{"id":"q09","language":"en","query":"What proof of payment did new customers want before prepaying for a fitting?","relevant":["c09","c10"]}
+{"id":"q10","language":"bn","query":"অগ্রিম রসিদ","relevant":["c09","c10"]}
+{"id":"q11","language":"en","query":"size-exchange desk","relevant":["c11","c12"]}
+{"id":"q12","language":"bn","query":"ভুল মাপের জুতা ফেরত না দিয়ে কীভাবে অন্য জোড়া পাওয়া যেত?","relevant":["c11","c12"]}
+{"id":"q13","language":"en","query":"What delivery arrangement saved trips when homes were spread out?","relevant":["c13","c14"]}
+{"id":"q14","language":"bn","query":"শুক্রবার সবজির সংগ্রহকেন্দ্র","relevant":["c13","c14"]}
+{"id":"q15","language":"en","query":"How did a shop keep popular exercise books available during transport delays?","relevant":["c15","c16"]}
+{"id":"q16","language":"bn","query":"বৃষ্টিতে খাতা মজুত","relevant":["c15","c16"]}
+{"id":"q17","language":"en","query":"What kept holiday cake customers from all lining up at once?","relevant":["c17","c18"]}
+{"id":"q18","language":"bn","query":"ঈদের কেক সংগ্রহের সময়","relevant":["c17","c18"]}
+{"id":"q19","language":"en","query":"weekly fee tutoring","relevant":["c19","c20"]}
+{"id":"q20","language":"bn","query":"দিনমজুর পরিবারের কাছে পড়ার টাকা কীভাবে সহজে আদায় করা হয়েছিল?","relevant":["c19","c20"]}

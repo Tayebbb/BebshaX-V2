@@ -13,7 +13,12 @@ from bebshax.agents.ports import FakePublishGate, MemoryStore
 from bebshax.agents.runner import ResearchRunner
 from bebshax.agents.runtime import Deps
 from bebshax.domain.runs.dispatch import EXECUTE_JOB_KIND, PLAN_JOB_KIND, REPLAY_JOB_KIND
-from bebshax.jobs.queue import Job
+from bebshax.domain.runs.store import LeaseLostError
+from bebshax.domain.sources.dispatch import SOURCE_INGEST_JOB_KIND
+from bebshax.domain.sources.embedding import EvidenceEmbeddings
+from bebshax.domain.sources.embedding_jobs import SOURCE_EMBED_JOB_KIND, embed_source_job
+from bebshax.domain.sources.ingestion import ingest_source
+from bebshax.jobs.queue import Job, JobQueue
 from bebshax.jobs.run_common import CancelCheck, build_fake_gateway
 from bebshax.jobs.run_execute import run_execute_job
 from bebshax.jobs.run_plan import run_plan_job
@@ -145,14 +150,59 @@ async def run_research_job(
     return result
 
 
+def _source_lease_fence(job: Job, queue: JobQueue) -> Callable[[AsyncSession], Awaitable[None]]:
+    async def fence(session: AsyncSession) -> None:
+        if not await queue.fence_lease(session, job.id, job.attempts):
+            raise LeaseLostError("Source job lease lost")
+
+    return fence
+
+
+async def _ingest_source_job(
+    job: Job,
+    *,
+    session_factory: async_sessionmaker[AsyncSession],
+    queue: JobQueue,
+) -> dict[str, str]:
+    return await ingest_source(job.payload, session_factory=session_factory, fence=_source_lease_fence(job, queue))
+
+
+async def _embed_source_job(
+    job: Job,
+    *,
+    session_factory: async_sessionmaker[AsyncSession],
+    queue: JobQueue,
+    embeddings: EvidenceEmbeddings | None,
+) -> dict[str, str]:
+    return await embed_source_job(
+        job.payload,
+        session_factory=session_factory,
+        fence=_source_lease_fence(job, queue),
+        embeddings=embeddings,
+    )
+
+
 def default_handlers(
     session_factory: async_sessionmaker[AsyncSession] | None = None,
     dsn: str | None = None,
     queue: Any = None,
+    source_embeddings: EvidenceEmbeddings | None = None,
 ) -> dict[str, JobHandler]:
     handlers: dict[str, JobHandler] = {DEFAULT_JOB_KIND: run_research_job}
     if session_factory is not None:
         handlers[PLAN_JOB_KIND] = partial(run_plan_job, session_factory=session_factory, dsn=dsn, queue=queue)
         handlers[EXECUTE_JOB_KIND] = partial(run_execute_job, session_factory=session_factory, dsn=dsn, queue=queue)
         handlers[REPLAY_JOB_KIND] = partial(run_replay_job, session_factory=session_factory, queue=queue)
+        if queue is not None:
+            handlers[SOURCE_EMBED_JOB_KIND] = partial(
+                _embed_source_job,
+                session_factory=session_factory,
+                queue=queue,
+                embeddings=source_embeddings,
+            )
+            handlers[SOURCE_INGEST_JOB_KIND] = partial(
+                _ingest_source_job,
+                session_factory=session_factory,
+                queue=queue,
+            )
     return handlers

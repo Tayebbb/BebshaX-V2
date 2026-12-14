@@ -1,8 +1,10 @@
 """Disposable PostgreSQL fixtures for application database tests."""
 
+import asyncio
 from contextlib import asynccontextmanager
 import os
 from pathlib import Path
+import socket
 from uuid import uuid4
 
 from alembic import command
@@ -56,3 +58,21 @@ def baseline_sessions(disposable_database, alembic_config):
             await engine.dispose()
 
     return sessions
+
+
+@pytest.fixture
+def resolve_source_fixture_host(monkeypatch):
+    """Stub fixture DNS without intercepting PostgreSQL's hostname lookup."""
+
+    def install():
+        loop = asyncio.get_running_loop()
+        getaddrinfo = loop.getaddrinfo
+
+        async def resolve(host, port, **kwargs):
+            if host == "content.example":
+                return [(socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", ("8.8.8.8", port))]
+            return await getaddrinfo(host, port, **kwargs)
+
+        monkeypatch.setattr(loop, "getaddrinfo", resolve)
+
+    return install

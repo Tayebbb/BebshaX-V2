@@ -12,6 +12,8 @@ from bebshax.domain.runs.dispatch import reconcile_pending_dispatches
 from bebshax.domain.runs.events import TERMINAL_STATES
 from bebshax.domain.runs.expiry import expire_run_recordings
 from bebshax.domain.runs.reconcile import reconcile_terminal_job
+from bebshax.domain.sources.dispatch import SOURCE_INGEST_JOB_KIND
+from bebshax.domain.sources.ingestion_reconcile import reconcile_failed_source_jobs
 from bebshax.jobs.queue import Job, JobQueue
 
 
@@ -61,9 +63,15 @@ async def reconcile_runs(
 def make_on_job_terminal(
     session_factory: async_sessionmaker[AsyncSession],
 ) -> Callable[[Job, str, str | None], Awaitable[Any]]:
-    """Build a callback for JobWorker to reconcile active Runs when a job fails or cancels."""
+    """Build a callback for JobWorker to reconcile Runs and Sources after terminal jobs."""
 
     async def _on_job_terminal(job: Job, job_status: str, last_error: str | None) -> None:
+        if job.kind == SOURCE_INGEST_JOB_KIND:
+            if job_status == "failed" and job.idempotency_key is not None:
+                async with session_factory.begin() as session:
+                    await reconcile_failed_source_jobs(session, idempotency_key=job.idempotency_key)
+            return
+
         workspace_id = job.payload.get("workspace_id")
         if not job.run_id or not isinstance(workspace_id, str):
             return
