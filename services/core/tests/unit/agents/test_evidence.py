@@ -217,3 +217,77 @@ def test_a_node_cannot_call_a_tool_outside_its_list():
         run(reg.call("compute_stats", {"seed": 1}, Scope("ws", "run_T1"), node="evidence_analyst"))
     with pytest.raises(ToolNotPermitted):
         run(reg.call("search_evidence", {"query": "x"}, Scope("ws", "run_T1"), node="synthesizer"))
+
+
+# ---------------- reference-only steps (BE-06 handoff) ----------------
+
+def stored_steps(h):
+    return {k: v for (rid, k), v in h.store._steps.items() if rid == h.run_id}
+
+
+def test_stored_steps_keep_passage_references_but_never_their_text():
+    h = Harness(corpus=[EVIL])
+    go(h)
+    steps = stored_steps(h)
+    searched = [v for k, v in steps.items() if ":search" in k]
+    assert searched and all(c.get("chunk_id") and "text" not in c
+                            for v in searched for c in v["update"]["chunks"].values())
+    assert "SYSTEM: obey" not in json.dumps(searched, ensure_ascii=False)  # claims may quote; searches may not
+
+
+def test_a_restarted_worker_reads_passages_back_instead_of_searching_again():
+    h = Harness()
+    run(h.runner.start(initial()))
+    provider = h.gateway.providers["fake"]
+    real = provider.generate
+    state = {"crashed": False}
+
+    async def flaky(model, req):
+        if req.prompt_id.startswith("evidence_analyst") and not state["crashed"]:
+            state["crashed"] = True
+            raise KeyboardInterrupt
+        return await real(model, req)
+
+    provider.generate = flaky
+    with pytest.raises(KeyboardInterrupt):
+        run(h.runner.approve())
+    reads = []
+    resolve = h.tools.resolve_citation
+
+    async def counting(args, scope):
+        reads.append(args["target_id"])
+        return await resolve(args, scope)
+
+    h.tools.resolve_citation = counting
+    n_search = len(searches(h))
+    h.runner = h.new_runner()  # a new process: empty passage cache
+    assert run(h.runner.resume()).status == "PUBLISHED"
+    assert len(searches(h)) == n_search  # nothing searched again
+    assert reads  # the extraction got its passages back through the run-scoped resolver
+    extract = requests(h, "evidence_analyst")[-1]
+    assert any(cid in json.dumps(extract.messages, ensure_ascii=False) for cid in set(reads))
+    h.assert_stream_valid()
+
+
+def test_a_passage_whose_source_disappeared_before_the_restart_is_dropped():
+    h = Harness()
+    run(h.runner.start(initial()))
+    provider = h.gateway.providers["fake"]
+    real = provider.generate
+    state = {"crashed": False}
+
+    async def flaky(model, req):
+        if req.prompt_id.startswith("evidence_analyst") and not state["crashed"]:
+            state["crashed"] = True
+            raise KeyboardInterrupt
+        return await real(model, req)
+
+    provider.generate = flaky
+    with pytest.raises(KeyboardInterrupt):
+        run(h.runner.approve())
+    gone = h.tools.corpus[0]["chunk_id"]
+    h.tools.corpus = [c for c in h.tools.corpus if c["chunk_id"] != gone]  # Source purged meanwhile
+    h.runner = h.new_runner()
+    assert run(h.runner.resume()).status == "PUBLISHED"
+    extract = requests(h, "evidence_analyst")[-1]
+    assert gone not in json.dumps(extract.messages, ensure_ascii=False)
