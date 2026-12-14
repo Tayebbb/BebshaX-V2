@@ -24,6 +24,7 @@ KNOWN_EVENT_TYPES = {
     "tool.called", "tool.completed", "panel.progress", "evidence.claims_extracted",
     "stats.ready", "robustness.ready", "robustness.skipped", "critic.summary", "replan.started",
     "budget.updated", "model.degraded", "brief.published", "run.completed", "run.failed", "run.cancelled",
+    "projection.status",
 }
 TERMINAL = {"PUBLISHED", "CANCELLED", "BUDGET_EXCEEDED", "FAILED_POLICY", "FAILED_VALIDATION",
             "FAILED_LLM_OUTPUT", "FAILED_PROVIDER", "FAILED_INSUFFICIENT_DATA", "FAILED_INTERNAL"}
