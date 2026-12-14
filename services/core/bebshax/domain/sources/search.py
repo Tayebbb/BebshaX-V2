@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from bebshax.data.models import Run, Source, SourceChunk
 from bebshax.tools.registry import Scope
 
-from .retention import SOURCE_RETENTION
+from .policy import SOURCE_RETENTION
 
 
 class PostgresEvidenceSearch:
