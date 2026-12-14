@@ -68,13 +68,13 @@ rendered page.
 
 | Requirement | Was | Now | Evidence |
 |---|---|---|---|
-| WCAG 2.2 AA | Partial | Done | `scripts/qa-browser.py` audits 156 cases at 390, 768 and 1440px in dark-en, light-en, dark-bn and light-bn, with zero violations and zero incomplete findings. The 135 incomplete colour-contrast findings are gone because the pinned bar and the tab bar now use opaque backgrounds. |
+| WCAG 2.2 AA | Partial | Rechecked in §11 | The production browser matrix found zero automated violations. Axe flagged some contrast checks for manual review. |
 | Full keyboard use with visible focus | Partial | Done | `scripts/probe-focus.py` reports 0 focus issues at 320, 768 and 1200px across seven surfaces. The mobile tab bar is in the flow. The earlier 36 findings were fixed by scroll padding that keeps a focused control clear of the fixed bars. |
 | Works from 320px to 1920px | Partial | Done | Overflow is 0 at every audited width. `scripts/probe-focus.py` and `scripts/qa-browser.py` cover 320, 390, 768, 1200 and 1440px. |
-| LCP under 2.5s, no layout shift | Missing | Still open | No performance budget or LCP measurement was added in this pass. The photographs carry explicit dimensions, are eagerly loaded only where they carry the page's argument, and each is a modern AVIF or WebP, so there is no layout shift from the images, but nothing measures LCP in CI. |
+| LCP under 2.5s, no layout shift | Missing | Measured in §11 | The performance follow-up added a local slow-4G LCP probe. CLS and CI enforcement remain open. |
 | Routes code-split | Partial | Done | The decision surfaces are lazy-loaded. |
 | English and Bangla complete | Partial | Done | The i18n key check confirms every key used in code is defined in both languages and the tables agree. |
-| Build, lint, typecheck and tests green | Partial | Done | `npx tsc --noEmit -p tsconfig.app.json` is clean. The project has no lint configuration, so "lint green" remains unproven rather than failing. |
+| Build, lint, typecheck and tests green | Partial | Passed in §11 | The production build includes TypeScript checking. Oxlint exited successfully with one existing warning. |
 
 ### Explicit check results
 
@@ -123,9 +123,48 @@ Final verification, all re-run against the application after these fixes:
 - **The ⌘K command palette.** Optional in the specification. The app navigation
   holds three destinations and one action, so a palette would be a second route
   to the same four places.
-- **An LCP budget.** The specification asks for LCP under 2.5s on slow 4G.
-  Nothing in the repository measures LCP, so this pass could not prove it. The
-  images avoid layout shift, but a claim about the timing budget would be
-  unmeasured.
-- **A lint configuration.** None existed and none was added, so the quality
-  bar's "lint green" clause is still unproven.
+- **LCP and lint before the performance follow-up.** The current measurements and lint results are in §11.
+
+## 11. Production performance follow-up
+
+The Brief retains 44 px claim links and keeps its anchored sections laid out.
+The wider horizontal gap alone failed axe at 390 px. Axe identified an overlap
+with an evidence link inside a deferred section. Keeping the anchored sections
+laid out resolved the failure in both themes and languages.
+
+- Production build and TypeScript passed. The entry chunk was 290.77 kB
+  uncompressed and 89.82 kB gzipped. Vitest passed all 40 tests.
+- Oxlint exited successfully with the existing React ref warning in
+  `components/core/feedback.tsx`. Vite emitted a dependency directive warning.
+- The production browser matrix passed 144 cases across 390, 768 and 1440 px
+  in both themes and languages. Keyboard flows passed, including opening the
+  sample Brief from the landing page. Axe reported no violations and flagged
+  contrast checks for manual review in 26 cases.
+- The i18n checker found 710 keys per language. Landing, About, Today,
+  Decisions and the sample Brief rendered in Bangla with no page errors and
+  returned HTTP 200.
+
+
+### Mobile LCP
+
+Both runs used compressed production assets, a 390 × 844 Chromium viewport,
+slow 4G, 4× CPU throttle and five cold navigations per route after a discarded
+warm-up. Host CPU in the five seconds before each run was 0–4% and 9–18%,
+respectively. Every route median was under the 2,500 ms budget. The Brief had
+one repeat-run sample at 2,516 ms. [Raw samples from the repeat run](lcp-runs.json)
+
+| Route | Run 1 median (ms) | Run 2 median (ms) |
+|---|---:|---:|
+| Landing | 2,348 | 2,316 |
+| About | 2,236 | 2,208 |
+| Today | 2,152 | 2,164 |
+| Brief | 2,364 | 2,368 |
+
+
+### Rendered checks
+
+The mobile screenshots show the focused claim reference in
+[light English](../handoffs/screens/phase12/brief-claims-390-light-en.png)
+and [dark Bangla](../handoffs/screens/phase12/brief-claims-390-dark-bn.png).
+The usability probe passed all ten tasks, with the sample Brief opening in
+one click at 390 and 1440 px. [Usability report](usability-runs.json)

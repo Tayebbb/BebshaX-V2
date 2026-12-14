@@ -1,12 +1,10 @@
 # Progress
 
-Last updated: Stage 5 complete.
+Last updated 14 Dec 2026 after the frontend performance verification.
 
 ## Current stage
 
-Stage 5 (polish and QA) is complete. The gap audit in
-`docs-analysis/GAP_AUDIT.md` recorded every requirement as Done, Partial or
-Missing; every Partial and Missing item has since been closed and verified.
+The performance follow-up rebuilt the mock app, verified mobile Brief claim links, and repeated the browser matrix. See [the current audit results](../docs-analysis/GAP_AUDIT_CLOSURE.md#11-production-performance-follow-up).
 
 ## Done
 
@@ -105,15 +103,10 @@ Missing; every Partial and Missing item has since been closed and verified.
 
 - `docs-analysis/USABILITY_TEST.md` records the five first-time-user tasks
   with their click counts. Done.
-- Measure LCP on slow 4G and enforce a budget in CI. The quality bar asks for
-  LCP under 2.5s and nothing in the repository proves it.
-- Add a lint configuration and make lint green. The quality bar asks for it
-  and no lint setup exists.
+- LCP now has a local production probe. CI wiring and a CLS measurement remain open.
 - Decide whether the optional ⌘K command palette is implemented or formally
   recorded as out of scope.
-- Author `BEBSHAX_1_SETUP.md`, or record that the request was superseded by
-  `BEBSHAX_2_EXECUTION.md`. The file does not exist anywhere in the
-  repository or in Git history.
+- `BEBSHAX_1_SETUP.md` was absent from the repository and from the Git history reachable through local refs. The checked-in execution rules are in `BEBSHAX_2_EXECUTION.md`.
 - `skills-lock.json` carries an unstaged change from unrelated tool-installed
   skill updates. It was left out of every commit on purpose.
 

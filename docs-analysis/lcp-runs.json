@@ -1,0 +1,58 @@
+{
+  "landing": {
+    "lcp_ms": 2316,
+    "samples_ms": [
+      2316,
+      2300,
+      2384,
+      2332,
+      2292
+    ],
+    "best_ms": 2292,
+    "budget_ms": 2500,
+    "throttled": true,
+    "pass": true
+  },
+  "about": {
+    "lcp_ms": 2208,
+    "samples_ms": [
+      2204,
+      2208,
+      2200,
+      2292,
+      2220
+    ],
+    "best_ms": 2200,
+    "budget_ms": 2500,
+    "throttled": true,
+    "pass": true
+  },
+  "today": {
+    "lcp_ms": 2164,
+    "samples_ms": [
+      2152,
+      2152,
+      2164,
+      2180,
+      2204
+    ],
+    "best_ms": 2152,
+    "budget_ms": 2500,
+    "throttled": true,
+    "pass": true
+  },
+  "brief": {
+    "lcp_ms": 2368,
+    "samples_ms": [
+      2416,
+      2516,
+      2348,
+      2360,
+      2368
+    ],
+    "best_ms": 2348,
+    "budget_ms": 2500,
+    "throttled": true,
+    "pass": true
+  }
+}
