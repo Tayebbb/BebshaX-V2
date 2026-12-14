@@ -14,6 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from langchain_core.runnables import RunnableConfig
 from langgraph.types import Command
 
 from .graph import build
@@ -32,7 +33,7 @@ class ResearchRunner:
     def __init__(self, deps: Deps, checkpointer: Any):
         self.d = deps
         self.app = build().compile(checkpointer=checkpointer)
-        self.config = {"configurable": {"thread_id": deps.run_id}, "max_concurrency": MAX_CONCURRENCY}
+        self.config: RunnableConfig = {"configurable": {"thread_id": deps.run_id}, "max_concurrency": MAX_CONCURRENCY}
 
     async def start(self, initial_state: dict) -> Outcome:
         await self.d.store.transition(self.d.run_id, "PLANNING")
@@ -56,6 +57,8 @@ class ResearchRunner:
         try:
             result = await self.app.ainvoke(payload, self.config, context=self.d, durability="sync")
         except Exception as exc:  # noqa: BLE001 - every failure becomes a terminal run state
+            if self.d.retry_internal_errors and classify_failure(exc)[0] == "FAILED_INTERNAL":
+                raise
             return await self._fail(exc)
         if "__interrupt__" in result:
             return Outcome(status="AWAITING_APPROVAL", interrupted=True)

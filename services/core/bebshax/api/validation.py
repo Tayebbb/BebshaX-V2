@@ -8,7 +8,7 @@ from typing import Any, TypeVar
 from fastapi import Request
 from pydantic import BaseModel, ValidationError
 
-from bebshax.api.errors import ApiError
+from bebshax.errors import ApiError, validation_error as validation_error
 
 
 class _PlainTextHTMLParser(HTMLParser):
@@ -43,20 +43,6 @@ def strip_html_and_trim(value: str) -> str:
     return parser.get_text().strip()
 
 
-def validation_error(
-    field: str,
-    issue: str,
-    message: str,
-) -> ApiError:
-    """Build a 422 VALIDATION_FAILED ApiError with one field detail."""
-    return ApiError(
-        422,
-        "VALIDATION_FAILED",
-        "Request failed validation.",
-        details=[{"field": field, "issue": issue, "message": message}],
-    )
-
-
 def pydantic_validation_error(exc: ValidationError, *, prefix: str = "body") -> ApiError:
     """Convert a Pydantic ValidationError into a 422 VALIDATION_FAILED ApiError."""
     details: list[dict[str, Any]] = []
@@ -81,11 +67,22 @@ def pydantic_validation_error(exc: ValidationError, *, prefix: str = "body") -> 
 ModelT = TypeVar("ModelT", bound=BaseModel)
 
 
-async def parse_json_model(request: Request, model_cls: type[ModelT]) -> ModelT:
-    """Parse a JSON object request body and validate it with a Pydantic model."""
+async def parse_json_model(
+    request: Request, model_cls: type[ModelT], *,
+    max_bytes: int | None = None, allow_empty: bool = False,
+) -> ModelT:
+    """Parse and validate a JSON object, with an optional streaming body limit."""
     try:
-        raw_body = await request.json()
-    except (json.JSONDecodeError, ValueError) as exc:
+        if max_bytes is None:
+            raw_body = await request.json()
+        else:
+            body = bytearray()
+            async for chunk in request.stream():
+                if len(body) + len(chunk) > max_bytes:
+                    raise ApiError(413, "PAYLOAD_TOO_LARGE", f"Request body exceeds {max_bytes} bytes.")
+                body.extend(chunk)
+            raw_body = {} if allow_empty and not body.strip() else json.loads(body)
+    except (ValueError, RecursionError) as exc:
         raise validation_error("body", "json_invalid", "Malformed JSON request body.") from exc
 
     if not isinstance(raw_body, dict):

@@ -18,7 +18,8 @@ from typing import Protocol
 
 class RunStore(Protocol):
     async def get_step(self, run_id: str, step_key: str) -> dict | None: ...
-    async def put_step(self, run_id: str, step_key: str, output: dict) -> None: ...
+    async def put_step(self, run_id: str, step_key: str, output: dict, *, node: str | None = None,
+                       completion: dict | None = None) -> None: ...
     async def status(self, run_id: str) -> str | None: ...
     async def transition(self, run_id: str, to: str, reason: str | None = None) -> bool: ...
     async def cancel_requested(self, run_id: str) -> bool: ...
@@ -74,8 +75,10 @@ class MemoryStore:
     async def get_step(self, run_id, step_key):
         return self._steps.get((run_id, step_key))
 
-    async def put_step(self, run_id, step_key, output):
+    async def put_step(self, run_id, step_key, output, *, node=None, completion=None):
         self._steps.setdefault((run_id, step_key), output)  # first write wins, like ON CONFLICT DO NOTHING
+        if completion is not None:
+            await self.emit(run_id, "node.completed", node, completion, f"{step_key}:completed")
 
     async def status(self, run_id):
         return self._status.get(run_id)

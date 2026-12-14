@@ -210,6 +210,20 @@ class JobQueue:
             await conn.commit()
         return Job.from_row(row) if row else None
 
+    async def fence_lease(self, session: Any, job_id: uuid.UUID, attempt: int) -> bool:
+        """Hold the queue row against stale recovery until the application write commits."""
+        from sqlalchemy import text
+
+        result = await session.execute(
+            text("""
+            UPDATE jobs SET locked_at = clock_timestamp()
+            WHERE id = :job_id AND status = 'running' AND attempts = :attempt
+            RETURNING id
+        """),
+            {"job_id": job_id, "attempt": attempt},
+        )
+        return result.scalar_one_or_none() is not None
+
     async def refresh_lock(self, job_id: uuid.UUID, *, attempt: int | None = None) -> bool:
         """Refresh `locked_at` on a running job so it is not reclaimed as stale."""
         async with self._pool.connection() as conn:
@@ -358,6 +372,24 @@ class JobQueue:
                     new_status = "failed"
             await conn.commit()
         return new_status
+
+    async def cancel_in_transaction(self, session: Any, job_id: uuid.UUID) -> str | None:
+        """Cancel a Run phase atomically with the application's locked Run."""
+        from sqlalchemy import text
+
+        result = await session.execute(
+            text("""
+            UPDATE jobs
+            SET status = CASE WHEN status = 'queued' THEN 'cancelled' ELSE status END,
+                cancel_requested = TRUE,
+                locked_at = CASE WHEN status = 'queued' THEN NULL ELSE locked_at END,
+                updated_at = clock_timestamp()
+            WHERE id = :job_id AND status IN ('queued', 'running')
+            RETURNING status
+        """),
+            {"job_id": job_id},
+        )
+        return result.scalar_one_or_none()
 
     async def cancel(self, job_id: uuid.UUID | str) -> Job | None:
         """Cancel a queued job immediately, or flag a running job for cooperative cancellation."""
@@ -528,3 +560,29 @@ class JobQueue:
                         failed += 1
             await conn.commit()
         return requeued, failed
+
+    async def get_by_idempotency_key(self, key: str) -> Job | None:
+        """Find a job that committed before its application dispatch was recorded."""
+        async with self._pool.connection() as conn:
+            async with conn.cursor(row_factory=dict_row) as cur:
+                await cur.execute("SELECT * FROM jobs WHERE idempotency_key = %s", (key,))
+                row = await cur.fetchone()
+        return Job.from_row(row) if row else None
+
+    async def get_latest_jobs_for_runs(self, run_ids: list[str]) -> dict[str, Job]:
+        """Return the most recently created job per `run_id`."""
+        if not run_ids:
+            return {}
+        async with self._pool.connection() as conn:
+            async with conn.cursor(row_factory=dict_row) as cur:
+                await cur.execute(
+                    """
+                    SELECT DISTINCT ON (run_id) jobs.*
+                    FROM jobs
+                    WHERE run_id = ANY(%s) AND kind IN ('run.plan', 'run.execute', 'run.replay')
+                    ORDER BY run_id, created_at DESC, id DESC
+                    """,
+                    (run_ids,),
+                )
+                rows = await cur.fetchall()
+        return {str(row["run_id"]): Job.from_row(row) for row in rows if row.get("run_id")}

@@ -1,0 +1,202 @@
+"""Postgres-backed RunStore with atomic post-checkpoint flush for worker phases."""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import Any, Awaitable, Callable
+
+from sqlalchemy import select, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from bebshax.data.models.runs import Run, RunStep
+from bebshax.domain.runs.events import TERMINAL_STATES, append_run_event
+
+_ALLOWED_TRANSITIONS: dict[str | None, frozenset[str]] = {
+    None: frozenset({"PLANNING"}) | TERMINAL_STATES,
+    "PLANNING": frozenset({"AWAITING_APPROVAL"}) | TERMINAL_STATES,
+    "AWAITING_APPROVAL": frozenset({"QUEUED"}) | TERMINAL_STATES,
+    "QUEUED": frozenset({"RUNNING"}) | TERMINAL_STATES,
+    "RUNNING": frozenset({"VERIFYING", "PUBLISHED"}) | TERMINAL_STATES,
+    "VERIFYING": frozenset({"PUBLISHED"}) | TERMINAL_STATES,
+}
+
+
+class LeaseLostError(Exception):
+    """Raised when a worker attempts to commit after losing its INF-05 job lease."""
+
+
+class PostgresRunStore:
+    """Implements the agent RunStore protocol, buffering writes until checkpoint commit."""
+
+    def __init__(
+        self,
+        session: AsyncSession,
+        *,
+        workspace_id: str,
+        run_id: str,
+        mode: str,
+        initial_status: str,
+    ) -> None:
+        self._session = session
+        self._workspace_id = workspace_id
+        self._run_id = run_id
+        self._mode = mode
+        self._status: str | None = initial_status
+        self._steps: dict[str, tuple[str, dict[str, Any]]] = {}
+        self._pending_events: list[tuple[str, str | None, dict[str, Any], str | None]] = []
+        self._dedupe: set[str] = set()
+
+    async def get_step(self, run_id: str, step_key: str) -> dict[str, Any] | None:
+        if step_key in self._steps:
+            return self._steps[step_key][1]
+        stmt = select(RunStep.output).where(
+            RunStep.workspace_id == self._workspace_id,
+            RunStep.run_id == run_id,
+            RunStep.step_key == step_key,
+        )
+        res = await self._session.execute(stmt)
+        row = res.mappings().one_or_none()
+        return None if row is None else row["output"]
+
+    async def put_step(
+        self, run_id: str, step_key: str, output: dict[str, Any], *,
+        node: str | None = None, completion: dict[str, Any] | None = None,
+    ) -> None:
+        if step_key not in self._steps:
+            self._steps[step_key] = (node or step_key.split(":", 1)[0], output)
+        if completion is not None:
+            await self.emit(run_id, "node.completed", node, completion, f"{step_key}:completed")
+
+    async def insert_step(
+        self, session: AsyncSession, step_key: str, node: str, output: dict[str, Any],
+    ) -> None:
+        stmt = pg_insert(RunStep.__table__).values(
+            workspace_id=self._workspace_id, run_id=self._run_id, step_key=step_key,
+            node=node, status="COMPLETED", attempt=1, output=output,
+        ).on_conflict_do_nothing(index_elements=["run_id", "step_key"])
+        await session.execute(stmt)
+
+    async def status(self, run_id: str) -> str | None:
+        return self._status
+
+    async def transition(self, run_id: str, to: str, reason: str | None = None) -> bool:
+        if self._status == to or self._status in TERMINAL_STATES:
+            return False
+        allowed = _ALLOWED_TRANSITIONS.get(self._status, TERMINAL_STATES)
+        if to not in allowed:
+            return False
+        prev = self._status
+        self._status = to
+        payload: dict[str, Any] = {"from": prev, "to": to}
+        if reason:
+            payload["reason"] = reason
+        await self.emit(run_id, "run.status_changed", None, payload, dedupe_key=f"status:{prev}->{to}")
+        return True
+
+    async def cancel_requested(self, run_id: str) -> bool:
+        stmt = select(Run.cancel_requested).where(
+            Run.workspace_id == self._workspace_id,
+            Run.id == run_id,
+        )
+        res = await self._session.execute(stmt)
+        val = res.scalar_one_or_none()
+        return bool(val)
+
+    async def emit(
+        self,
+        run_id: str,
+        type_: str,
+        node: str | None,
+        payload: dict[str, Any],
+        dedupe_key: str | None = None,
+    ) -> None:
+        if dedupe_key is not None:
+            if dedupe_key in self._dedupe:
+                return
+            self._dedupe.add(dedupe_key)
+        self._pending_events.append((type_, node, payload, dedupe_key))
+
+    @property
+    def pending_events(self) -> list[tuple[str, str | None, dict[str, Any], str | None]]:
+        return list(self._pending_events)
+
+    async def flush(
+        self,
+        session: AsyncSession,
+        *,
+        final_status: str,
+        plan: dict[str, Any] | None = None,
+        plan_version: int | None = None,
+        usage: dict[str, Any] | None = None,
+        degraded: bool | None = None,
+        failure: dict[str, Any] | None = None,
+        lease_check: Callable[[], Awaitable[bool]] | None = None,
+    ) -> str:
+        """Persist Run state, completed steps, and C-02 events atomically under row lock."""
+        lock_stmt = (
+            select(Run.__table__)
+            .where(Run.workspace_id == self._workspace_id, Run.id == self._run_id)
+            .with_for_update()
+        )
+        locked_row = (await session.execute(lock_stmt)).mappings().one_or_none()
+        if locked_row is None:
+            return "NOT_FOUND"
+
+        if lease_check is not None and not await lease_check():
+            raise LeaseLostError(f"Worker lost lease for run {self._run_id}")
+
+        current_status = str(locked_row["status"])
+        if current_status in TERMINAL_STATES:
+            return current_status
+
+        effective_status = final_status
+        events_to_append = list(self._pending_events)
+        if bool(locked_row.get("cancel_requested")) and effective_status != "CANCELLED":
+            effective_status = "CANCELLED"
+            failure = None
+            events_to_append = [
+                ev for ev in events_to_append
+                if ev[0] not in ("brief.published", "run.completed", "run.failed", "plan.ready")
+                and ev[0] != "run.status_changed"
+            ]
+            events_to_append.extend([
+                ("run.status_changed", None, {"from": current_status, "to": "CANCELLED"},
+                 f"status:{current_status}->CANCELLED"),
+                ("run.cancelled", None, {"status": "CANCELLED"}, "run.terminal"),
+            ])
+
+        values: dict[str, Any] = {"status": effective_status, "version": Run.version + 1}
+        if effective_status in TERMINAL_STATES and locked_row.get("terminal_at") is None:
+            values["terminal_at"] = datetime.now(timezone.utc)
+        if plan is not None:
+            values["plan"] = plan
+        if plan_version is not None:
+            values["plan_version"] = plan_version
+        if usage is not None:
+            values["usage"] = usage
+        if degraded is not None:
+            values["degraded"] = degraded
+        if failure is not None:
+            values["failure"] = failure
+
+        await session.execute(
+            update(Run)
+            .where(Run.workspace_id == self._workspace_id, Run.id == self._run_id)
+            .values(**values)
+        )
+
+        for step_key, (node, output) in self._steps.items():
+            await self.insert_step(session, step_key, node, output)
+
+        for type_, node, payload, dedupe_key in events_to_append:
+            await append_run_event(
+                session,
+                workspace_id=self._workspace_id,
+                run_id=self._run_id,
+                mode=self._mode,
+                type_=type_,
+                node=node,
+                payload=payload,
+                dedupe_key=dedupe_key,
+            )
+        return effective_status

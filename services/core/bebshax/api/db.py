@@ -2,12 +2,12 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
 
 from fastapi import Request
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from bebshax.api.errors import ApiError
+from bebshax.data.database import transaction as transaction
 
 
 def get_session_factory(request: Request) -> async_sessionmaker[AsyncSession]:
@@ -28,13 +28,3 @@ async def get_db_session(request: Request) -> AsyncIterator[AsyncSession]:
     factory = get_session_factory(request)
     async with factory() as session:
         yield session
-
-
-@asynccontextmanager
-async def transaction(session: AsyncSession) -> AsyncIterator[None]:
-    """Execute a block inside a transaction (or savepoint) and commit on success."""
-    tx = session.begin_nested() if session.in_transaction() else session.begin()
-    async with tx:
-        yield
-    if session.in_transaction():
-        await session.commit()

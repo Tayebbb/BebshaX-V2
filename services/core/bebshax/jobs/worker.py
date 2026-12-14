@@ -6,8 +6,9 @@ import asyncio
 import inspect
 import logging
 import time
-from typing import Mapping
+from typing import Any, Awaitable, Callable, Mapping
 
+from bebshax.domain.runs.store import LeaseLostError
 from bebshax.jobs.handlers import JobHandler
 from bebshax.jobs.queue import (
     DEFAULT_BASE_BACKOFF_S,
@@ -59,6 +60,8 @@ class JobWorker:
         stale_after_s: float = DEFAULT_STALE_AFTER_S,
         base_backoff_s: float = DEFAULT_BASE_BACKOFF_S,
         max_backoff_s: float = DEFAULT_MAX_BACKOFF_S,
+        on_job_terminal: Callable[[Job, str, str | None], Awaitable[Any]] | None = None,
+        reconcile: Callable[[], Awaitable[Any]] | None = None,
     ) -> None:
         self.queue = queue
         self.handlers = dict(handlers)
@@ -69,6 +72,8 @@ class JobWorker:
         self.stale_after_s = stale_after_s
         self.base_backoff_s = base_backoff_s
         self.max_backoff_s = max_backoff_s
+        self._on_job_terminal = on_job_terminal
+        self._reconcile = reconcile
 
         self._stop_event = asyncio.Event()
         self._task: asyncio.Task[None] | None = None
@@ -147,7 +152,8 @@ class JobWorker:
             return await self.queue.is_cancel_requested(job.id)
 
         if job.cancel_requested or await is_cancelled():
-            await self.queue.mark_cancelled(job.id, attempt=job.attempts)
+            if await self.queue.mark_cancelled(job.id, attempt=job.attempts) and self._on_job_terminal is not None:
+                await self._on_job_terminal(job, "cancelled", None)
             logger.info("Job %s (kind=%s) cancelled before start", job.id, job.kind)
             return True
 
@@ -164,11 +170,21 @@ class JobWorker:
         except asyncio.CancelledError:
             raise
         except JobCancelledError:
-            await self.queue.mark_cancelled(job.id, attempt=job.attempts)
+            if await self.queue.mark_cancelled(job.id, attempt=job.attempts) and self._on_job_terminal is not None:
+                await self._on_job_terminal(job, "cancelled", None)
             logger.info("Job %s (kind=%s) cancelled cleanly", job.id, job.kind)
+        except LeaseLostError:
+            logger.warning(
+                "Job %s (kind=%s, attempt=%d) lost lease; aborting without fail/complete",
+                job.id,
+                job.kind,
+                job.attempts,
+            )
         except NonRetryableJobError as exc:
             logger.warning("Job %s failed permanently: %s", job.id, exc)
-            await self.queue.fail(job.id, exc, attempt=job.attempts, retryable=False)
+            new_status = await self.queue.fail(job.id, exc, attempt=job.attempts, retryable=False)
+            if new_status == "failed" and self._on_job_terminal is not None:
+                await self._on_job_terminal(job, "failed", str(exc))
         except Exception as exc:
             logger.exception(
                 "Job %s (kind=%s, attempt=%d/%d) failed",
@@ -177,7 +193,7 @@ class JobWorker:
                 job.attempts,
                 job.max_attempts,
             )
-            await self.queue.fail(
+            new_status = await self.queue.fail(
                 job.id,
                 exc,
                 attempt=job.attempts,
@@ -185,16 +201,23 @@ class JobWorker:
                 base_backoff_s=self.base_backoff_s,
                 max_backoff_s=self.max_backoff_s,
             )
+            if new_status == "failed" and self._on_job_terminal is not None:
+                await self._on_job_terminal(job, "failed", str(exc))
         else:
             if await is_cancelled():
-                await self.queue.mark_cancelled(job.id, attempt=job.attempts)
+                if await self.queue.mark_cancelled(job.id, attempt=job.attempts) and self._on_job_terminal is not None:
+                    await self._on_job_terminal(job, "cancelled", None)
                 logger.info("Job %s (kind=%s) cancelled before completion", job.id, job.kind)
             else:
                 completed = await self.queue.complete(job.id, result=result, attempt=job.attempts)
                 if completed:
                     logger.info("Job %s (kind=%s) succeeded", job.id, job.kind)
                 elif await is_cancelled():
-                    await self.queue.mark_cancelled(job.id, attempt=job.attempts)
+                    if (
+                        await self.queue.mark_cancelled(job.id, attempt=job.attempts)
+                        and self._on_job_terminal is not None
+                    ):
+                        await self._on_job_terminal(job, "cancelled", None)
                     logger.info("Job %s (kind=%s) cancelled during completion", job.id, job.kind)
         finally:
             done.set()
@@ -221,6 +244,8 @@ class JobWorker:
                 requeued,
                 failed,
             )
+        if self._reconcile is not None:
+            await self._reconcile()
 
     async def run_forever(self, stop_event: asyncio.Event | None = None) -> None:
         event = stop_event or self._stop_event

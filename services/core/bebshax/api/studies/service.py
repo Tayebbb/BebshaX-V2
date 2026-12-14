@@ -15,6 +15,7 @@ from bebshax.api.workspaces import WorkspaceAccess
 from bebshax.data.models.runs import Run
 from bebshax.data.models.studies import Scenario, Study
 from bebshax.data.repository import WorkspaceRepository
+from bebshax.domain.versions import format_etag as format_etag
 
 from .schemas import (
     ScenarioInput,
@@ -24,11 +25,6 @@ from .schemas import (
     StudySummaryOut,
     StudySummaryPageOut,
 )
-
-
-def format_etag(version: int) -> str:
-    """Format an integer Study version as a quoted HTTP ETag."""
-    return f'"{version}"'
 
 
 def _to_scenario_out(row: dict[str, Any]) -> ScenarioOut:

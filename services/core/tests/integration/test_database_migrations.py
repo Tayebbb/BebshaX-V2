@@ -16,7 +16,13 @@ APPLICATION_TABLES = set("""
     user workspace study scenario source source_chunk run run_step run_event api_idempotency
     persona_pack panel_member panel_response panel_stat claim citation contradiction brief model_call
 """.split())
-POST_BASELINE_TABLES = {"source_ingestion_request", "source_staged_upload"}
+POST_BASELINE_TABLES = {"source_ingestion_request", "source_staged_upload", "run_dispatch", "run_admission"}
+POST_BASELINE_COLUMNS = {
+    "source_chunk": {"embedding"},
+    "run": {"terminal_at", "recording_expired_at", "fake_artifacts"},
+    "run_event": {"dedupe_key"},
+    "api_idempotency": {"request_hash", "response_etag"},
+}
 QUEUE_TABLES = {"jobs", "jobs_schema_migrations"}
 BASELINE = "0001_baseline"
 
@@ -57,9 +63,7 @@ def test_baseline_round_trip(disposable_database, alembic_config, with_queue):
                 )
                 for name in APPLICATION_TABLES:
                     columns = {column["name"]: column for column in inspector.get_columns(name)}
-                    expected_columns = set(Base.metadata.tables[name].c.keys())
-                    if name == "source_chunk":
-                        expected_columns.remove("embedding")
+                    expected_columns = set(Base.metadata.tables[name].c.keys()) - POST_BASELINE_COLUMNS.get(name, set())
                     assert set(columns) == expected_columns
                     assert columns["created_at"]["type"].timezone
                     assert not columns["created_at"]["nullable"]

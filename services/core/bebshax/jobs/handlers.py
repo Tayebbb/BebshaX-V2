@@ -3,21 +3,26 @@
 from __future__ import annotations
 
 import os
+from functools import partial
 from typing import Any, Awaitable, Callable
 
 from langgraph.checkpoint.memory import InMemorySaver
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from bebshax.agents.fake_llm import FakeLLM
 from bebshax.agents.ports import FakePublishGate, MemoryStore
 from bebshax.agents.runner import ResearchRunner
 from bebshax.agents.runtime import Deps
+from bebshax.domain.runs.dispatch import EXECUTE_JOB_KIND, PLAN_JOB_KIND, REPLAY_JOB_KIND
 from bebshax.jobs.queue import Job
-from bebshax.llm import Budget, Gateway, GatewayConfig, Mode, Route, RunContext, Tier
+from bebshax.jobs.run_common import CancelCheck, build_fake_gateway
+from bebshax.jobs.run_execute import run_execute_job
+from bebshax.jobs.run_plan import run_plan_job
+from bebshax.jobs.run_replay import run_replay_job
+from bebshax.llm import Budget, Mode, RunContext
 from bebshax.tools.fakes import FakeTools
 
 DEFAULT_JOB_KIND = "research.run"
 
-CancelCheck = Callable[[], Awaitable[bool]]
 JobHandler = Callable[..., Awaitable[dict[str, Any] | None]]
 
 DEFAULT_STUDY: dict[str, Any] = {
@@ -38,14 +43,6 @@ DEFAULT_STUDY: dict[str, Any] = {
     ],
     "market": "Bangladesh",
 }
-
-
-def build_fake_gateway() -> Gateway:
-    """Build an in-process FAKE-mode LLM gateway requiring no API keys."""
-    cfg = GatewayConfig()
-    for tier in Tier:
-        cfg.routes[(Mode.FAKE, tier)] = [Route("fake", f"fake-{tier.value}")]
-    return Gateway(config=cfg, providers={"fake": FakeLLM().provider()})
 
 
 def _normalize_study(raw: Any) -> dict[str, Any]:
@@ -148,5 +145,14 @@ async def run_research_job(
     return result
 
 
-def default_handlers() -> dict[str, JobHandler]:
-    return {DEFAULT_JOB_KIND: run_research_job}
+def default_handlers(
+    session_factory: async_sessionmaker[AsyncSession] | None = None,
+    dsn: str | None = None,
+    queue: Any = None,
+) -> dict[str, JobHandler]:
+    handlers: dict[str, JobHandler] = {DEFAULT_JOB_KIND: run_research_job}
+    if session_factory is not None:
+        handlers[PLAN_JOB_KIND] = partial(run_plan_job, session_factory=session_factory, dsn=dsn, queue=queue)
+        handlers[EXECUTE_JOB_KIND] = partial(run_execute_job, session_factory=session_factory, dsn=dsn, queue=queue)
+        handlers[REPLAY_JOB_KIND] = partial(run_replay_job, session_factory=session_factory, queue=queue)
+    return handlers

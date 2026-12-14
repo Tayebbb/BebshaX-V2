@@ -1,9 +1,11 @@
 """Create PostgreSQL connections with the shared application DSN."""
 
 import os
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from sqlalchemy.engine import URL, make_url
-from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 
 
 def database_url(dsn: str | None = None) -> URL:
@@ -18,3 +20,13 @@ def database_url(dsn: str | None = None) -> URL:
 
 def create_engine(dsn: str | None = None) -> AsyncEngine:
     return create_async_engine(database_url(dsn), pool_pre_ping=True)
+
+
+@asynccontextmanager
+async def transaction(session: AsyncSession) -> AsyncIterator[None]:
+    """Execute a block inside a transaction (or savepoint) and commit on success."""
+    tx = session.begin_nested() if session.in_transaction() else session.begin()
+    async with tx:
+        yield
+    if session.in_transaction():
+        await session.commit()

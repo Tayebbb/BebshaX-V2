@@ -577,9 +577,11 @@ paths:
         Starts a new Run in the `PLANNING` phase for the target Study.
         Requires an `Idempotency-Key` UUID header (replayed within 24 hours).
         Rejects requests when the Workspace already has an active Run (`PLANNING`..`VERIFYING`) with
-        `409 ACTIVE_RUN_EXISTS`, when the Workspace is read-only (`403 READ_ONLY_WORKSPACE`), when the
-        policy guard refuses the Study domain (`422 POLICY_REFUSED`), or when rate limits are exceeded
-        (`429 RATE_LIMITED` with `Retry-After`).
+        `409 ACTIVE_RUN_EXISTS`, when an `Idempotency-Key` is reused with different operation, target,
+        or payload (`409 INVALID_STATE` with `details[].issue: key_reused`), when the Workspace is
+        read-only (`403 READ_ONLY_WORKSPACE`), when the policy guard refuses the Study domain
+        (`422 POLICY_REFUSED`), when rate limits are exceeded (`429 RATE_LIMITED` with `Retry-After`),
+        or when the requested execution mode or Study persona pack is unavailable (`503 UNAVAILABLE`).
       tags:
         - Runs
       parameters:
@@ -644,7 +646,7 @@ paths:
                 failure: null
                 cancel_requested: false
                 replayed_from_run_id: null
-                last_seq: 0
+                last_seq: 1
                 version: 1
                 created_at: "2026-12-11T10:00:00Z"
                 updated_at: "2026-12-11T10:00:00Z"
@@ -656,6 +658,8 @@ paths:
           $ref: "#/components/responses/NotFoundError"
         "409":
           $ref: "#/components/responses/ConflictError"
+        "413":
+          $ref: "#/components/responses/RunPayloadTooLargeError"
         "422":
           $ref: "#/components/responses/UnprocessableEntityError"
         "429":
@@ -888,9 +892,10 @@ paths:
         Approves the Run's Research Plan (optionally edited by the user) and transitions the Run
         from `AWAITING_APPROVAL` to `QUEUED` for execution.
         Requires both `Idempotency-Key` and `If-Match` matching the Run's current `version`.
-        Returns `409 VERSION_CONFLICT` for stale `If-Match`, `409 INVALID_STATE` if the Run is not
-        in `AWAITING_APPROVAL`, and `422 VALIDATION_FAILED` if `plan` violates ResearchPlan schema
-        or cross-field invariants.
+        Returns `409 VERSION_CONFLICT` for stale `If-Match` or `plan_version`, `409 INVALID_STATE`
+        if the Run is in read-only `REPLAY` mode, is not in `AWAITING_APPROVAL`, or reuses an
+        `Idempotency-Key` with different operation, target, or payload (`details[].issue: key_reused`),
+        and `422 VALIDATION_FAILED` if `plan` violates ResearchPlan schema or cross-field invariants.
       tags:
         - Runs
       parameters:
@@ -964,6 +969,8 @@ paths:
           $ref: "#/components/responses/NotFoundError"
         "409":
           $ref: "#/components/responses/ConflictError"
+        "413":
+          $ref: "#/components/responses/RunPayloadTooLargeError"
         "422":
           $ref: "#/components/responses/UnprocessableEntityError"
         "503":
@@ -979,8 +986,9 @@ paths:
         Requests cooperative cancellation of an active Run (`PLANNING`..`VERIFYING`), setting
         `cancel_requested: true` and halting execution at the next checkpoint.
         Requires both `Idempotency-Key` and `If-Match` matching the Run's current `version`.
-        Returns `409 VERSION_CONFLICT` for stale `If-Match` and `409 INVALID_STATE` if the Run is
-        already in a terminal state.
+        Returns `409 VERSION_CONFLICT` for stale `If-Match`, and `409 INVALID_STATE` if the Run is
+        in read-only `REPLAY` mode, is already in a terminal state, or reuses an `Idempotency-Key`
+        with different operation, target, or payload (`details[].issue: key_reused`).
       tags:
         - Runs
       parameters:
@@ -1185,10 +1193,14 @@ paths:
                       estimate:
                         calls: 156
                         tokens: 412000
+        "400":
+          $ref: "#/components/responses/BadRequestError"
         "401":
           $ref: "#/components/responses/UnauthorizedError"
         "404":
           $ref: "#/components/responses/NotFoundError"
+        "410":
+          $ref: "#/components/responses/GoneError"
         "503":
           $ref: "#/components/responses/ServiceUnavailableError"
 
@@ -2092,6 +2104,7 @@ components:
         - VALIDATION_FAILED
         - POLICY_REFUSED
         - SOURCE_FETCH_BLOCKED
+        - RECORDING_EXPIRED
         - RATE_LIMITED
         - INTERNAL
         - UNAVAILABLE
@@ -3476,6 +3489,21 @@ components:
           $ref: "#/components/schemas/ReadyChecks"
 
   responses:
+    BadRequestError:
+      description: Malformed, mismatched, or ahead-of-tail SSE cursor (`Last-Event-ID` or `after_seq`).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error:
+              code: VALIDATION_FAILED
+              message: Cursor 12 exceeds committed event_seq 7.
+              details:
+                - field: cursor
+                  issue: cursor_ahead_of_tail
+              request_id: req_01JH8K2M4N6P8Q0R2S4T6V8W0P
+              retry_after_s: null
     UnauthorizedError:
       description: Missing, expired, or invalid Firebase bearer JWT.
       content:
@@ -3542,9 +3570,21 @@ components:
               value:
                 error:
                   code: INVALID_STATE
-                  message: Operation is not allowed in the current state.
+                  message: Operation is not allowed in the current state (including read-only REPLAY Runs).
                   details: []
                   request_id: req_01JH8K2M4N6P8Q0R2S4T6V8W0U
+                  retry_after_s: null
+            idempotencyKeyReused:
+              summary: Idempotency-Key reused with different operation, target, or payload
+              value:
+                error:
+                  code: INVALID_STATE
+                  message: Idempotency-Key was already used for a different operation, target, or request payload.
+                  details:
+                    - field: header.idempotency-key
+                      issue: key_reused
+                      message: Idempotency-Key was already used for a different operation, target, or request payload.
+                  request_id: req_01JH8K2M4N6P8Q0R2S4T6V8W0V
                   retry_after_s: null
             activeRunExists:
               summary: Workspace already has an active Run
@@ -3555,6 +3595,32 @@ components:
                   details: []
                   request_id: req_01JH8K2M4N6P8Q0R2S4T6V8W0V
                   retry_after_s: null
+    GoneError:
+      description: Run recording has expired after the 30-day retention window (`RECORDING_EXPIRED`).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error:
+              code: RECORDING_EXPIRED
+              message: Run recording has expired and is no longer available.
+              details: []
+              request_id: req_01JH8K2M4N6P8Q0R2S4T6V8W0G
+              retry_after_s: null
+    RunPayloadTooLargeError:
+      description: Run creation body exceeds 16 KiB or plan approval body exceeds 256 KiB.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error:
+              code: PAYLOAD_TOO_LARGE
+              message: Request body exceeds 262144 bytes.
+              details: []
+              request_id: req_01JH8K2M4N6P8Q0R2S4T6V8W0W
+              retry_after_s: null
     PayloadTooLargeError:
       description: Uploaded source file exceeds the 10 MB limit.
       content:
