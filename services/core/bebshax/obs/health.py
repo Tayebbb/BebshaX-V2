@@ -27,6 +27,8 @@ from bebshax.api.errors import register_api_error_handling
 from bebshax.api.router import v1_router
 from bebshax.data.database import create_engine
 from bebshax.domain.sources.dispatch import reconcile_pending_source_dispatches
+from bebshax.domain.sources.embedding import configured_evidence_embeddings
+from bebshax.domain.sources.embedding_jobs import reconcile_source_embeddings
 from bebshax.jobs.handlers import default_handlers
 from bebshax.jobs.migrate import (
     LATEST_MIGRATION_VERSION,
@@ -50,12 +52,15 @@ def _worker_disabled() -> bool:
     return os.environ.get("BEBSHAX_DISABLE_WORKER", "").strip().lower() in {"1", "true", "yes"}
 
 
-async def _reconcile_jobs(sessions: async_sessionmaker[AsyncSession], queue: JobQueue) -> None:
+async def _reconcile_jobs(
+    sessions: async_sessionmaker[AsyncSession], queue: JobQueue, *, embeddings_enabled: bool = False,
+) -> None:
     await reconcile_runs(sessions, queue)
     async with sessions.begin() as session:
         await reconcile_pending_source_dispatches(session, queue)
     async with sessions.begin() as session:
         await reconcile_failed_source_jobs(session)
+    await reconcile_source_embeddings(sessions, enabled=embeddings_enabled)
 
 
 def create_app() -> FastAPI:
@@ -85,15 +90,19 @@ def create_app() -> FastAPI:
                 app.state.session_factory = async_sessionmaker(db_engine, expire_on_commit=False)
 
                 if not _worker_disabled():
+                    embeddings = configured_evidence_embeddings()
                     worker = JobWorker(
                         queue=queue,
                         handlers=default_handlers(
                             session_factory=app.state.session_factory,
                             dsn=dsn,
                             queue=queue,
+                            source_embeddings=embeddings,
                         ),
                         on_job_terminal=make_on_job_terminal(app.state.session_factory),
-                        reconcile=partial(_reconcile_jobs, app.state.session_factory, queue),
+                        reconcile=partial(
+                            _reconcile_jobs, app.state.session_factory, queue, embeddings_enabled=embeddings is not None,
+                        ),
                     )
                     worker.start()
                     app.state.worker = worker

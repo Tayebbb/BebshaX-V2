@@ -87,10 +87,18 @@ class GeminiProvider:
                               tokens_out=getattr(usage, "candidates_token_count", 0) or 0)
 
     async def embed(self, model: str, texts: list[str]) -> EmbedResult:
+        from google.genai import types as gt
+
+        config = gt.EmbedContentConfig(output_dimensionality=768) if model == "gemini-embedding-2" else None
         try:
-            resp = await self._c().aio.models.embed_content(model=model, contents=texts)
-        except ProviderError:
-            raise
-        except BaseException as exc:  # noqa: BLE001
-            raise classify(exc) from exc
-        return EmbedResult(vectors=[list(e.values) for e in resp.embeddings], tokens_in=sum(len(t) for t in texts) // 4)
+            resp = await asyncio.wait_for(
+                self._c().aio.models.embed_content(model=model, contents=texts, config=config), timeout=5,
+            )
+        except Exception as exc:
+            classified = exc if isinstance(exc, ProviderError) else classify(exc)
+            raise ProviderError(classified.kind, "Gemini embedding request failed.", classified.retry_after_s) from None
+        try:
+            vectors = [list(embedding.values) for embedding in resp.embeddings]
+        except (AttributeError, TypeError):
+            raise ProviderError(FailureKind.INVALID_OUTPUT, "Gemini embedding output is invalid.") from None
+        return EmbedResult(vectors=vectors, tokens_in=sum(len(text) for text in texts) // 4)

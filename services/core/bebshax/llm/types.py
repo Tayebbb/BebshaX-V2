@@ -111,8 +111,8 @@ async def _no_events(_type: str, _payload: dict) -> None:
 
 @dataclass
 class RunContext:
-    """Per-run state the gateway needs. Built by the worker for each leased run."""
-    run_id: str
+    """Gateway state for a leased Run or a Source operation without Run accounting."""
+    run_id: str | None
     mode: Mode
     budget: "Budget"  # noqa: F821  (llm.budget.Budget)
     allow_failover: bool = True

@@ -57,7 +57,7 @@ def _count(key: str, noun: str) -> Summarize:
 
 SPECS: dict[str, ToolSpec] = {s.name: s for s in [
     ToolSpec("search_evidence", "read_run", 10.0, True,
-             lambda a: f"Query: {a['query'][:120]}.", _count("hits", "passages found")),
+             lambda _: "Evidence search requested.", _count("hits", "passages found")),
     ToolSpec("select_personas", "read_run", 20.0, True,
              lambda a: f"{a['size']} personas requested (minimum {a['min_personas']}).",
              lambda r: (f"Selected {len(r['personas'])} of {r['selection_meta']['candidates_after_filter']} candidates."
@@ -139,4 +139,5 @@ class ToolRegistry:
         err = next(iter(sorted(self._v[which].iter_errors(obj), key=lambda e: list(e.absolute_path))), None)
         if err:
             path = "/".join(map(str, err.absolute_path)) or "<root>"
-            raise ToolError(tool, f"invalid {what} at {path}: {err.message[:200]}")
+            message = "schema validation failed" if tool == "search_evidence" else err.message[:200]
+            raise ToolError(tool, f"invalid {what} at {path}: {message}")

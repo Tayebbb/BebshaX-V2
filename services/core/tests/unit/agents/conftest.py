@@ -89,3 +89,17 @@ def initial(seed=7, lang="bn", **study):
 @pytest.fixture
 def harness():
     return Harness
+
+
+def capture_search_queries(harness, monkeypatch):
+    """Observe the fake tool inputs while exercising the normal registry."""
+    queries = []
+    search = FakeTools.search_evidence
+
+    async def capture(tools, args, scope):
+        queries.append(args["query"])
+        return await search(tools, args, scope)
+
+    monkeypatch.setattr(FakeTools, "search_evidence", capture)
+    harness.runner = harness.new_runner()
+    return queries

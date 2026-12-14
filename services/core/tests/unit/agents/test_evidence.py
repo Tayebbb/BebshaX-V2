@@ -7,7 +7,7 @@ import asyncio
 import json
 
 import pytest
-from conftest import Harness, initial
+from conftest import Harness, capture_search_queries, initial
 
 from bebshax.agents.fake_llm import FakeLLM
 from bebshax.agents.nodes.evidence import MAX_DECISIONS, MAX_SEARCHES, clean_claims
@@ -44,11 +44,12 @@ def requests(h, prompt):
 
 # ---------------- the search loop ----------------
 
-def test_the_model_chooses_the_searches_and_they_are_visible():
+def test_the_model_chooses_the_searches_and_events_redact_query_text(monkeypatch):
     h = Harness(llm=FakeLLM(search_script=[S("tiffin hygiene complaints Dhaka", "office lunch price Motijheel"), FINISH]))
+    queries = capture_search_queries(h, monkeypatch)
     assert go(h).status == "PUBLISHED"
-    assert [e["payload"]["args_summary"] for e in searches(h)] == [
-        "Query: tiffin hygiene complaints Dhaka.", "Query: office lunch price Motijheel."]
+    assert queries == ["tiffin hygiene complaints Dhaka", "office lunch price Motijheel"]
+    assert [e["payload"]["args_summary"] for e in searches(h)] == ["Evidence search requested."] * 2
     assert all(e["node"] == "evidence_analyst" for e in searches(h))
     h.assert_stream_valid()
 
@@ -67,11 +68,12 @@ def test_a_repeated_query_is_not_searched_again_and_ends_the_loop():
     assert len(searches(h)) == 1 and len(requests(h, "evidence_search")) == 2
 
 
-def test_finishing_before_any_search_still_searches_once():
+def test_finishing_before_any_search_still_searches_once(monkeypatch):
     h = Harness(llm=FakeLLM(search_script=[FINISH]))
+    queries = capture_search_queries(h, monkeypatch)
     go(h)
     plan = run(h.runner.app.aget_state(h.runner.config)).values["plan"]
-    assert [e["payload"]["args_summary"] for e in searches(h)] == [f"Query: {plan['evidence_queries'][0]}."]
+    assert queries == plan["evidence_queries"][:1]
 
 
 def test_unusable_search_choice_falls_back_to_the_plans_queries():
