@@ -115,7 +115,7 @@ def test_vector_upgrade_and_downgrade_preserve_source_chunks(disposable_database
     with psycopg.connect(disposable_database) as conn:
         _assert_vector_schema(conn, head_revision)
         assert conn.execute("SELECT * FROM source_chunk ORDER BY ordinal").fetchall() == [
-            (*chunk, None) for chunk in original_chunks
+            (*chunk, None, None) for chunk in original_chunks
         ]
         with pytest.raises(DataException, match="expected 768 dimensions"), conn.transaction():
             conn.execute("UPDATE source_chunk SET embedding = '[1,2,3]' WHERE ordinal = 0")
@@ -130,5 +130,5 @@ def test_vector_upgrade_and_downgrade_preserve_source_chunks(disposable_database
     with psycopg.connect(disposable_database) as conn:
         _assert_vector_schema(conn, head_revision)
         assert conn.execute("SELECT * FROM source_chunk ORDER BY ordinal").fetchall() == [
-            (*chunk, None) for chunk in original_chunks
+            (*chunk, None, None) for chunk in original_chunks
         ]
