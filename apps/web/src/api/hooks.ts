@@ -1,17 +1,17 @@
 import { experimental_streamedQuery, useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient, type QueryKey, type UseQueryOptions } from '@tanstack/react-query'
-import { knownRunEvent, type ApiRequest, type Claim, type ClaimType, type ClientRunEvent, type Run, type Study, type Workspace, type StudyListQuery } from './contract/index.ts'
+import type { ApiRequest, Claim, ClaimType, ClientRunEvent, Run, Study, Workspace, StudyListQuery } from './contract/index.ts'
 import type { Api } from './interfaces.ts'
 import { AppError, retryDelay, shouldRetry } from './errors.ts'
 import { useApiContext } from './context.ts'
 
-export type ApiQueryOptions = { enabled?: boolean; refetchInterval?: number | false }
+export type ApiQueryOptions = { enabled?: boolean; refetchInterval?: number | false; staleTime?: number }
 export const apiKey = (scope: string, ...key: QueryKey) => ['bebshax', scope, ...key] as const
 
 function useRead<Req, Res>(
   select: (api: Api) => (request: Req, signal?: AbortSignal) => Promise<Res>,
   request: Req,
   key: QueryKey,
-  options?: Pick<UseQueryOptions<Res>, 'enabled' | 'refetchInterval'>,
+  options?: Pick<UseQueryOptions<Res>, 'enabled' | 'refetchInterval' | 'staleTime'>,
 ) {
   const { api, scope } = useApiContext()
   return useQuery({
@@ -46,8 +46,19 @@ const runChanged = (run: Run) => [
   ['runs', run.id, 'snapshot'], ['studies', run.study_id, 'runs'], ['workspaces', run.workspace_id, 'studies'],
 ]
 
+/**
+ * How long a fetched session stays fresh.
+ *
+ * The session is asked for in the runtime, before the application has
+ * mounted, and the session provider asks for the same record under the same
+ * key. Without a fresh window the provider treats the result as stale and
+ * asks for it again, which put a second request on the critical path of every
+ * app screen.
+ */
+export const sessionStaleTime = 30_000
+
 export function useGetMe(options?: ApiQueryOptions) {
-  return useRead(api => api.auth.getMe, {}, ['auth', 'me'], options)
+  return useRead(api => api.auth.getMe, {}, ['auth', 'me'], { staleTime: sessionStaleTime, ...options })
 }
 
 export function useListStudies(r: ApiRequest<'listStudies'>, options?: ApiQueryOptions) {
@@ -61,10 +72,31 @@ export function useStudyPages(ws: Workspace['id'], query: Omit<StudyListQuery, '
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam, signal }) => api.studies.listStudies({ path: { ws }, query: { ...query, cursor: pageParam } }, signal),
     getNextPageParam: page => page.next_cursor ?? undefined,
+    // The list is asked for before the screen is drawn, and the answer sits in
+    // the cache when the screen mounts. Without a stale time the query treated
+    // the answer as stale the moment it arrived and asked again, so the screen
+    // was drawn a second time with the same list.
+    staleTime: STUDIES_STALE_TIME,
     retry: shouldRetry,
     retryDelay,
   })
 }
+
+/**
+ * How many decisions the Today screen shows before the reader asks for more.
+ *
+ * The runtime asks for this list before the screen is drawn, so the two places
+ * that need it read it from here rather than each keeping its own copy.
+ */
+export const RECENT_DECISION_LIMIT = 3
+
+/**
+ * How long the list of decisions stays fresh.
+ *
+ * The answer is asked for before the screen is drawn, so it has to survive the
+ * trip from the request to the first render.
+ */
+export const STUDIES_STALE_TIME = 15_000
 
 export function useGetStudy(r: ApiRequest<'getStudy'>, options?: ApiQueryOptions) {
   return useRead(api => api.studies.getStudy, r, ['studies', r.path.id], options)
@@ -100,12 +132,37 @@ export function useListRuns(r: ApiRequest<'listRuns'>, options?: ApiQueryOptions
   return useRead(api => api.runs.listRuns, r, ['studies', r.path.id, 'runs', r.query ?? {}], options)
 }
 
+/**
+ * How long a fetched brief stays fresh.
+ *
+ * The brief is asked for before the route has loaded, in the runtime, and the
+ * component that shows it asks for the same record under the same key.
+ * Without a fresh window the component treats the prefetched result as stale
+ * the moment it mounts and asks for it a second time, which put a second
+ * round trip on the critical path of the largest contentful paint on the
+ * route. The two calls have to agree on the window, or the prefetch is
+ * wasted.
+ */
+export const briefStaleTime = 15_000
+
+/**
+ * How long a fetched run record stays fresh.
+ *
+ * The run record is asked for in the runtime, before the route has loaded,
+ * in the same way as the brief. The component that shows it asks for the same
+ * record under the same key, so the two have to agree on the window. Without
+ * one the component treated the prefetched record as stale the moment it
+ * mounted and asked for it again, and the second request was on the critical
+ * path of the brief.
+ */
+export const runStaleTime = 15_000
+
 export function useGetRun(r: ApiRequest<'getRun'>, options?: ApiQueryOptions) {
-  return useRead(api => api.runs.getRun, r, ['runs', r.path.id, 'snapshot'], options)
+  return useRead(api => api.runs.getRun, r, ['runs', r.path.id, 'snapshot'], { staleTime: runStaleTime, ...options })
 }
 
 export function useGetBrief(r: ApiRequest<'getBrief'>, options?: ApiQueryOptions) {
-  return useRead(api => api.briefs.getBrief, r, ['runs', r.path.id, 'brief'], options)
+  return useRead(api => api.briefs.getBrief, r, ['runs', r.path.id, 'brief'], { staleTime: briefStaleTime, ...options })
 }
 
 export function useGetBriefMarkdown(r: ApiRequest<'getBriefMarkdown'>, options?: ApiQueryOptions) {
@@ -231,6 +288,11 @@ export function useStreamRunEvents(request: ApiRequest<'streamRunEvents'>, optio
           ...request, headers: { 'Last-Event-ID': previous.id },
         } : request, signal)
         for await (const frame of events) {
+          // The run-event reader is built from Zod schemas, so it is loaded
+          // here rather than with the module. It is only needed by the run
+          // pages, and importing it eagerly put the schema library on the
+          // landing page's critical path.
+          const { knownRunEvent } = await import('./contract/event-reader.ts')
           const event = knownRunEvent(frame)
           if (!event) { yield frame; continue }
           if (event.type === 'run.status_changed' || event.type === 'plan.ready' || event.type === 'model.degraded') {

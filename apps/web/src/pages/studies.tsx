@@ -1,12 +1,10 @@
 import { ChevronRight, Play, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { type StudySummary, type Workspace } from '../api/contract'
-import { useDeleteStudy, useStudyPages } from '../api/hooks'
+import { useDeleteStudy, useStudyPages, RECENT_DECISION_LIMIT } from '../api/hooks'
 import { useRunActions } from '../api/run-actions'
 import { Dialog, JourneyTracker, RunLifecycleBadge, StudyListSkeleton, journeyStageFor, useToast } from '../components/core'
-import { WizardDialog } from '../components/core/wizard'
-import { DecisionWizard } from '../components/decision-wizard'
 import { RequestFailure } from '../components/integration'
 import { Button, Chip } from '../components/ui'
 import { useI18n } from '../hooks'
@@ -24,7 +22,29 @@ import { StudyHeader, StudyPermission, studyInput, studyLink } from './study-lay
  */
 
 const active = new Set(['PLANNING', 'AWAITING_APPROVAL', 'QUEUED', 'RUNNING', 'VERIFYING'])
-const RECENT_LIMIT = 3
+const RECENT_LIMIT = RECENT_DECISION_LIMIT
+
+/**
+ * The decision wizard is behind a button, so its chunk is not fetched until
+ * the reader asks for it. The page behind the dialog is the largest contentful
+ * paint on this route, and the wizard was on the critical path because it was
+ * imported eagerly.
+ */
+const DecisionWizard = lazy(() =>
+  import('../components/decision-wizard').then(m => ({ default: m.DecisionWizard })),
+)
+
+/**
+ * The wizard's frame is loaded on demand.
+ *
+ * The frame carries the dialog library, which is about forty kilobytes, and
+ * it is behind a button. The screen behind the dialog is the largest
+ * contentful paint on this route, and it was paying for the dialog library
+ * before it could paint.
+ */
+const WizardDialog = lazy(() =>
+  import('../components/core/wizard').then(m => ({ default: m.WizardDialog })),
+)
 
 export function StudiesPage() {
   const { t } = useI18n()
@@ -40,7 +60,7 @@ export function StudiesPage() {
       </Button>} />
     {!writable && <StudyPermission />}
     <WorkspaceStudies key={workspace.id} workspace={workspace} writable={writable} />
-    {writable && <NewDecisionWizard open={wizardOpen} onOpenChange={setWizardOpen} workspaceId={workspace.id} />}
+    {writable && wizardOpen && <NewDecisionWizard open onOpenChange={setWizardOpen} workspaceId={workspace.id} />}
   </section>
 }
 
@@ -64,13 +84,15 @@ export function NewDecisionWizard({ open, onOpenChange, workspaceId }: {
     }}
     title={t('wizard.title')}
   >
-    <DecisionWizard
-      step={step}
-      onStepChange={setStep}
-      onClose={() => onOpenChange(false)}
-      onSubmit={draft => void decision.start(draft, workspaceId)}
-      submitting={decision.working}
-    />
+    <Suspense fallback={null}>
+      <DecisionWizard
+        step={step}
+        onStepChange={setStep}
+        onClose={() => onOpenChange(false)}
+        onSubmit={draft => void decision.start(draft, workspaceId)}
+        submitting={decision.working}
+      />
+    </Suspense>
     {decision.error != null && <RequestFailure error={decision.error} />}
   </WizardDialog>
 }

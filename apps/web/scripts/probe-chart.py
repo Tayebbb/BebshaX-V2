@@ -1,10 +1,14 @@
 """Open the collapsed interval section on the brief and confirm the chart paints."""
 
 import asyncio
+import os
 
 from playwright.async_api import async_playwright
 
-BASE = "http://127.0.0.1:5173"
+# The server under test. The probes run against the production build, which
+# the static server serves on its own port, so the address comes from the
+# environment rather than being written down here.
+BASE = os.getenv("BEBSHAX_QA_BASE", "http://127.0.0.1:5173").rstrip("/")
 
 
 async def main():

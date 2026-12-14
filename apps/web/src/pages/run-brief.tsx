@@ -1,8 +1,8 @@
 import type { Brief, Claim, ClaimDetail } from '../api/contract'
+import { lazy, Suspense, useState } from 'react'
 import { useClaimDetails, useGetBrief, useGetBriefMarkdown, useGetPanelStats, useGetStudy } from '../api/hooks'
 import { isRunActive } from '../api/progress'
 import { EmptyState, IntervalDisplay, TextSkeleton } from '../components/core'
-import { IntervalChart } from '../components/core/brief-visuals'
 import { RecommendationCard } from '../components/core/recommendation'
 import { RequestFailure } from '../components/integration'
 import { Chip } from '../components/ui'
@@ -13,11 +13,27 @@ import { RunLoading, RunJourney, RunTitle } from './run-layout'
 import { StudyPrimaryLink } from './study-layout'
 import { StudyPrimaryButton } from './study-layout'
 
+/**
+ * The interval chart pulls in the charting library, which is the heaviest
+ * dependency in the app. It sits inside a collapsed disclosure, so the brief
+ * above the fold never waits for it. The chart is fetched the first time the
+ * reader opens the disclosure.
+ */
+const IntervalChart = lazy(() =>
+  import('../components/core/interval-chart').then(m => ({ default: m.IntervalChart })),
+)
+
 export function RunBrief() {
   const { t } = useI18n()
   const { record } = useRunRecord()
   const published = record.status === 'PUBLISHED'
-  const query = useGetBrief({ path: { id: record.id } }, { enabled: published })
+  // The brief is fetched as soon as the route is known, rather than after the
+  // Run record has arrived. The record decides what the page shows, but the
+  // brief is the largest contentful paint on this route, and waiting for the
+  // record before asking for it put two round trips in a row on the critical
+  // path. A Run that has not published yet has no brief, and the server says
+  // so; that answer is the empty state below, not a failure.
+  const query = useGetBrief({ path: { id: record.id } })
   return <article className="space-y-6">
     <RunTitle surface="brief" />
     <RunJourney action={<StudyPrimaryLink to={`/runs/${record.id}/evidence`}>{t('nextStep.action.sources')}</StudyPrimaryLink>} />
@@ -103,7 +119,7 @@ function BriefDocument({ brief }: { brief: Brief }) {
       <h2 className="run-editorial text-28">{t('research.section.CONTRADICTIONS')}</h2>
       {brief.contradictions.filter(item => item.run_id === record.id && item.workspace_id === record.workspace_id).map(item => <div key={item.id} className="space-y-2 border-t border-border py-2">
         <p className="run-prose break-words">{item.explanation}</p>
-        <div className="flex flex-wrap gap-x-4">
+        <div className="flex flex-wrap gap-x-4 gap-y-1">
           {[item.claim_a_id, item.claim_b_id].map(id => <ClaimReference key={id} id={id} resolved={claims.has(id)} />)}
         </div>
       </div>)}
@@ -144,18 +160,39 @@ function BriefDownload() {
 }
 
 function ClaimReference({ id, resolved }: { id: Claim['id']; resolved: boolean }) {
-  return resolved ? <a className="inline-flex min-h-11 items-center break-all font-mono text-12 underline" href={`#${id}`}>{id}</a>
+  return resolved ? <a className="inline-flex min-h-11 items-center whitespace-nowrap font-mono text-12 underline" href={`#${id}`}>{id}</a>
     : <bdi className="break-all font-mono text-12 text-ink-2">{id}</bdi>
 }
 
 function PanelIntervals() {
   const { record } = useRunRecord()
   const { t, language } = useI18n()
-  const query = useGetPanelStats({ path: { id: record.id } })
-  const study = useGetStudy({ path: { id: record.study_id } })
+  // The chart is fetched the first time the reader opens the disclosure, not
+  // while the brief is still being read. The state has to be declared before
+  // the early returns below, or the hook count changes between renders.
+  const [chartRequested, setChartRequested] = useState(false)
+  // The panel statistics are the largest payload on this route, and the
+  // disclosure that uses them starts closed. Asking for them on mount put
+  // the request and its validation on the critical path of the paragraph at
+  // the top of the brief, which is the page's largest contentful paint.
+  // They are asked for when the reader opens the disclosure instead.
+  const query = useGetPanelStats({ path: { id: record.id } }, { enabled: chartRequested })
+  const study = useGetStudy({ path: { id: record.study_id } }, { enabled: chartRequested })
   const number = new Intl.NumberFormat(language)
+  // The disclosure asks for the chart the first time the reader opens it.
+  // Every branch renders its own `<details>`, so every branch needs the
+  // handler, or the first click would do nothing.
+  const open = (event: { currentTarget: HTMLDetailsElement }) => {
+    if (event.currentTarget.open) setChartRequested(true)
+  }
   if (query.error) return <RequestFailure error={query.error} retry={() => void query.refetch()} />
-  if (!query.data) return <TextSkeleton lines={2} />
+  if (!chartRequested) return <details className={runCard} onToggle={open}>
+    <summary className="flex min-h-11 cursor-pointer items-center run-editorial text-28">{t('research.intervals')}</summary>
+  </details>
+  if (!query.data) return <details className={runCard} open onToggle={open}>
+    <summary className="flex min-h-11 cursor-pointer items-center run-editorial text-28">{t('research.intervals')}</summary>
+    <TextSkeleton lines={2} />
+  </details>
   const stats = query.data.stats.filter(stat => stat.run_id === record.id && stat.workspace_id === record.workspace_id &&
     (stat.kind === 'CI' || stat.kind === 'DELTA'))
   if (!stats.length) return null
@@ -180,11 +217,19 @@ function PanelIntervals() {
       : option ? `${option} · ${stat.question_id}` : stat.question_id
     return [{ id: stat.id, label, axisLabel, interval: stat.value }]
   })
-  return <details className={runCard}>
+  return <details className={runCard} open onToggle={open}>
     <summary className="flex min-h-11 cursor-pointer items-center run-editorial text-28">{t('research.intervals')}</summary>
-    <div className="space-y-3 pt-2">
+    {/* The body of a disclosure that is closed is not read, and drawing it
+        cost the route more than the rest of the page put together: the
+        robustness list and the interval table were eighty elements, laid out
+        and then hidden, before the paragraph at the top of the brief could be
+        painted. It is drawn when the reader opens the disclosure, which is
+        when they can see it. */}
+    {chartRequested && <div className="space-y-3 pt-2">
       <p className="text-14 text-ink-2">{t('research.intervalHelp')}</p>
-      <IntervalChart intervals={chartIntervals} />
+      <Suspense fallback={<div className="h-52 w-full" aria-hidden="true" />}>
+        <IntervalChart intervals={chartIntervals} />
+      </Suspense>
       {query.data.robustness.map(verdict => <div key={verdict.base_delta_stat_id} className="flex flex-wrap items-center gap-2 text-14">
         <bdi className="font-mono">{verdict.question_id}</bdi><Chip>{t(`research.robust.${verdict.verdict}`)}</Chip>
         <span className="text-ink-2">{t('research.checkedVariants')} {number.format(verdict.variants_checked.length)}</span>
@@ -196,6 +241,6 @@ function PanelIntervals() {
           <p className="text-12 text-ink-2">{t('research.sample')} {number.format(stat.n)} · {t(`research.variant.${stat.variant}`)}</p>
         </div>)}
       </div>
-    </div>
+    </div>}
   </details>
 }

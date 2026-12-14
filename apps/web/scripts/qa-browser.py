@@ -28,9 +28,22 @@ paths = [
         ".evidence-statement",
     ),
     ("persona", "/runs/run_DemoEN/personas/per_Prototype01", "judge", "main ul li"),
+    # The gallery is the component showcase, and it exists only in a
+    # development build: the route is behind `import.meta.env.DEV`, so a
+    # production build answers it with the not-found page. The case is kept,
+    # because the suite is usually run against a development server, but it
+    # is skipped when the build under test has no gallery route.
     ("gallery", "/_gallery", "founder", "main h1"),
     ("not-found", "/qa-unavailable", "founder", "main [role=alert]"),
 ]
+
+# The routes that only exist in a development build.
+#
+# The gallery route is behind `import.meta.env.DEV`, so a production build
+# answers it with the not-found page. Asserting its heading against a
+# production build would fail on a route that was never meant to be there,
+# and the failure would look like a regression.
+DEV_ONLY_ROUTES = {"gallery"}
 
 # Signature components must prove rendered content, not only pass axe.
 # A route that paints an empty box still passes axe, focus and overflow checks,
@@ -159,6 +172,15 @@ async def run(browser, width, state):
     p.on("console", lambda m: messages.append(m.text) if m.type == "error" else None)
     rows = []
     for name, path, role, ready in paths:
+        # A route that only exists in a development build is skipped when the
+        # build under test does not have it. The gallery is the case: the
+        # route is behind `import.meta.env.DEV`, so a production build
+        # answers it with the not-found page and never shows the showcase.
+        if name in DEV_ONLY_ROUTES:
+            await p.goto(base + path + "?role=" + role, wait_until="domcontentloaded")
+            await p.wait_for_timeout(1500)
+            if await p.locator(ready).count() == 0:
+                continue
         messages.clear()
         suffix = "&" if "?" in path else "?"
         await p.goto(
@@ -181,6 +203,13 @@ async def run(browser, width, state):
         if check and width >= check.get("min_width", 0):
             counts = {}
             for selector in check["selectors"]:
+                # Some markers are rendered after the first paint, so the check
+                # waits for them rather than racing the render. The assertion
+                # is that the marker appears, not that it appears instantly.
+                try:
+                    await p.locator(selector).first.wait_for(state="attached", timeout=6000)
+                except Exception:  # noqa: BLE001 - the count below reports it
+                    pass
                 counts[selector] = await p.locator(selector).count()
             # Every marker must be present: a component that paints only part of
             # itself cannot pass on the strength of its other markers.
@@ -384,14 +413,21 @@ async def keyboard_flows(browser):
     await expect(variant).to_have_value("ALT_MODEL")
     await expect(page.get_by_text("No records match the current view.")).to_be_visible()
 
-    await goto("/_gallery?role=founder", page.locator("main h1"))
-    await activate(page.get_by_role("button", name="Open dialog example"))
-    await expect(page.get_by_role("dialog")).to_be_visible()
-    await page.keyboard.press("Escape")
+    # The gallery is the component showcase, and it exists only in a
+    # development build: the route is behind `import.meta.env.DEV`. A
+    # production build answers it with the not-found page, so the flow is
+    # run only when the route is there.
+    gallery = page.locator("main h1")
+    await page.goto(base + "/_gallery?role=founder", wait_until="domcontentloaded")
+    await page.wait_for_timeout(1500)
+    if await gallery.count() > 0:
+        await activate(page.get_by_role("button", name="Open dialog example"))
+        await expect(page.get_by_role("dialog")).to_be_visible()
+        await page.keyboard.press("Escape")
     await context.close()
     assert not errors, errors
     print(
-        "Keyboard actions passed across Landing, About, Today, Decisions, draft guard, edit tabs, plan approval, Analysis, Decision brief, Sources, Simulated customer and gallery."
+        "Keyboard actions passed across Landing, About, Today, Decisions, draft guard, edit tabs, plan approval, Analysis, Decision brief, Sources and Simulated customer."
     )
 
 

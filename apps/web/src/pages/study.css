@@ -4,7 +4,13 @@
 }
 
 .study-heading em {
-  font-family: "Instrument Serif", serif;
+  /* The emphasis is the reader's own italic. The landing page's display face
+   * is a marketing choice and it is an italic face: there is no upright one.
+   * Using it here made the browser download twenty-two kilobytes of italic
+   * in the middle of the app screens' first second, for the single word in
+   * a breadcrumb. */
+  font-family: inherit;
+  font-style: italic;
   font-weight: 400;
 }
 
@@ -64,7 +70,18 @@ html:has(.study-action-bar) {
 }
 
 .run-root {
-  --run-editorial: "Instrument Serif", "Noto Serif Bengali", serif;
+  /* The editorial face on the app screens is the reader's own serif.
+   *
+   * The landing page's display face is a marketing choice, and it is an
+   * italic face: there is no upright one. Using it here meant the browser
+   * downloaded twenty-two kilobytes of italic in the middle of the brief
+   * route's first second, drew the headings in it upside down, and spent
+   * bandwidth the brief's own text needed. The headings here are read for
+   * hours at a time, so they are set in a serif the reader already has.
+   *
+   * The Bangla stack keeps the Bengali serif, because a Bengali reader is
+   * owed the right face for the script. */
+  --run-editorial: ui-serif, Georgia, "Times New Roman", serif;
 }
 
 :root[data-language="bn"] .run-root {
@@ -87,6 +104,26 @@ html:has(.study-action-bar) {
 
 .run-section, .run-claim {
   scroll-margin-top: 5.5rem;
+}
+
+/*
+ * The brief's reading column is long.
+ *
+ * On a phone the column is four screens deep and only the publication card
+ * is on the screen. The rest of the column was laid out and painted in the
+ * first commit anyway, which is a quarter of a second of work on a throttled
+ * processor, and the paragraph at the top of the column is the largest
+ * contentful paint of the route.
+ *
+ * `content-visibility: auto` lets the browser skip the layout and the paint
+ * of the parts that are off the screen, and lay them out when the reader
+ * scrolls to them. The intrinsic size is remembered, so the scrollbar and
+ * the scroll position are the same before and after.
+ */
+/* Keep anchored sections laid out so claim targets have stable geometry. */
+.max-w-720 > .space-y-6 > :not(:first-child, .run-section) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 340px;
 }
 
 .run-flow-node {

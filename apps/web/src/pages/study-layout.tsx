@@ -3,7 +3,12 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useI18n } from '../hooks'
 import { Button } from '../components/ui'
-import { PermissionState } from '../components/core'
+// The component is taken from its own module rather than from the barrel.
+// The barrel also carries the wizard, and the wizard carries the dialog
+// library, which is about forty kilobytes. The brief screen uses this
+// module and has no wizard, so it was paying for the dialog library on
+// every visit.
+import { PermissionState } from '../components/core/feedback'
 
 export const studyInput = 'study-input w-full min-w-0 rounded-lg border border-border bg-bg px-3 py-2 text-14 text-ink'
 export const studyCard = 'study-card min-w-0 rounded-[14px] border border-border bg-surface p-4 sm:p-6'

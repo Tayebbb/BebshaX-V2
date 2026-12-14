@@ -87,6 +87,24 @@ export const retryDelay = (attempt: number, error: unknown) =>
 export function delay(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) { reject(signal.reason); return }
+    // A short wait is a yield, not a measurement.
+    //
+    // A timer of ten milliseconds is not ten milliseconds on a busy page. The
+    // browser rounds the deadline up to the next tick, and on a throttled
+    // processor with the main thread still working through the entry chunk a
+    // timer of that length fired eighty-nine milliseconds later. The mock's
+    // read delay stood in for a server round trip, and a round trip of that
+    // length was being paid four times over on the brief's critical path.
+    //
+    // A message channel yields to the event loop, so the browser can paint a
+    // loading state, and it is not rounded to a timer deadline. Waits long
+    // enough for the duration to be the point keep the timer.
+    if (ms < 25) {
+      const channel = new MessageChannel()
+      channel.port1.onmessage = () => { channel.port1.close(); resolve() }
+      channel.port2.postMessage(null)
+      return
+    }
     const timer = setTimeout(() => {
       signal?.removeEventListener('abort', abort)
       resolve()

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { displayEnum } from './entities.ts'
+import { displayEnum } from './display-enum.ts'
 import {
   NodeSchema, RunEventEnvelopeSchema, RunModeSchema, runEventSchemas, type KnownRunEvent, type RunEventType,
 } from './events.generated.ts'

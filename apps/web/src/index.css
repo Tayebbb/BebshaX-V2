@@ -9,54 +9,85 @@
   font-display: swap;
 }
 
-@font-face {
-  font-family: "Instrument Serif";
-  src: url("/fonts/instrument-serif-italic-latin.woff2") format("woff2");
-  font-style: italic;
-  font-weight: 400;
-  font-display: swap;
-}
-
+/*
+ * The display serif is declared in `marketing.css`, not here.
+ *
+ * The browser starts a download for a face it finds in the stylesheet, even
+ * when no element on the page uses it. The serif sets the italic emphasis in
+ * the landing page's heading and in the About page's mission statement, and
+ * nowhere else. Declared here, it was downloaded by every app screen: twenty
+ * two kilobytes of the first second of a slow connection, spent on a face
+ * that the app screens never render, and taken from the bundle that they do.
+ *
+ * The face now travels with the module that uses it.
+ */
 
 
 @font-face {
   font-family: "Noto Serif Bengali";
-  src: url("/fonts/noto-serif-bengali-400.ttf") format("truetype");
+  src: url("/fonts/noto-serif-bengali-400.woff2") format("woff2");
   font-style: normal;
   font-weight: 400;
   font-display: swap;
+  unicode-range: U+0980-09FF, U+200C-200D, U+25CC, U+25F9-25FF;
 }
 
 @font-face {
   font-family: "Noto Serif Bengali";
-  src: url("/fonts/noto-serif-bengali-700.ttf") format("truetype");
+  src: url("/fonts/noto-serif-bengali-700.woff2") format("woff2");
   font-style: normal;
   font-weight: 700;
   font-display: swap;
+  unicode-range: U+0980-09FF, U+200C-200D, U+25CC, U+25F9-25FF;
 }
 
 @font-face {
   font-family: "Hind Siliguri";
-  src: url("/fonts/hind-siliguri-bn-400.ttf") format("truetype");
+  src: url("/fonts/hind-siliguri-bn-400.woff2") format("woff2");
   font-style: normal;
   font-weight: 400;
   font-display: swap;
+  unicode-range: U+0980-09FF, U+200C-200D, U+25CC, U+25F9-25FF;
 }
 
 @font-face {
   font-family: "Hind Siliguri";
-  src: url("/fonts/hind-siliguri-bn-700.ttf") format("truetype");
+  src: url("/fonts/hind-siliguri-bn-700.woff2") format("woff2");
   font-style: normal;
   font-weight: 700;
   font-display: swap;
+  unicode-range: U+0980-09FF, U+200C-200D, U+25CC, U+25F9-25FF;
+}
+
+/* The Latin subset of the same face. Without it, Latin text that falls back
+   to Hind Siliguri pulls the whole Bengali file.
+
+   The brand face and the monospace face are not declared here. They are
+   declared in `optional-fonts.ts`, after the first paint: a declaration is
+   also a request, and both files were asked for while the screen was still
+   being painted, on a connection that was already carrying the whole
+   bundle. */
+
+@font-face {
+  font-family: "Hind Siliguri";
+  src: url("/fonts/hind-siliguri-400-latin.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 @font-face {
-  font-family: "JetBrains Mono";
-  src: url("/fonts/jetbrains-mono-latin.woff2") format("woff2");
+  font-family: "Hind Siliguri";
+  src: url("/fonts/hind-siliguri-700-latin.woff2") format("woff2");
   font-style: normal;
-  font-weight: 400 700;
+  font-weight: 700;
   font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 :root {
@@ -136,7 +167,11 @@ body {
   min-height: 100vh;
   background: var(--bg);
   color: var(--ink);
-  font-family: Geist, "Hind Siliguri", sans-serif;
+  /* Geist covers Latin. Naming the Bengali face here makes the browser fetch
+     it eagerly on every English page, which costs 90 KB of bandwidth for a
+     glyph that never renders. The Bengali stack is set below, under the
+     language attribute. */
+  font-family: Geist, sans-serif;
   font-size: 16px;
   line-height: 1.5;
 }
@@ -157,6 +192,20 @@ html[data-language="bn"] .text-14 { line-height: 1.55; }
 html[data-language="bn"] :is(.text-16, .text-18) { line-height: 1.6; }
 html[data-language="bn"] .text-22 { line-height: 1.45; }
 html[data-language="bn"] .text-28 { line-height: 1.35; }
+
+/* The brand mark is one Bengali letter. The tiny subset carries it, so the
+   English page never downloads the full Bengali face. The full face is left
+   out of the chain on purpose: naming it here would make the browser fetch
+   it as a backup.
+
+   The face is `optional` because the mark is decorative and hidden from
+   assistive technology. If it is not ready within the browser's short block
+   period the fallback stays, and the wordmark never repaints. A `swap` here
+   would record a second largest contentful paint the moment the face landed,
+   which is the entry the budget is measured against. */
+.font-brand-mark {
+  font-family: "Hind Siliguri Brand", sans-serif;
+}
 
 button,
 input,

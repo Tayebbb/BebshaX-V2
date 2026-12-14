@@ -1,11 +1,16 @@
-import * as DialogPrimitive from '@radix-ui/react-dialog'
-import { AlertCircle, Check, Inbox, ShieldAlert, X } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
+import { AlertCircle, Check, Inbox, ShieldAlert } from 'lucide-react'
+import { Suspense, cloneElement, lazy, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { asAppError } from '../../api/errors'
 import { useI18n } from '../../hooks'
 import { cn } from '../../lib'
 import { Button } from '../ui'
-import { ToastContext, type ToastInput } from './toast-context'
+
+// The Radix dialog is loaded the first time a dialog is opened. It brings a
+// sizeable tree of vendor code with it, and a page that only renders a
+// dialog trigger should not pay for that before it paints. The landing page
+// shows a claim stamp, which carries a trigger, and the Radix tree was about
+// seventy kilobytes of the landing page's critical path.
+const DialogRoot = lazy(() => import('./dialog-root').then(module => ({ default: module.DialogRoot })))
 
 export function Dialog({
   trigger,
@@ -18,27 +23,38 @@ export function Dialog({
   description?: string
   children: ReactNode
 }) {
-  const { t } = useI18n()
+  const [open, setOpen] = useState(false)
+  const triggerRef = useRef<HTMLElement | null>(null)
+  const wasOpen = useRef(false)
+  // The trigger keeps its own element type, so it stays a real button with
+  // the keyboard behaviour that comes with it.
+  const triggerWithHandler = cloneElement(trigger, {
+    ref: (node: HTMLElement | null) => {
+      triggerRef.current = node
+    },
+    onClick: (event: MouseEvent) => {
+      ;(trigger.props as { onClick?: (event: MouseEvent) => void }).onClick?.(event)
+      setOpen(true)
+    },
+  } as Partial<typeof trigger.props>)
+  // The dialog lives outside the trigger's subtree, so the browser does not
+  // return the focus to the trigger when it closes. Returning it by hand
+  // keeps the keyboard flow the same as any other dialog.
+  useEffect(() => {
+    if (wasOpen.current && !open) triggerRef.current?.focus()
+    wasOpen.current = open
+  }, [open])
   return (
-    <DialogPrimitive.Root>
-      <DialogPrimitive.Trigger asChild>{trigger}</DialogPrimitive.Trigger>
-      <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-ink/35" />
-        <DialogPrimitive.Content {...(!description ? { 'aria-describedby': undefined } : {})}
-          className="fixed left-1/2 top-1/2 z-50 max-h-[min(85svh,48rem)] w-[calc(100vw-2rem)] max-w-720 -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-10 border border-border bg-surface p-5 text-ink focus:outline-none sm:p-6">
-          <header className="space-y-2 border-b border-border pb-4 pr-11">
-            <DialogPrimitive.Title className="font-display text-22 font-semibold">{title}</DialogPrimitive.Title>
-            {description && <DialogPrimitive.Description className="text-14 text-ink-2">{description}</DialogPrimitive.Description>}
-          </header>
-          <div className="py-4">{children}</div>
-          <DialogPrimitive.Close asChild>
-            <Button variant="ghost" className="absolute right-3 top-3 w-11 px-0" aria-label={t('core.dialog.close')}>
-              <X size={18} strokeWidth={1.5} aria-hidden="true" />
-            </Button>
-          </DialogPrimitive.Close>
-        </DialogPrimitive.Content>
-      </DialogPrimitive.Portal>
-    </DialogPrimitive.Root>
+    <>
+      {triggerWithHandler}
+      {open && (
+        <Suspense fallback={null}>
+          <DialogRoot open onOpenChange={setOpen} title={title} description={description}>
+            {children}
+          </DialogRoot>
+        </Suspense>
+      )}
+    </>
   )
 }
 
@@ -170,44 +186,5 @@ export function RunTimelineSkeleton() {
         </div>
       ))}
     </div>
-  )
-}
-
-type ToastItem = ToastInput & { id: number }
-
-export function ToastProvider({ children }: { children: ReactNode }) {
-  const { t } = useI18n()
-  const [items, setItems] = useState<ToastItem[]>([])
-  const nextId = useRef(0)
-  const dismiss = useCallback((id: number) => {
-    setItems(current => current.filter(item => item.id !== id))
-  }, [])
-  const toast = useCallback((input: ToastInput) => {
-    const id = ++nextId.current
-    setItems(current => [...current, { ...input, id }])
-  }, [])
-
-  useEffect(() => {
-    const timers = items.map(item => setTimeout(() => dismiss(item.id), item.duration ?? 6000))
-    return () => timers.forEach(clearTimeout)
-  }, [dismiss, items])
-
-  return (
-    <ToastContext.Provider value={{ toast }}>
-      {children}
-      <div className="fixed bottom-4 right-4 z-50 w-[calc(100vw-2rem)] max-w-sm space-y-2" aria-live="polite" aria-relevant="additions text">
-        {items.map(item => (
-          <div key={item.id} role={item.tone === 'error' ? 'alert' : 'status'} className="flex items-start justify-between gap-3 rounded-6 border border-border bg-surface p-3 text-ink">
-            <div className="space-y-1">
-              <p className={cn('text-14 font-semibold', item.tone === 'error' && 'text-alarm', item.tone === 'success' && 'text-evidence')}>{item.title}</p>
-              {item.message && <p className="text-14 text-ink-2">{item.message}</p>}
-            </div>
-            <button type="button" className="inline-flex min-h-11 w-11 shrink-0 items-center justify-center rounded-6 text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink" onClick={() => dismiss(item.id)} aria-label={t('core.toast.dismiss')}>
-              <X size={18} strokeWidth={1.5} aria-hidden="true" />
-            </button>
-          </div>
-        ))}
-      </div>
-    </ToastContext.Provider>
   )
 }

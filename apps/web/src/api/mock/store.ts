@@ -43,6 +43,39 @@ export function mockStore(options: MockOptions) {
   const stats = new Map<string, PanelStats>()
   const claims = new Map<string, Claim[]>()
   const citations = new Map<string, Citation[]>()
+  /**
+   * Every claim, by its own identifier.
+   *
+   * The claims table is keyed by run, because that is how it is read most
+   * often. A claim asked for by its own identifier was found by flattening
+   * the whole table and scanning it, and the brief route asks for one claim
+   * at a time, once for each of the claims the brief names. That made the
+   * cost of a claim grow with the number of claims in the store, and the
+   * cost was paid again for every claim of the same brief.
+   *
+   * The index is kept as the claims are put into the table, so the lookup is
+   * a single map read.
+   */
+  const claimsById = new Map<string, Claim>()
+  /**
+   * Puts a run's claims into the table and into the index.
+   *
+   * A map cannot be wrapped to do this: the wrapped object would have to
+   * carry the map's own storage, and a proxy over a map does not. So the
+   * table is written through this function instead, and every writer calls
+   * it. A reader of the index therefore never has to know whether the table
+   * was written by the fixture builder, by the replay, or by the restore of
+   * a saved session.
+   */
+  const putClaims = (runId: string, list: Claim[]) => {
+    claims.set(runId, list)
+    for (const claim of list) claimsById.set(claim.id, claim)
+  }
+  const dropClaims = (runId: string) => {
+    const removed = claims.get(runId)
+    claims.delete(runId)
+    if (removed) for (const claim of removed) claimsById.delete(claim.id)
+  }
   const briefs = new Map<string, Brief>()
   const interviews = new Map<string, Interview>()
   const turns = new Map<string, InterviewTurn[]>()
@@ -51,6 +84,41 @@ export function mockStore(options: MockOptions) {
   const pendingText = new Map<string, string>()
   const stageMs = options.stageMs ?? 320
   let sequence = 0
+  /**
+   * Builds a fixture that has been asked for but not yet built.
+   *
+   * The mock's fixtures are expensive to build and most readers never look
+   * at most of them. The runs module sets this hook, and the store calls it
+   * before it reads a run, so a fixture is built the first time it is asked
+   * for and never again.
+   */
+  let ensure: (runId: string) => void = () => undefined
+  /**
+   * Builds the panel of a run: its members, its answers and its statistics.
+   *
+   * The panel is the most expensive part of a fixture. It is a few thousand
+   * bootstrap samples for every question, scenario and variant, and it costs
+   * more than a hundred milliseconds on a throttled processor. The brief does
+   * not show it: the brief's own claims and the interval chart that reads the
+   * statistics both sit below the paragraph that is the largest contentful
+   * paint, and the chart is inside a collapsed disclosure.
+   *
+   * So the panel is built the first time something reads it, rather than when
+   * the fixture is built. A reader who never opens the chart never pays for
+   * the bootstrap.
+   */
+  let ensurePanel: (runId: string) => void = () => undefined
+  /**
+   * The summary of the most recent run of a study.
+   *
+   * The runs module sets this. It answers the question without building a
+   * fixture, so a list of studies does not pay for the panel, the claims and
+   * the brief of every run in the workspace.
+   */
+  let latestRun: (studyId: string) => {
+    id: Run['id']; study_id: Study['id']; status: Run['status']; mode: Run['mode']
+    degraded: boolean; created_at: string
+  } | null = () => null
   const id = <P extends string>(prefix: P): `${P}_${string}` =>
     `${prefix}_${Date.now().toString(36)}${(++sequence).toString(36).padStart(6, '0')}`
 
@@ -93,6 +161,11 @@ export function mockStore(options: MockOptions) {
         return () => (item.apply as (values: typeof entries) => void)(entries)
       })
       restored.forEach(apply => apply())
+      // The claim index is not part of the persisted shape: it is rebuilt from
+      // the restored claim table so that a claim read after a restore is found
+      // by the same single map read as a claim read after a fixture build.
+      claimsById.clear()
+      for (const list of claims.values()) for (const claim of list) claimsById.set(claim.id, claim)
       sequence = base.sequence
       return true
     } catch { return false }
@@ -121,11 +194,12 @@ export function mockStore(options: MockOptions) {
 
   function scoped<T extends { workspace_id: string }>(table: Map<string, T>, id: string, write = false) {
     me()
+    // A fixture that has not been built yet is built now, before it is read.
+    ensure(id)
     const found = table.get(id) ?? missing()
     workspace(found.workspace_id, write)
     return found
   }
-
   function putStudy(ws: Study['workspace_id'], input: StudyCreate, fixedId?: Study['id'], time = now()) {
     const studyId = fixedId ?? id('std')
     const lang = input.lang ?? 'en'
@@ -151,6 +225,12 @@ export function mockStore(options: MockOptions) {
   }
 
   function seedStudy(lang: Language, ws: Workspace['id'], suffix: string) {
+    // The study is seeded once. The runs module seeds the studies up front,
+    // because the Today screen lists them, and then asks for the run of one
+    // of them later, when the reader opens it. Asking for the study again
+    // must not create a second one.
+    const existing = studies.get(`std_${suffix}`)
+    if (existing) return existing
     const study = putStudy(ws, studyInputs[lang], `std_${suffix}`, createdAt)
     const source: Source = {
       id: `src_${suffix}`, study_id: study.id, workspace_id: ws, kind: 'FILE',
@@ -166,6 +246,42 @@ export function mockStore(options: MockOptions) {
   return {
     options, stageMs, me, workspace, scoped, id, schedule, putStudy, seedStudy, chunk, idempotency, pendingText, restore, persist,
     studies, sources, chunks, runs, studySnapshots, events, members, responses, stats, claims, citations, briefs, interviews, turns,
+    /** Puts a run's claims into the table and into the index of them. */
+    putClaims,
+    /** Takes a run's claims out of the table and out of the index. */
+    dropClaims,
+    /**
+     * A claim, by its own identifier.
+     *
+     * The claims table is keyed by run, because that is how it is read most
+     * often. A claim asked for by its own identifier was found by flattening
+     * the whole table and scanning it. The brief route asks for one claim at
+     * a time, once for each of the claims the brief names, so the cost of a
+     * claim grew with the size of the table and was paid again for every
+     * claim of the same brief.
+     *
+     * The index is kept as the claims are put into the table, so the lookup
+     * is a single map read.
+     */
+    claimById(claimId: string) { return claimsById.get(claimId) },
+    /** Sets the hook that builds a fixture the first time it is read. */
+    ensureFixture(build: (runId: string) => void) { ensure = build },
+    /** Sets the hook that builds a run's panel the first time it is read. */
+    ensurePanelFixture(build: (runId: string) => void) { ensurePanel = build },
+    /** Builds a run's panel now, if it has not been built already. */
+    panel(runId: string) { ensurePanel(runId) },
+    /**
+     * The summary of the most recent run of a study.
+     *
+     * The runs module sets this. It answers the question without building a
+     * fixture, so a list of studies does not pay for the panel, the claims
+     * and the brief of every run in the workspace.
+     */
+    setLatestRunSummary(find: (studyId: string) => {
+      id: Run['id']; study_id: Study['id']; status: Run['status']; mode: Run['mode']
+      degraded: boolean; created_at: string
+    } | null) { latestRun = find },
+    latestRunSummary(studyId: string) { return latestRun(studyId) },
     dispose() { for (const timer of timers) clearTimeout(timer); timers.clear() },
   }
 }

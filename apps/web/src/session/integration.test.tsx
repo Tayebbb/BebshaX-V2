@@ -7,7 +7,7 @@ import { createMockAdapter } from '../api/mock-adapter'
 import { progressAnchor, applyProgress } from '../api/progress'
 import { SessionContext, type Session } from './context'
 import { I18nContext } from '../contexts'
-import { createTranslator } from '../i18n'
+import { createTranslator, loadBangla } from '../i18n'
 import { RequestFailure, RequireWorkspaceWrite } from '../components/integration'
 import { diagnostics } from '../api/diagnostics'
 import type { Run } from '../api/contract'
@@ -148,7 +148,10 @@ it('rejects malformed response data, logs only issue metadata, and renders a Ban
     expect(diagnostics.snapshot()[0]).toMatchObject({
       operation: 'listStudies', code: 'CONTRACT_VIOLATION', requestId: 'trace-test',
     })
-    const html = renderToStaticMarkup(<I18nContext.Provider value={{ language: 'bn', setLanguage: vi.fn(), t: createTranslator('bn') }}>
+    // The Bangla strings are loaded on demand, so the translator needs them
+    // before it can set the page in Bangla.
+    const bangla = await loadBangla()
+    const html = renderToStaticMarkup(<I18nContext.Provider value={{ language: 'bn', setLanguage: vi.fn(), t: createTranslator('bn', bangla) }}>
       <RequestFailure error={result} />
     </I18nContext.Provider>)
     expect(html).toContain('সেবা থেকে অপ্রত্যাশিত উত্তর এসেছে')

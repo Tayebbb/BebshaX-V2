@@ -11,7 +11,7 @@ function Brand({ compact = false }: { compact?: boolean }) {
   const { t } = useI18n()
   return (
     <Link to="/" className="flex min-h-11 items-center gap-2 min-[400px]:gap-3">
-      <span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-lg border border-ink font-bn-ui text-18 font-bold text-ink">{t('brand.mark')}</span>
+      <span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-lg border border-ink font-brand-mark text-18 font-bold text-ink">{t('brand.mark')}</span>
       <span className={compact ? 'sr-only leading-none min-[360px]:not-sr-only' : 'leading-none'}>
         <span className="block font-ui text-16 font-bold text-ink">{t('brand.name')}</span>
         <span className="hidden text-12 text-ink-2 sm:block">{t('brand.tagline')}</span>

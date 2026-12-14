@@ -15,8 +15,16 @@ export function claimMocks(store: MockStore): Pick<EvidenceApi, 'listClaims' | '
     },
     async getClaim({ path }) {
       store.me()
-      const item = [...store.claims.values()].flat().find(item => item.id === path.id) ?? missing()
+      // The claim is read by its own identifier, and the store keeps an index
+      // of them. Flattening the whole table and scanning it made the cost of
+      // a claim grow with the size of the table, and the brief route asks
+      // for one claim at a time.
+      const item = store.claimById(path.id) ?? missing()
       store.workspace(item.workspace_id)
+      // A claim may cite a statistic from the panel. The panel is built the
+      // first time something reads it, and a claim that cites one reads one,
+      // so the citation has a target to resolve.
+      store.panel(item.run_id)
       const citations = (store.citations.get(item.id) ?? []).map((citation): ResolvedCitation => {
         if (citation.target_kind === 'CHUNK') {
           const target = store.chunks.get(citation.target_id)
@@ -66,15 +74,20 @@ export function personaMocks(store: MockStore): PersonasApi {
   return {
     async listPanel({ path, query = {} }) {
       store.scoped(store.runs, path.id)
+      // The panel is built the first time something reads it. The store owns
+      // the builder, and building it here means the members are there.
+      store.panel(path.id)
       const list = (store.members.get(path.id) ?? []).filter(item => !query.persona_id || item.persona_id === query.persona_id)
       return paginate(list, query, [path.id, query.persona_id])
     },
     async getPanelStats({ path }) {
       const run = store.scoped(store.runs, path.id)
+      store.panel(path.id)
       return store.stats.get(path.id) ?? { seed: run.seed, n_valid: 0, n_invalid: 0, stats: [], robustness: [] }
     },
     async listPanelResponses({ path, query = {} }) {
       store.scoped(store.runs, path.id)
+      store.panel(path.id)
       const { persona_id, scenario_id, variant } = query
       const list = (store.responses.get(path.id) ?? []).filter(item =>
         (!persona_id || item.persona_id === persona_id) && (!scenario_id || item.scenario_id === scenario_id)
@@ -84,6 +97,7 @@ export function personaMocks(store: MockStore): PersonasApi {
     async createInterview({ path, body }) {
       const run = store.scoped(store.runs, path.id, true)
       if (run.status !== 'PUBLISHED' || run.mode === 'REPLAY') throw apiError('INVALID_STATE', 'Interview requires a published original Run.')
+      store.panel(run.id)
       if (!store.members.get(run.id)?.some(member => member.persona_id === path.pid)) missing()
       const interview = {
         id: store.id('int'), run_id: run.id, workspace_id: run.workspace_id, persona_id: path.pid, probe: body.probe, created_at: now(),

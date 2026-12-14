@@ -46,12 +46,7 @@ export function studyMocks(store: MockStore): StudiesApi {
       const search = query.search?.toLowerCase()
       const list = [...store.studies.values()].filter(study => study.workspace_id === path.ws).map(study => {
         const { context: _context, scenarios: _scenarios, market: _market, ...summary } = study
-        const runs = [...store.runs.values()].filter(run => run.study_id === study.id)
-        const latest = paginate(runs, { limit: 1 }).items[0]
-        const latest_run = latest ? {
-          id: latest.id, study_id: latest.study_id, status: latest.status,
-          mode: latest.mode, degraded: latest.degraded, created_at: latest.created_at,
-        } : null
+        const latest_run = store.latestRunSummary(study.id)
         return { ...summary, latest_run }
       }).filter(study => (
         (!search || [study.title, study.decision_question].some(text => text.toLowerCase().includes(search))) &&
@@ -104,7 +99,7 @@ export function studyMocks(store: MockStore): StudiesApi {
         store.stats.delete(run.id)
         store.briefs.delete(run.id)
         for (const claim of store.claims.get(run.id) ?? []) store.citations.delete(claim.id)
-        store.claims.delete(run.id)
+        store.dropClaims(run.id)
         for (const interview of store.interviews.values()) {
           if (interview.run_id !== run.id) continue
           store.interviews.delete(interview.id)

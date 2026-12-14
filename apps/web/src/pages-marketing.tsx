@@ -4,22 +4,33 @@ import { Link } from 'react-router-dom'
 import { useI18n } from './hooks'
 import { MarketingShell } from './components/shell'
 import { Chip } from './components/ui'
-import { ClaimStamp } from './components/core'
+import { ClaimStampBadge } from './components/claim-stamp-badge'
 import { LandingMethod } from './components/landing-method'
 import { ClaimStampDemo } from './components/claim-stamp-demo'
-import { GradedPhoto, sampleAlt } from './components/graded-photo'
+import { GradedPhoto } from './components/graded-photo'
+import { sampleAlt } from './components/photo-alt'
 import { SampleBriefLink } from './components/app-nav'
 import { useSession } from './session/context'
 import type { ClaimDetail } from './api/contract'
 import type { Language } from './i18n'
+// The marketing pages carry their own stylesheet, because the display serif
+// it declares is used here and nowhere else. The browser downloads a face it
+// finds in a stylesheet even when no element uses it, so a shared stylesheet
+// made every app screen download it.
+import './marketing.css'
 
 /**
- * The seeded prototype decision. Every "Try a sample decision" control on the
- * marketing pages points straight at its brief, so the sample is one click from
- * the landing page and two clicks from anywhere else in the app.
+ * The marketing pages.
+ *
+ * They are in a module of their own so that they are not part of the bundle
+ * every visitor downloads. The app screens do not need the landing page's
+ * photographs, its typeface or its long-form copy, and the bundle that
+ * carries the whole application was larger for it.
+ *
+ * The module is fetched by the router when the route is asked for, and the
+ * document that serves the route names it in its preload list, so it travels
+ * in parallel with the entry chunk rather than after it.
  */
-export const SAMPLE_BRIEF_PATH = '/runs/run_DemoEN/brief'
-
 function exampleClaim(language: Language, text: string): ClaimDetail {
   const suffix = language === 'bn' ? 'DemoBN' : 'DemoEN'
   const length = [...text].length
@@ -180,7 +191,7 @@ export function LandingPage() {
                 </div>
                 <p className="text-12 text-ink-2">{t('landing.example.source')}</p>
               </div>
-              <ClaimStamp claim={claim} />
+              <ClaimStampBadge claim={claim} />
             </article>
           </div>
         </section>
@@ -275,7 +286,7 @@ export function LandingPage() {
             <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {useCases.map(item => <li key={item.key}>
                 <SampleBriefLink className="group block rounded-[14px] border border-border bg-surface p-4 transition-colors hover:border-ink">
-                  <GradedPhoto name={item.photo} alt={sampleAlt(language, item.key)} size="card" priority
+                  <GradedPhoto name={item.photo} alt={sampleAlt(language, item.key)} size="card"
                     className="block w-full rounded-[8px]" />
                   <h3 className="mt-3 text-16 font-semibold text-ink">{item.title}</h3>
                   <p className="mt-1 text-14 leading-6 text-ink-2">{item.body}</p>

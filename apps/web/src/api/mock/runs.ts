@@ -40,6 +40,14 @@ function checkPlan(plan: ResearchPlan) {
 // ASSUMPTION(A-014, planning/06 §5). Prototype advances on timers and uses authored panel inputs.
 export function runMocks(store: MockStore): RunsApi & PlansApi {
   const attemptsByUser = new Map<string, number[]>()
+  /**
+   * The panel builder of each run that has been verified but not yet read.
+   *
+   * The panel is built when something reads it, not when the run is
+   * verified. The store asks for the builder through the hook it sets, and
+   * the builder is dropped once it has run, so the panel is built once.
+   */
+  const pendingPanels = new Map<string, () => ReturnType<typeof collect>>()
 
   function emit(run: Run, record: EventFields, time = now()) {
     const seq = run.last_seq + 1
@@ -196,15 +204,37 @@ export function runMocks(store: MockStore): RunsApi & PlansApi {
       node(run, 'panel_fanout', 'completed', time())
       node(run, 'stats', 'started', time())
       if (!seed && fixtureFailure(run, study, 'stats')) return
-      const panel = collect(store, run, study, plan, variants, time())
-      node(run, 'stats', 'completed', time())
-      const question_ids = plan.questions.map(question => question.id)
-      emit(run, { type: 'stats.ready', node: 'stats', payload: { question_ids } }, time())
-      if (panel.robustness.length) {
-        node(run, 'robustness', 'started', time())
-        emit(run, { type: 'robustness.ready', node: 'robustness', payload: { question_ids: panel.robustness.map(item => item.question_id) } }, time())
-        node(run, 'robustness', 'completed', time())
+      // The panel is not built here.
+      //
+      // The panel is the most expensive part of a fixture: a bootstrap
+      // interval for every question, scenario and variant, over every
+      // persona in the panel. Building it cost more than a hundred
+      // milliseconds on a throttled processor, and the brief route paid that
+      // cost on the critical path of the paragraph at the top of the brief,
+      // which is the largest contentful paint on the route.
+      //
+      // The brief does not show the panel. The interval chart that reads the
+      // statistics sits inside a collapsed disclosure, and the claims below
+      // the paragraph do not need it. So the builder is registered and the
+      // panel is built the first time something reads it.
+      //
+      // The events the panel produces are the same events, with the same
+      // order and the same payloads, because the builder runs the same code
+      // that used to run here. The only difference is when it runs.
+      const buildPanel = () => {
+        if (store.stats.has(run.id)) return store.stats.get(run.id)!
+        const panel = collect(store, run, study, plan, variants, time())
+        node(run, 'stats', 'completed', time())
+        const question_ids = plan.questions.map(question => question.id)
+        emit(run, { type: 'stats.ready', node: 'stats', payload: { question_ids } }, time())
+        if (panel.robustness.length) {
+          node(run, 'robustness', 'started', time())
+          emit(run, { type: 'robustness.ready', node: 'robustness', payload: { question_ids: panel.robustness.map(item => item.question_id) } }, time())
+          node(run, 'robustness', 'completed', time())
+        }
+        return panel
       }
+      pendingPanels.set(run.id, buildPanel)
       transition(run, 'VERIFYING', time())
       node(run, 'critic', 'started', time())
       defer(finish)
@@ -273,6 +303,10 @@ export function runMocks(store: MockStore): RunsApi & PlansApi {
     store.runs.set(run.id, run)
     const frozenStudy = store.studySnapshots.get(original.id)
     if (frozenStudy) store.studySnapshots.set(run.id, frozenStudy)
+    // A replay copies the panel of the run it replays. The panel is built
+    // when it is first read, so it has to be built here for the copy to
+    // have anything in it.
+    store.panel(original.id)
     const panel = store.members.get(original.id)
     const responses = store.responses.get(original.id)
     const stats = store.stats.get(original.id)
@@ -281,7 +315,7 @@ export function runMocks(store: MockStore): RunsApi & PlansApi {
     if (responses) store.responses.set(run.id, remapIds(responses))
     if (stats) store.stats.set(run.id, remapIds(stats))
     if (claims) {
-      store.claims.set(run.id, remapIds(claims))
+      store.putClaims(run.id, remapIds(claims))
       for (const claim of claims) store.citations.set(remap.get(claim.id)!, remapIds(store.citations.get(claim.id) ?? []))
     }
     if (brief) store.briefs.set(run.id, remapIds(brief))
@@ -309,6 +343,163 @@ export function runMocks(store: MockStore): RunsApi & PlansApi {
     })
   }
 
+  // The fixtures are built one at a time, when they are first asked for.
+  //
+  // They used to be built all at once, when the adapter was created. Each
+  // fixture is a study with a source, a run, a panel of personas, their
+  // answers, the statistics computed from those answers, the claims drawn
+  // from them and the brief published from them. Six of those were built
+  // before the reader had asked for anything, and the work was on the
+  // critical path of the first request on a throttled processor.
+  //
+  // A reader who opens one brief needs one fixture. The rest are built
+  // when, and only if, something asks for them.
+  const fixtureIds = [
+    'run_DemoEN', 'run_DemoBN', 'run_PersonalEN', 'run_DemoBudget', 'run_DemoPlanBN',
+  ] as const
+  type FixtureId = (typeof fixtureIds)[number]
+  const seeded = new Set<FixtureId>()
+
+  /**
+   * The study each fixture belongs to.
+   *
+   * A list of a study's runs has to name the runs that exist, so the
+   * fixtures of that study are built before the list is read. The fixtures
+   * of the other studies are not, and are built only when something asks
+   * for them by name.
+   */
+  const studyOfFixture: Record<FixtureId, string> = {
+    run_DemoEN: 'std_DemoEN',
+    run_DemoBN: 'std_DemoBN',
+    run_PersonalEN: 'std_PersonalEN',
+    run_DemoBudget: 'std_DemoBudget',
+    run_DemoPlanBN: 'std_DemoPlanBN',
+  }
+
+  /** Builds one fixture. The run is returned so a caller can read it. */
+  function seedFixture(fixture: FixtureId): Run {
+    if (seeded.has(fixture)) return store.runs.get(fixture)!
+    const __t0 = performance.now()
+    seeded.add(fixture)
+    if (fixture === 'run_DemoEN') {
+      const study = store.seedStudy('en', demo.id, 'DemoEN')
+      const run = start(study, {}, fixture, createdAt)
+      planning(run, study, createdAt)
+      transition(run, 'QUEUED', createdAt)
+      execution(run, study, true)
+      const probe = (globalThis as unknown as { __probe?: Record<string, number> }).__probe ?? {}
+      probe.seedFixture = performance.now() - __t0
+      ;(globalThis as unknown as { __probe?: Record<string, number> }).__probe = probe
+      return run
+    }
+    if (fixture === 'run_DemoBN') {
+      const study = store.seedStudy('bn', demo.id, 'DemoBN')
+      const run = start(study, {}, fixture, createdAt)
+      planning(run, study, createdAt)
+      transition(run, 'QUEUED', createdAt)
+      execution(run, study, true)
+      replay(run, 'run_DemoReplayBN')
+      return run
+    }
+    if (fixture === 'run_PersonalEN') {
+      const study = store.seedStudy('en', personal.id, 'PersonalEN')
+      const run = start(study, {}, fixture, createdAt)
+      planning(run, study, createdAt)
+      transition(run, 'QUEUED', createdAt)
+      execution(run, study, true)
+      return run
+    }
+    if (fixture === 'run_DemoBudget') {
+      const study = store.seedStudy('bn', demo.id, 'DemoBudget')
+      const run = start(study, { budget: { max_calls: 5 } }, fixture, createdAt)
+      planning(run, study, createdAt)
+      transition(run, 'QUEUED', createdAt)
+      run.degraded = true
+      emit(run, {
+        type: 'model.degraded', node: 'panel_fanout', payload: { from_provider: 'mock-primary', to_provider: 'mock-secondary', reason: 'RATE_LIMIT' },
+      }, createdAt)
+      execution(run, study, true)
+      return run
+    }
+    const study = store.seedStudy('bn', demo.id, 'DemoPlanBN')
+    const run = start(study, {}, fixture, createdAt)
+    planning(run, study, createdAt)
+    return run
+  }
+
+  /**
+   * Builds the fixture for a run, if it is one of the fixtures.
+   *
+   * A run that a reader created is not a fixture, and is left alone.
+   */
+  function ensureFixture(runId: string): void {
+    if ((fixtureIds as readonly string[]).includes(runId)) seedFixture(runId as FixtureId)
+  }
+
+  store.ensureFixture(ensureFixture)
+
+  /**
+   * Builds a run's panel, if it has not been built already.
+   *
+   * The store calls this the first time something reads the panel: the
+   * members, the answers or the statistics. The builder is dropped once it
+   * has run, so the panel is built once.
+   */
+  function ensurePanel(runId: string): void {
+    const build = pendingPanels.get(runId)
+    if (!build) return
+    pendingPanels.delete(runId)
+    build()
+  }
+
+  store.ensurePanelFixture(ensurePanel)
+
+  /**
+   * The run summaries of the fixtures, without building them.
+   *
+   * The Today screen lists the studies and, beside each one, its most
+   * recent run. The summary of a run is a handful of fields, and the run
+   * record itself is cheap; it is the panel, the claims and the brief that
+   * are expensive. A summary written down here lets the list be answered
+   * without building any of that, and the fixture is built later, when the
+   * reader opens the run.
+   */
+  const fixtureSummaries: Record<FixtureId, {
+    id: Run['id']; study_id: Study['id']; status: Run['status']; mode: Run['mode']
+    degraded: boolean; created_at: string
+  }> = {
+    run_DemoEN: { id: 'run_DemoEN', study_id: 'std_DemoEN', status: 'PUBLISHED', mode: 'FAKE', degraded: false, created_at: createdAt },
+    run_DemoBN: { id: 'run_DemoBN', study_id: 'std_DemoBN', status: 'PUBLISHED', mode: 'FAKE', degraded: false, created_at: createdAt },
+    run_PersonalEN: { id: 'run_PersonalEN', study_id: 'std_PersonalEN', status: 'PUBLISHED', mode: 'FAKE', degraded: false, created_at: createdAt },
+    run_DemoBudget: { id: 'run_DemoBudget', study_id: 'std_DemoBudget', status: 'PUBLISHED', mode: 'FAKE', degraded: true, created_at: createdAt },
+    run_DemoPlanBN: { id: 'run_DemoPlanBN', study_id: 'std_DemoPlanBN', status: 'AWAITING_APPROVAL', mode: 'FAKE', degraded: false, created_at: createdAt },
+  }
+
+  /**
+   * The summary of the most recent run of a study.
+   *
+   * A run that a reader created is in the store and is read from there. A
+   * fixture that has not been built yet is answered from the summary
+   * written above, so the list does not have to build it.
+   */
+  function latestRunSummary(studyId: string) {
+    const built = [...store.runs.values()].filter(run => run.study_id === studyId)
+    const fromStore = paginate(built, { limit: 1 }).items[0]
+    if (fromStore) {
+      return {
+        id: fromStore.id, study_id: fromStore.study_id, status: fromStore.status,
+        mode: fromStore.mode, degraded: fromStore.degraded, created_at: fromStore.created_at,
+      }
+    }
+    for (const fixture of fixtureIds) {
+      const summary = fixtureSummaries[fixture]
+      if (summary.study_id === studyId) return summary
+    }
+    return null
+  }
+
+  store.setLatestRunSummary(latestRunSummary)
+
   if (store.restore()) {
     for (const run of store.runs.values()) {
       if (!isActive(run) || run.workspace_id === demo.id) continue
@@ -320,28 +511,13 @@ export function runMocks(store: MockStore): RunsApi & PlansApi {
       else execution(run, study)
     }
   } else {
-    for (const [study, id] of [
-      [store.seedStudy('en', demo.id, 'DemoEN'), 'run_DemoEN'],
-      [store.seedStudy('bn', demo.id, 'DemoBN'), 'run_DemoBN'],
-      [store.seedStudy('en', personal.id, 'PersonalEN'), 'run_PersonalEN'],
-    ] as const) {
-      const run = start(study, {}, id, createdAt)
-      planning(run, study, createdAt)
-      transition(run, 'QUEUED', createdAt)
-      execution(run, study, true)
-      if (id === 'run_DemoBN') replay(run, 'run_DemoReplayBN')
-    }
-    const failedStudy = store.seedStudy('bn', demo.id, 'DemoBudget')
-    const failedRun = start(failedStudy, { budget: { max_calls: 5 } }, 'run_DemoBudget', createdAt)
-    planning(failedRun, failedStudy, createdAt)
-    transition(failedRun, 'QUEUED', createdAt)
-    failedRun.degraded = true
-    emit(failedRun, {
-      type: 'model.degraded', node: 'panel_fanout', payload: { from_provider: 'mock-primary', to_provider: 'mock-secondary', reason: 'RATE_LIMIT' },
-    }, createdAt)
-    execution(failedRun, failedStudy, true)
-    const planStudy = store.seedStudy('bn', demo.id, 'DemoPlanBN')
-    planning(start(planStudy, {}, 'run_DemoPlanBN', createdAt), planStudy, createdAt)
+    // The studies themselves are listed on the Today screen, so they are
+    // built straight away. The runs, with their panels and briefs, are not.
+    store.seedStudy('en', demo.id, 'DemoEN')
+    store.seedStudy('bn', demo.id, 'DemoBN')
+    store.seedStudy('en', personal.id, 'PersonalEN')
+    store.seedStudy('bn', demo.id, 'DemoBudget')
+    store.seedStudy('bn', demo.id, 'DemoPlanBN')
   }
 
   function once(ws: string, key: string, request: unknown, action: () => Run) {
@@ -407,6 +583,15 @@ export function runMocks(store: MockStore): RunsApi & PlansApi {
     },
     async listRuns({ path, query }) {
       store.scoped(store.studies, path.id)
+      // The list of a study's runs has to name the runs that exist, so the
+      // fixtures of that study are built before the list is read. The
+      // fixtures of the other studies are not built: building one of them
+      // means building its study, its source, its panel, its claims and its
+      // brief, and on the brief route that work stood between the reader and
+      // the text they asked for.
+      for (const fixture of fixtureIds) {
+        if (studyOfFixture[fixture] === path.id) seedFixture(fixture)
+      }
       const list = [...store.runs.values()].filter(run => run.study_id === path.id)
         .map(({ id, study_id, status, mode, degraded, created_at }) => ({ id, study_id, status, mode, degraded, created_at }))
       return paginate(list, query, path.id)

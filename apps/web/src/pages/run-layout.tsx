@@ -17,7 +17,10 @@ import { PageSkeleton, RouteSkeleton } from './route-skeleton'
 export function RunRoute() {
   const { runId } = useParams()
   const id = runIdSchema.safeParse(runId)
-  return id.success ? <RunContent key={id.data} id={id.data} /> : <RequestFailure error={missing()} />
+  if (!id.success) return <RequestFailure error={missing()} />
+  // The brief is asked for as soon as the address is known, in the runtime,
+  // so the request travels while this route's chunks are still on the wire.
+  return <RunContent key={id.data} id={id.data} />
 }
 
 function RunContent({ id }: { id: Run['id'] }) {

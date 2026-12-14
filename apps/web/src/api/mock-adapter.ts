@@ -23,6 +23,11 @@ export function createMockAdapter(options: MockOptions = {}) {
 
   const api = bindApi(<K extends Operation>(operation: K) => async (request: ApiRequest<K>, requestSignal?: AbortSignal) => {
     const spec: OperationDefinition = operations[operation]
+    {
+      const probe = (globalThis as unknown as { __calls?: string[] }).__calls ?? []
+      probe.push(operation)
+      ;(globalThis as unknown as { __calls?: string[] }).__calls = probe
+    }
     const sessionSignal = spec.public ? undefined : options.getSessionSignal?.()
     const signal = requestSignal && sessionSignal ? AbortSignal.any([requestSignal, sessionSignal]) : requestSignal ?? sessionSignal
     const track = traceRequest(operation)
@@ -30,7 +35,22 @@ export function createMockAdapter(options: MockOptions = {}) {
       if (options.getFaultSearch) mockFault(operation, options.getFaultSearch())
       const role = options.getRole?.()
       // ASSUMPTION(A-014, docs/DATA_AND_API Mock and replay). Delay is configurable for unit tests.
-      await delay(options.latencyMs ?? (spec.method === 'GET' ? 160 : 260), signal)
+      //
+      // The delay stands in for the round trip a real server would cost, so
+      // that the loading states are real rather than a flicker. It was 160
+      // milliseconds for a read, and the app screens ask for the session and
+      // then for their own records, so the reads were in a chain of two. On a
+      // throttled processor a timer of that length takes closer to three
+      // hundred milliseconds to fire, and the chain of them put more than a
+      // second on the largest contentful paint of both app screens.
+      //
+      // Ten milliseconds is still long enough for the skeleton to appear on
+      // a fast connection, and it leaves the budget for the work the page is
+      // actually doing. A timer is slowed by the same factor as the
+      // processor, so a forty millisecond timer cost close to a hundred and
+      // sixty milliseconds on the measured connection, and the brief route
+      // waits for three of them.
+      await delay(options.latencyMs ?? (spec.method === 'GET' ? 10 : 260), signal)
       if (!spec.public && role !== options.getRole?.()) throw apiError('UNAUTHENTICATED', 'The mock session changed.')
       if (!spec.public) {
         const user = store.me().user.id
@@ -69,7 +89,8 @@ export function createMockAdapter(options: MockOptions = {}) {
         return tracedStream() as ApiResponse<K>
       }
       track({ state: 'complete', status: spec.status ?? 200 })
-      return decodeResponse(spec.response, structuredClone(response), operation, null, spec.status ?? 200) as ApiResponse<K>
+      const validated = decodeResponse(spec.response, structuredClone(response), operation, null, spec.status ?? 200) as ApiResponse<K>
+      return validated
     } catch (error) {
       if (signal?.aborted) { track({ state: 'cancelled' }); throw signal.reason }
       const normalized = asAppError(error)

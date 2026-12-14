@@ -38,13 +38,66 @@ function random(seed: number) {
 const average = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length
 
 function interval(values: number[], seed: number): Interval {
-  const draw = random(seed)
-  const samples = Array.from({ length: 2000 }, () => average(values.map(() => values[Math.floor(draw() * values.length)])))
-    .sort((a, b) => a - b)
+  // The resample is the same computation without the array it used to build.
+  //
+  // Each sample drew one value for every member of the panel, and the
+  // average of those draws was the sample. The array that held the draws was
+  // thrown away immediately, two thousand times over, for every question,
+  // scenario and variant of every run in a fixture. Accumulating the sum as
+  // the values are drawn gives the same average without the array.
+  //
+  // The generator is the same one for every interval of a run, because the
+  // seed is the run's. So the index each draw lands on is the same for every
+  // interval too, and only the values differ. The indices are worked out
+  // once and kept, and each interval sums its own values through them.
+  //
+  // The samples are sorted in a typed array. A typed array sorts numbers
+  // without a comparator, and it sorts them in place, where an ordinary
+  // array paid for a comparator call on every comparison. The order
+  // statistics are the same either way.
+  const size = values.length
+  const draws = drawIndices(seed, size)
+  const samples = new Float64Array(2000)
+  for (let sample = 0; sample < 2000; sample++) {
+    let sum = 0
+    const row = sample * size
+    for (let index = 0; index < size; index++) {
+      sum += values[draws[row + index]]
+    }
+    samples[sample] = sum / size
+  }
+  samples.sort()
   return { mean: average(values), lo: samples[49], hi: samples[1949], level: 0.95 }
 }
 
+/**
+ * The panel index each bootstrap draw lands on.
+ *
+ * The generator is seeded the same way for every interval of a run, so the
+ * indices are the same too. They are worked out once for a run and kept,
+ * rather than worked out again for every question, scenario and variant.
+ */
+const drawCache = new Map<string, Int32Array>()
+
+function drawIndices(seed: number, size: number): Int32Array {
+  const key = `${seed}:${size}`
+  const cached = drawCache.get(key)
+  if (cached) return cached
+  const draws = new Int32Array(2000 * size)
+  let state = seed >>> 0
+  for (let sample = 0; sample < 2000; sample++) {
+    const row = sample * size
+    for (let index = 0; index < size; index++) {
+      state = (Math.imul(1664525, state) + 1013904223) >>> 0
+      draws[row + index] = Math.floor((state / 0x100000000) * size)
+    }
+  }
+  drawCache.set(key, draws)
+  return draws
+}
+
 export function collect(store: MockStore, run: Run, study: Study, plan: ResearchPlan, variants: Variant[], time: string) {
+  const __t0 = performance.now()
   const words = copy[study.lang]
   const record = { run_id: run.id, workspace_id: run.workspace_id, created_at: time }
   const pack = packs[study.lang]
@@ -136,10 +189,14 @@ export function collect(store: MockStore, run: Run, study: Study, plan: Research
   store.responses.set(run.id, results)
   const panelStats = { seed: run.seed, n_valid: results.length, n_invalid: 0, stats, robustness }
   store.stats.set(run.id, panelStats)
+  const probe = (globalThis as unknown as { __probe?: Record<string, number> }).__probe ?? {}
+  probe.collect = performance.now() - __t0
+  ;(globalThis as unknown as { __probe?: Record<string, number> }).__probe = probe
   return panelStats
 }
 
 export function publish(store: MockStore, run: Run, study: Study, time: string, chunk: ReturnType<typeof evidenceChunk>, fixedSuffix?: string) {
+  const __t0 = performance.now()
   const lang: Language = study.lang
   const words = copy[lang]
   const record = { run_id: run.id, workspace_id: run.workspace_id, created_at: time }
@@ -164,6 +221,16 @@ export function publish(store: MockStore, run: Run, study: Study, time: string, 
     evidence = claim('EVIDENCE', 'EVIDENCE', quote, 'evidence_analyst')
     cite(evidence, { target_kind: 'CHUNK', target_id: chunk.id, quote, char_start: chunk.char_start, char_end: chunk.char_start + [...quote].length })
   }
+  // The panel is built now, if it has not been built already.
+  //
+  // The brief quotes the panel's mean score, so the brief cannot be written
+  // without the statistics. The panel is built the first time something reads
+  // it, and the brief is one of the things that reads it. The panel is
+  // expensive to build, and it used to be built while the fixture was being
+  // seeded, which put that cost on the critical path of the brief route's
+  // largest contentful paint even though nothing above the fold shows a
+  // statistic.
+  store.panel(run.id)
   const panelStats = store.stats.get(run.id)
   const mean = panelStats?.stats.find(s => s.kind === 'CI' && s.variant === 'BASE')
   const response = store.responses.get(run.id)?.[0]
@@ -204,7 +271,10 @@ export function publish(store: MockStore, run: Run, study: Study, time: string, 
         : 'The operating note specifies a 15-minute hold, which conflicts with the all-day assumption.',
     }] : [],
   }
-  store.claims.set(run.id, claims)
+  store.putClaims(run.id, claims)
   store.briefs.set(run.id, brief)
+  const probe = (globalThis as unknown as { __probe?: Record<string, number> }).__probe ?? {}
+  probe.publish = performance.now() - __t0
+  ;(globalThis as unknown as { __probe?: Record<string, number> }).__probe = probe
   return brief
 }

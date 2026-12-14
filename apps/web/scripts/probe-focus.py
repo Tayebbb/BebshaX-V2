@@ -82,6 +82,16 @@ async def main():
             )
             page = await context.new_page()
             for name, path, ready in ROUTES:
+                # The gallery is the component showcase, and it exists only in
+                # a development build: the route is behind
+                # `import.meta.env.DEV`, so a production build answers it with
+                # the not-found page. The route is skipped when it is not
+                # there, rather than reported as a focus problem.
+                if name == "gallery":
+                    await page.goto(BASE + path, wait_until="domcontentloaded")
+                    await page.wait_for_timeout(1500)
+                    if await page.locator(ready).count() == 0:
+                        continue
                 seen, issues = await probe(page, name, path, ready)
                 total += len(issues)
                 print(f"{width} {name} keys={len(seen)} issues={len(issues)}")

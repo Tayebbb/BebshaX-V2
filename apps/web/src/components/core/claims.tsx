@@ -1,7 +1,6 @@
 import { AlertTriangle, BookOpen, CircleCheck, CircleDot, CircleX, Clock3, LoaderCircle, ShieldAlert, type LucideIcon } from 'lucide-react'
 import type { ClaimDetail, Interval, ResolvedCitation, RunStatus } from '../../api/contract'
 import { useI18n } from '../../hooks'
-import { useSession } from '../../session/context'
 import { Chip } from '../ui'
 import { Dialog } from './feedback'
 
@@ -262,11 +261,4 @@ export function RunLifecycleBadge({ status, className = '' }: { status: RunStatu
       </span>
     </Chip>
   )
-}
-
-export function PrototypeDataLabel({ className }: { className?: string }) {
-  const session = useSession()
-  const { t } = useI18n()
-  if (session.mode !== 'mock') return null
-  return <Chip tone="synthetic" className={className}>{t('prototype.label')}</Chip>
 }

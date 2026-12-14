@@ -1,7 +1,7 @@
 import { ChevronRight, Search, Trash2 } from 'lucide-react'
 import { useDeferredValue, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { RunStatusSchema, StudyListQuerySchema, type StudyListQuery, type StudySummary } from '../api/contract'
+import { RunStatusSchema, StudyListQuerySchema, type StudyListQuery, type StudySummary, type Workspace } from '../api/contract'
 import { useDeleteStudy, useListStudies, useStudyPages } from '../api/hooks'
 import { useRunActions } from '../api/run-actions'
 import { Dialog, EmptyState, JourneyTracker, RunLifecycleBadge, StudyListSkeleton, journeyStageFor, useToast } from '../components/core'
@@ -31,15 +31,18 @@ export function DecisionsPage() {
   const [lang, setLang] = useState<StudyListQuery['lang']>()
   const [sort, setSort] = useState<NonNullable<StudyListQuery['sort']>>('updated_at')
   const term = useDeferredValue(search.trim())
-  if (!workspace) return null
-  const writable = session.canWrite(workspace.id)
+  // The hooks below must run on every render, so the workspace id needs a
+  // valid placeholder while the session is still resolving.
+  const workspaceId = workspace?.id ?? ('ws_pending' as Workspace['id'])
   // The search box appears only once the workspace holds more than eight
   // decisions. That count must come from the unfiltered list, otherwise
   // typing a term that matches few decisions would unmount the input and
   // strand the user mid-search.
-  const count = useListStudies({ path: { ws: workspace.id }, query: { limit: SEARCH_THRESHOLD + 1 } })
+  const count = useListStudies({ path: { ws: workspaceId }, query: { limit: SEARCH_THRESHOLD + 1 } })
   const showSearch = (count.data?.items.length ?? 0) > SEARCH_THRESHOLD
-  const query = useStudyPages(workspace.id, { search: term || undefined, status, lang, sort, limit: 20 })
+  const query = useStudyPages(workspaceId, { search: term || undefined, status, lang, sort, limit: 20 })
+  if (!workspace) return null
+  const writable = session.canWrite(workspace.id)
   const decisions = query.data?.pages.flatMap(page => page.items) ?? []
   const total = decisions.length
   const filtered = Boolean(term || status || lang)

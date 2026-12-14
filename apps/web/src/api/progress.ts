@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
-import { useApiContext } from './context'
-import { knownRunEvent, type ClientRunEvent, type Run } from './contract'
+import { useEffect } from 'react'
+import { knownRunEvent } from './contract/event-reader.ts'
+import type { ClientRunEvent, Run } from './contract'
 import { useGetRun, useStreamRunEvents } from './hooks'
 import { asAppError, canRetry } from './errors'
 
@@ -49,14 +49,20 @@ export function applyProgress(snapshot: Run, events: ClientRunEvent[], replay = 
 }
 
 export function useRunProgress(runId: Run['id'], options: { enabled?: boolean; replay?: boolean } = {}) {
-  const { scope } = useApiContext()
   const snapshot = useGetRun({ path: { id: runId } }, { enabled: options.enabled })
-  const key = `${scope}/${runId}/${Boolean(options.replay)}`
-  const [anchor, setAnchor] = useState<{ key: string; seq: number | undefined }>()
-  if (anchor?.key !== key && snapshot.data && !snapshot.error) {
-    setAnchor({ key, seq: progressAnchor(snapshot.data, options.replay) })
-  }
-  const seq = anchor?.key === key ? anchor.seq : undefined
+  // The anchor is derived from the snapshot, and it is derived during the
+  // render rather than kept in a state.
+  //
+  // It used to be kept in a state and written during the render, which React
+  // answers by rendering the component again before it commits. The whole
+  // route tree is below this component, so the screen's own content was
+  // rendered twice for the first commit, and the screen's largest contentful
+  // paint waited for the second of the two.
+  //
+  // The anchor only depends on the snapshot and on the identity of the
+  // scope, and a state that is written during the render is not a state that
+  // the reader can change, so it is derived here instead.
+  const seq = snapshot.data && !snapshot.error ? progressAnchor(snapshot.data, options.replay) : undefined
   const stream = useStreamRunEvents({ path: { id: runId }, query: { after_seq: seq ?? 0 } }, {
     enabled: options.enabled !== false && seq !== undefined && !snapshot.error,
   })

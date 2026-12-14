@@ -2,20 +2,47 @@ import { z } from 'zod'
 import { AnswerSchema, ResearchPlanSchema, ToolPersonaCardSchema, ToolVariantSchema } from './agent.generated.ts'
 import { NodeSchema, RunFailureCodeSchema, RunFailureSchema, RunModeSchema, RunStatusSchema } from './events.generated.ts'
 
-export const resourceId = <Prefix extends string>(prefix: Prefix) =>
-  z.templateLiteral([`${prefix}_` as `${Prefix}_`, z.string().regex(/[0-9A-Za-z]+/)])
+/**
+ * The schema for a resource identifier of one kind.
+ *
+ * The identifier is a fixed prefix, an underscore, and one or more letters or
+ * digits. A regular expression states that directly. The schema it replaced
+ * used a template literal, which is the slowest shape Zod has: it parses the
+ * value piece by piece and keeps the parts in a list. Every response the
+ * application reads is checked against these, and the brief carries an
+ * identifier for the brief, for the run, for the workspace and for every
+ * claim and citation it holds, so the difference was several hundred
+ * milliseconds of main thread time on a throttled processor.
+ *
+ * The regular expression is built once per kind and then reused.
+ */
+const resourceIdSchemas = new Map<string, z.ZodType>()
+
+export function resourceId<Prefix extends string>(prefix: Prefix) {
+  const cached = resourceIdSchemas.get(prefix)
+  if (cached) return cached as ReturnType<typeof buildResourceId<Prefix>>
+  const schema = buildResourceId(prefix)
+  resourceIdSchemas.set(prefix, schema)
+  return schema
+}
+
+function buildResourceId<Prefix extends string>(prefix: Prefix) {
+  return z.string().regex(new RegExp(`^${prefix}_[0-9A-Za-z]+$`)) as unknown as ReturnType<typeof buildResourceIdShape<Prefix>>
+}
+
+function buildResourceIdShape<Prefix extends string>(prefix: Prefix) {
+  return z.templateLiteral([`${prefix}_` as `${Prefix}_`, z.string().regex(/[0-9A-Za-z]+/)])
+}
 
 export const TimestampSchema = z.iso.datetime({ offset: true })
 export const VersionSchema = z.int().min(1)
 export const LanguageSchema = z.enum(['en', 'bn'])
 export const RoleSchema = z.enum(['visitor', 'founder', 'judge'])
 export const WorkspaceKindSchema = z.enum(['PERSONAL', 'DEMO'])
-// ASSUMPTION(A-015, planning/06 §7). An additive server enum can display as Other.
-export function displayEnum<const Value extends string>(values: readonly Value[]) {
-  const known = new Set<string>(values)
-  return z.preprocess(value => typeof value === 'string' && !known.has(value) ? 'OTHER' : value,
-    z.enum([...values, 'OTHER'] as const))
-}
+// The display wrapper lives in its own module so that modules needing only the
+// wrapper do not pull in every entity schema.
+import { displayEnum } from './display-enum.ts'
+export { displayEnum }
 export const UserSchema = z.object({ id: resourceId('usr'), firebase_uid: z.string(), email: z.email(), created_at: TimestampSchema })
 export const WorkspaceSchema = z.object({
   id: resourceId('ws'), owner_user_id: resourceId('usr').nullable(), kind: WorkspaceKindSchema,

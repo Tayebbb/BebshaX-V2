@@ -17,8 +17,13 @@ export default {
         alarm: 'var(--alarm)',
       },
       fontFamily: {
-        ui: ['Geist', 'Hind Siliguri', 'sans-serif'],
-        display: ['Geist', 'Noto Serif Bengali', 'sans-serif'],
+        // The Bengali faces are deliberately absent from the default stacks.
+        // Naming them here makes the browser fetch them on every English
+        // page, because Tailwind emits the utility as soon as any component
+        // uses it. The Bengali stacks are set in index.css under the
+        // `html[data-language="bn"]` attribute instead.
+        ui: ['Geist', 'sans-serif'],
+        display: ['Geist', 'serif'],
         'bn-ui': ['Hind Siliguri', 'sans-serif'],
         'bn-editorial': ['Noto Serif Bengali', 'serif'],
         mono: ['JetBrains Mono', 'monospace'],

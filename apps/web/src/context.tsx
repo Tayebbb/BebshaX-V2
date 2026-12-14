@@ -1,5 +1,5 @@
-import { useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
-import { createTranslator, type Language } from './i18n'
+import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
+import { createTranslator, loadBangla, type BanglaMessages, type Language } from './i18n'
 import { I18nContext, ThemeContext, type Theme } from './contexts'
 
 function getInitialTheme(): Theme {
@@ -23,6 +23,19 @@ export function AppProviders({ children }: { children: ReactNode }) {
     if (queryLanguage === 'en' || queryLanguage === 'bn') return queryLanguage
     return localStorage.getItem('bebshax-language') === 'bn' ? 'bn' : 'en'
   })
+  // The Bangla strings are fetched on demand. Until they arrive the page is
+  // set in English, and the translator picks them up as soon as they land.
+  const [banglaMessages, setBanglaMessages] = useState<BanglaMessages>()
+
+  useEffect(() => {
+    if (language !== 'bn' || banglaMessages) return
+    let live = true
+    void loadBangla().then(loaded => {
+      if (!live) return
+      setBanglaMessages(loaded)
+    })
+    return () => { live = false }
+  }, [language, banglaMessages])
 
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -32,9 +45,9 @@ export function AppProviders({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     document.documentElement.lang = language
     document.documentElement.dataset.language = language
-    document.title = createTranslator(language)('app.documentTitle')
+    document.title = createTranslator(language, banglaMessages)('app.documentTitle')
     localStorage.setItem('bebshax-language', language)
-  }, [language])
+  }, [language, banglaMessages])
 
 
   const themeValue = useMemo(() => ({
@@ -45,8 +58,8 @@ export function AppProviders({ children }: { children: ReactNode }) {
   const i18nValue = useMemo(() => ({
     language,
     setLanguage: (value: Language) => setLanguageState(value),
-    t: createTranslator(language),
-  }), [language])
+    t: createTranslator(language, banglaMessages),
+  }), [language, banglaMessages])
 
 
   return (

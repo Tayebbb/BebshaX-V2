@@ -1,271 +1,90 @@
-import { integration } from './integration-messages'
-import { studyMessages } from './study-messages'
-import { runMessages } from './run-messages'
-import { journeyMessages } from './journey-messages'
-import { landingMessages } from './landing-messages'
+import { integrationEn } from './integration-messages-en'
+import { studyMessagesEn } from './study-messages-en'
+import { runMessagesEn } from './run-messages-en'
+import { journeyMessagesEn } from './journey-messages-en'
+import { landingMessagesEn } from './landing-messages-en'
+import { appMessagesEn } from './app-messages-en'
 
 export type Language = 'en' | 'bn'
 
-export const messages = {
-  en: {
-    ...integration.en,
-    ...studyMessages.en,
-    ...runMessages.en,
-    ...journeyMessages.en,
-    ...landingMessages.en,
-    'brand.name': 'BebshaX',
-    'brand.tagline': 'Decision support, with cited sources',
-    'nav.product': 'Product',
-    'nav.method': 'Method',
-    'nav.studies': 'Today',
-    'nav.about': 'About',
-    'nav.menu': 'Open navigation menu',
-    'nav.closeMenu': 'Close navigation menu',
-    'nav.skipToContent': 'Skip to content',
-    'marketing.footer': 'Decision support, not demand measurement.',
-    'marketing.footerNav': 'More information',
-    'action.signIn': 'Sign in',
-    'action.openWorkspace': 'Open workspace',
-    'action.newStudy': 'New decision',
-    'action.viewStudies': 'View decisions',
-    'prototype.label': 'Prototype data',
-    'theme.toggle': 'Toggle theme',
-    'language.toggle': 'Change language',
-    'role.label': 'Role',
-    'role.visitor': 'Visitor',
-    'role.founder': 'Founder',
-    'role.judge': 'Judge',
-    'landing.titleLead': 'Make the decision clear',
-    'landing.titleEmphasis': 'before testing.',
-    'landing.example.quote': 'Fictional operating note. The counter holds reservations for 15 minutes before releasing them to walk-ins.',
-    'landing.example.fictional': 'Fictional example',
-    'language.short.en': 'EN',
-    'language.short.bn': 'বাং',
-    'brand.mark': 'ব',
-    'landing.body': 'Compare a real business choice, not a vague idea. BebshaX helps you frame a question in up to three options, approve a research plan, and review cited sources beside clearly labelled synthetic responses.',
-    'landing.step1': 'Frame the choice',
-    'landing.step1.body': 'State the decision and compare one to three concrete options.',
-    'landing.step2': 'Approve the plan',
-    'landing.step2.body': 'Review the questions, sources, panel and estimated scope before the analysis begins.',
-    'landing.step3': 'Check each claim',
-    'landing.step3.body': 'Trace each source back to its passage; keep simulated responses and assumptions distinct.',
-    'landing.step4': 'Use the decision brief',
-    'landing.step4.body': 'See what is supported, what is uncertain, and what to validate with people next.',
-    'landing.disclosure': 'Pre-research triage. Use it to decide what to validate with people; it never measures real demand.',
-    'landing.methodLink': 'Read the method and limits',
-    'landing.example.title': 'A worked claim from a prototype decision',
-    'landing.example.study': 'Mirpur office lunch pickup',
-    'landing.example.question': 'Should a Mirpur lunch service test a pay-per-pickup price before offering a five-day lunch pass?',
-    'landing.example.claimLabel': 'Claim excerpt',
-    'landing.example.support': 'Citation resolved · supported',
-    'landing.example.source': 'Prototype pickup-counter operating note',
-    'landing.methodTitle': 'From a decision to a testable brief',
-    'landing.methodBody': 'The founder sets the question and approves the scope. BebshaX keeps cited sources, simulated responses and assumptions separate in the resulting brief.',
-    'landing.limitsTitle': 'A signal for what to test next—not proof of demand',
-    'landing.limitsBody': 'A simulated response is not a customer response. A citation supports only its exact source. Treat the brief as a way to choose the next real research step, not as a forecast, market-size estimate or measure of willingness to pay.',
-    'app.documentTitle': 'BebshaX — Research decision support',
-    'workspace.mock.personal': 'Founder sandbox',
-    'workspace.mock.demo': 'Demo',
-    'app.studies': 'Today',
-    'app.today': 'Today',
-    'app.decisions': 'Decisions',
-    'app.howItWorks': 'How it works',
-    'app.primaryNav': 'Main navigation',
-    'app.analysis': 'This analysis',
-    'app.runs': 'Analysis',
-    'app.evidence': 'Sources',
-    'app.settings': 'Settings',
-    'breadcrumbs.workspace': 'Workspace',
-    'today.title': 'Today',
-    'today.subtitle': 'Pick up where you left off, or start something new.',
-    'today.continue.title': 'Continue',
-    'today.continue.help': 'This decision is one step away from finishing.',
-    'today.recent.title': 'Recent decisions',
-    'today.recent.help': 'The three decisions you touched most recently.',
-    'today.empty.title': 'Start your first decision',
-    'today.empty.help': 'Name a business choice, compare up to three options, and read the brief.',
-    'today.sample.label': 'Try a sample decision',
-    'today.sample.help': 'Open a pre-filled prototype decision with a published brief.',
-    'decisions.title': 'Decisions',
-    'decisions.subtitle': 'Every decision in this workspace, newest first.',
-    'decisions.searchHint': 'Search when you have more than eight decisions',
-    'decisions.empty.title': 'No decisions yet',
-    'decisions.empty.help': 'Start one from Today, or open the sample to see the flow.',
-    'decisions.count': 'Decisions in this workspace',
-    'decisions.viewAll': 'See all decisions',
-    'studies.title': 'Decisions',
-    'studies.empty': 'No decisions in this workspace',
-    'studies.emptyBody': 'Create a decision to frame a choice and build a research plan.',
-    'studies.column.title': 'Decision',
-    'studies.column.scenarios': 'Options',
-    'studies.column.updated': 'Updated',
-    'study.sample.title': 'Dhaka delivery pricing',
-    'study.sample.question': 'Which delivery price range should support a launch decision?',
-    'study.sample.status': 'Research plan ready',
-    'claim.evidence': 'Sources',
-    'claim.synthetic': 'Synthetic',
-    'claim.assumption': 'Assumption',
-    'claim.alarm': 'Alarm',
-    'about.titleLead': 'How to read a',
-    'about.titleEmphasis': 'BebshaX decision brief',
-    'about.body': 'BebshaX is pre-research triage for early-stage founders. It helps turn a business question into a bounded research plan and a brief whose claims can be traced to a source, a simulation or an explicit assumption.',
-    'about.coreLimit': 'It never measures real demand. No synthetic response, score or interval is an observed customer result.',
-    'about.methodTitle': 'How the method works',
-    'about.methodIntro': 'The analysis is scoped and approved before simulated research begins. The brief keeps provenance visible so you can judge what is usable and what still needs real-world validation.',
-    'about.stepLabel': 'Step',
-    'about.step1': 'Frame one concrete business decision with one to three options. The question and context come from the founder.',
-    'about.step2': 'Review and approve the proposed research plan, including its questions, source queries, synthetic panel and estimated scope.',
-    'about.step3': 'Gather cited source material and generate clearly labelled simulated customer responses. Each output retains its source or simulation provenance.',
-    'about.step4': 'Resolve citations and run deterministic checks. Unsupported or contradicted claims are withheld from findings and their gaps are disclosed.',
-    'about.typesTitle': 'Four stamps, different meanings',
-    'about.typesIntro': 'Three are persisted claim types. Alarm is a display stamp for a problem that needs attention, not a fourth stored claim type.',
-    'about.type.evidence': 'Sources',
-    'about.type.evidence.body': 'A statement linked to an exact source excerpt. It is supported only when its citation resolves and verification checks pass. Prototype material may be fictional; it does not establish a market fact.',
-    'about.type.synthetic': 'Synthetic',
-    'about.type.synthetic.body': 'A response or statistic generated from simulated customers or a labelled proxy pack. It is a modelled signal, never an observed customer response.',
-    'about.type.assumption': 'Assumption',
-    'about.type.assumption.body': 'A premise supplied or inferred to make a plan possible. Keep it separate from cited sources and validate it with real sources or people.',
-    'about.type.alarm': 'Alarm',
-    'about.type.alarm.body': 'A visible warning for an unsupported, contradicted or otherwise unverified claim. It points to the gap or conflict and its provenance.',
-    'about.limitsTitle': 'Limits to keep in view',
-    'about.limitsIntro': 'The brief helps choose a next step. It cannot replace direct research or establish what a market will do.',
-    'about.limit1': 'Prototype sources and simulated customers are authored fixture data, not customers, surveys or field research.',
-    'about.limit2': 'The demo customer pack uses a Bengali-speaking India proxy for Bangladesh; it does not represent Bangladesh’s population.',
-    'about.limit3': 'A panel signal cannot establish real demand, market size, conversion or willingness to pay.',
-    'about.limit4': 'Use the brief to plan follow-up with real people and trusted sources. It is decision support, not a forecast or validation result.',
-  },
-  bn: {
-    ...integration.bn,
-    ...studyMessages.bn,
-    ...runMessages.bn,
-    ...journeyMessages.bn,
-    ...landingMessages.bn,
-    'brand.name': 'ব্যবসা',
-    'brand.tagline': 'উদ্ধৃত উৎসসহ সিদ্ধান্ত সহায়তা',
-    'nav.product': 'পণ্য',
-    'nav.method': 'পদ্ধতি',
-    'nav.studies': 'আজ',
-    'nav.about': 'সম্পর্কে',
-    'nav.menu': 'নেভিগেশন মেনু খুলুন',
-    'nav.closeMenu': 'নেভিগেশন মেনু বন্ধ করুন',
-    'nav.skipToContent': 'মূল অংশে যান',
-    'marketing.footer': 'সিদ্ধান্ত সহায়তা, চাহিদা পরিমাপ নয়।',
-    'marketing.footerNav': 'আরও তথ্য',
-    'action.signIn': 'সাইন ইন',
-    'action.openWorkspace': 'ওয়ার্কস্পেস খুলুন',
-    'action.newStudy': 'নতুন সিদ্ধান্ত',
-    'action.viewStudies': 'সিদ্ধান্ত দেখুন',
-    'prototype.label': 'প্রোটোটাইপ ডেটা',
-    'theme.toggle': 'থিম পরিবর্তন',
-    'language.toggle': 'ভাষা পরিবর্তন',
-    'role.label': 'ভূমিকা',
-    'role.visitor': 'পরিদর্শক',
-    'role.founder': 'প্রতিষ্ঠাতা',
-    'role.judge': 'বিচারক',
-    'landing.titleLead': 'পরীক্ষার আগে',
-    'landing.titleEmphasis': 'সিদ্ধান্তটি স্পষ্ট করুন।',
-    'landing.example.quote': 'কাল্পনিক পরিচালনা নোট। বুকিংয়ের বাক্স পনেরো মিনিট অপেক্ষার পর অন্য ক্রেতার জন্য ছেড়ে দেওয়া হয়।',
-    'landing.example.fictional': 'কাল্পনিক উদাহরণ',
-    'language.short.en': 'EN',
-    'language.short.bn': 'বাং',
-    'brand.mark': 'ব',
-    'landing.body': 'অস্পষ্ট ধারণা নয়, নির্দিষ্ট ব্যবসায়িক বিকল্প তুলনা করুন। বেবশাX এক থেকে তিনটি বিকল্পসহ প্রশ্ন সাজাতে, গবেষণা পরিকল্পনা অনুমোদন করতে এবং উদ্ধৃত উৎসের পাশে স্পষ্টভাবে চিহ্নিত সিন্থেটিক উত্তর পর্যালোচনা করতে সাহায্য করে।',
-    'landing.step1': 'বিকল্প ঠিক করুন',
-    'landing.step1.body': 'সিদ্ধান্তটি লিখুন এবং এক থেকে তিনটি নির্দিষ্ট বিকল্প তুলনা করুন।',
-    'landing.step2': 'পরিকল্পনা অনুমোদন',
-    'landing.step2.body': 'বিশ্লেষণ শুরুর আগে প্রশ্ন, উৎস, সিমুলেটেড ক্রেতা প্যানেল ও কাজের আনুমানিক পরিধি দেখুন।',
-    'landing.step3': 'প্রতিটি দাবি যাচাই',
-    'landing.step3.body': 'প্রতিটি উৎসের অংশ খুঁজে দেখুন; অনুকরণভিত্তিক উত্তর ও অনুমান আলাদা রাখুন।',
-    'landing.step4': 'সিদ্ধান্তের সারসংক্ষেপ কাজে লাগান',
-    'landing.step4.body': 'কোনটি সমর্থিত, কোথায় অনিশ্চয়তা, এবং পরের ধাপে মানুষের কাছে কী যাচাই করবেন তা দেখুন।',
-    'landing.disclosure': 'বিশ্লেষণের আগের প্রাথমিক বাছাই। মানুষের সঙ্গে কী যাচাই করবেন তা ঠিক করতে সহায়তা করে; প্রকৃত চাহিদা মাপে না।',
-    'landing.methodLink': 'পদ্ধতি ও সীমা পড়ুন',
-    'landing.example.title': 'প্রোটোটাইপ সিদ্ধান্ত থেকে একটি দাবির উদাহরণ',
-    'landing.example.study': 'রাজশাহীতে আমের বাক্স সংগ্রহ',
-    'landing.example.question': 'রাজশাহীর আমের বাক্সের জন্য নির্দিষ্ট সংগ্রহের সময়, নাকি দুই ঘণ্টার সময়সীমা আগে পরীক্ষা করা উচিত?',
-    'landing.example.claimLabel': 'দাবির উদ্ধৃতি',
-    'landing.example.support': 'উৎস শনাক্ত · সমর্থিত',
-    'landing.example.source': 'প্রোটোটাইপ সংগ্রহকেন্দ্রের পরিচালনা নোট',
-    'landing.methodTitle': 'সিদ্ধান্ত থেকে যাচাইযোগ্য সারসংক্ষেপ',
-    'landing.methodBody': 'প্রতিষ্ঠাতা প্রশ্ন ও কাজের পরিধি ঠিক করে অনুমোদন দেন। বেবশাX উদ্ধৃত উৎস, অনুকরণভিত্তিক উত্তর এবং অনুমানকে আলাদা রেখে ফলাফল সাজায়।',
-    'landing.limitsTitle': 'পরের পরীক্ষার সংকেত—চাহিদার উৎস নয়',
-    'landing.limitsBody': 'অনুকরণভিত্তিক উত্তর কোনো ক্রেতার উত্তর নয়। উদ্ধৃতি শুধু নির্দিষ্ট উৎসকেই সমর্থন করে। সারসংক্ষেপকে পরের বাস্তব বিশ্লেষণ বেছে নেওয়ার উপায় হিসেবে দেখুন; পূর্বাভাস, বাজারের আকার বা টাকা দিতে আগ্রহের পরিমাপ হিসেবে নয়।',
-    'app.documentTitle': 'ব্যবসা — সিদ্ধান্তে সহায়তা',
-    'workspace.mock.personal': 'প্রতিষ্ঠাতার ওয়ার্কস্পেস',
-    'workspace.mock.demo': 'নমুনা',
-    'app.studies': 'আজ',
-    'app.today': 'আজ',
-    'app.decisions': 'সিদ্ধান্ত',
-    'app.howItWorks': 'কীভাবে কাজ করে',
-    'app.primaryNav': 'প্রধান নেভিগেশন',
-    'app.analysis': 'এই বিশ্লেষণ',
-    'app.runs': 'বিশ্লেষণ',
-    'app.evidence': 'উৎস',
-    'app.settings': 'সেটিংস',
-    'breadcrumbs.workspace': 'ওয়ার্কস্পেস',
-    'today.title': 'আজ',
-    'today.subtitle': 'যেখানে ছিলেন সেখান থেকে শুরু করুন, অথবা নতুন কিছু শুরু করুন।',
-    'today.continue.title': 'চালিয়ে যান',
-    'today.continue.help': 'এই সিদ্ধান্তটি শেষ হতে আর একটি ধাপ বাকি।',
-    'today.recent.title': 'সাম্প্রতিক সিদ্ধান্ত',
-    'today.recent.help': 'আপনি সবার শেষ যে তিনটি সিদ্ধান্ত নিয়ে কাজ করেছেন।',
-    'today.empty.title': 'আপনার প্রথম সিদ্ধান্ত শুরু করুন',
-    'today.empty.help': 'একটি ব্যবসায়িক পছন্দের নাম লিখুন, সর্বোচ্চ তিনটি বিকল্প তুলনা করুন, এবং সারসংক্ষেপ পড়ুন।',
-    'today.sample.label': 'একটি নমুনা সিদ্ধান্ত দেখুন',
-    'today.sample.help': 'প্রকাশিত সারসংক্ষেপসহ প্রি-ফিল করা একটি প্রোটোটাইপ সিদ্ধান্ত খুলুন।',
-    'decisions.title': 'সিদ্ধান্ত',
-    'decisions.subtitle': 'এই ওয়ার্কস্পেসের সব সিদ্ধান্ত, নতুনগুলো আগে।',
-    'decisions.searchHint': 'আটটির বেশি সিদ্ধান্ত থাকলে খুঁজুন',
-    'decisions.empty.title': 'এখনও কোনো সিদ্ধান্ত নেই',
-    'decisions.empty.help': 'আজ থেকে শুরু করুন, অথবা প্রবাহ দেখতে নমুনাটি খুলুন।',
-    'decisions.count': 'এই ওয়ার্কস্পেসের সিদ্ধান্ত',
-    'decisions.viewAll': 'সব সিদ্ধান্ত দেখুন',
-    'studies.title': 'সিদ্ধান্ত',
-    'studies.empty': 'এই ওয়ার্কস্পেসে কোনো সিদ্ধান্ত নেই',
-    'studies.emptyBody': 'সিদ্ধান্তের কাঠামো এবং গবেষণা পরিকল্পনা তৈরি করতে একটি সিদ্ধান্ত তৈরি করুন।',
-    'studies.column.title': 'সিদ্ধান্ত',
-    'studies.column.scenarios': 'বিকল্প',
-    'studies.column.updated': 'হালনাগাদ',
-    'study.sample.title': 'ঢাকার ডেলিভারি মূল্য',
-    'study.sample.question': 'লঞ্চ সিদ্ধান্তের জন্য কোন মূল্য সীমা সহায়ক হবে?',
-    'study.sample.status': 'গবেষণা পরিকল্পনা প্রস্তুত',
-    'claim.evidence': 'উৎস',
-    'claim.synthetic': 'সিন্থেটিক',
-    'claim.assumption': 'অনুমান',
-    'claim.alarm': 'সতর্কতা',
-    'about.titleLead': 'বেবশাX-এর সারসংক্ষেপ',
-    'about.titleEmphasis': 'কীভাবে পড়বেন',
-    'about.body': 'বেবশাX প্রাথমিক পর্যায়ের প্রতিষ্ঠাতাদের জন্য বিশ্লেষণের আগের বাছাই-সহায়তা। এটি ব্যবসায়িক প্রশ্নকে সীমাবদ্ধ গবেষণা পরিকল্পনায় রূপ দিতে এবং এমন সারসংক্ষেপ তৈরি করতে সাহায্য করে, যেখানে প্রতিটি দাবি উৎস, অনুকরণ অথবা স্পষ্ট অনুমান পর্যন্ত অনুসরণ করা যায়।',
-    'about.coreLimit': 'এটি কখনো প্রকৃত চাহিদা মাপে না। কোনো সিন্থেটিক উত্তর, স্কোর বা ব্যবধান ক্রেতার পর্যবেক্ষিত ফল নয়।',
-    'about.methodTitle': 'পদ্ধতিটি যেভাবে কাজ করে',
-    'about.methodIntro': 'অনুকরণভিত্তিক বিশ্লেষণের আগে কাজের পরিধি নির্ধারণ ও অনুমোদন করা হয়। সারসংক্ষেপে উৎস দেখা যায়, যাতে কোন তথ্য কাজে লাগবে আর কোনটি বাস্তবে যাচাই করা দরকার তা বোঝা যায়।',
-    'about.stepLabel': 'ধাপ',
-    'about.step1': 'এক থেকে তিনটি বিকল্প দিয়ে একটি নির্দিষ্ট ব্যবসায়িক সিদ্ধান্ত সাজান। প্রশ্ন ও প্রেক্ষাপট প্রতিষ্ঠাতার কাছ থেকে আসে।',
-    'about.step2': 'প্রস্তাবিত পরিকল্পনা পর্যালোচনা ও অনুমোদন করুন—প্রশ্ন, উৎস অনুসন্ধান, সিন্থেটিক প্যানেল এবং কাজের আনুমানিক পরিধিসহ।',
-    'about.step3': 'উদ্ধৃত উৎস উপকরণ সংগ্রহ করুন এবং স্পষ্টভাবে চিহ্নিত সিমুলেটেড ক্রেতা-উত্তর তৈরি করুন। প্রতিটি ফলাফলের উৎস বা অনুকরণের পরিচয় বজায় থাকে।',
-    'about.step4': 'উদ্ধৃতি শনাক্ত করে নির্ধারিত যাচাই চালান। সমর্থনহীন বা পরস্পরবিরোধী দাবি ফলাফল থেকে বাদ দিয়ে ঘাটতি জানানো হয়।',
-    'about.typesTitle': 'চারটি স্ট্যাম্প, চার রকম অর্থ',
-    'about.typesIntro': 'দাবি তিন ধরনের। যাচাইয়ে কোনো সমস্যা ধরা পড়লে সতর্কতা স্ট্যাম্প তা চিহ্নিত করে।',
-    'about.type.evidence': 'উৎস',
-    'about.type.evidence.body': 'নির্দিষ্ট উৎসের উদ্ধৃত অংশের সঙ্গে যুক্ত বক্তব্য। উদ্ধৃতি শনাক্ত এবং যাচাইয়ের নিয়ম পাস করলেই সমর্থিত হয়। প্রোটোটাইপের উৎস কাল্পনিক হতে পারে; এটি বাজারের তথ্য প্রতিষ্ঠা করে না।',
-    'about.type.synthetic': 'সিন্থেটিক',
-    'about.type.synthetic.body': 'অনুকরণভিত্তিক সিমুলেটেড ক্রেতা বা চিহ্নিত প্রক্সি প্যাক থেকে তৈরি উত্তর বা পরিসংখ্যান। এটি মডেল-তৈরি সংকেত, পর্যবেক্ষিত ক্রেতার উত্তর নয়।',
-    'about.type.assumption': 'অনুমান',
-    'about.type.assumption.body': 'পরিকল্পনা করতে ব্যবহৃত দেওয়া বা অনুমিত ভিত্তি। উদ্ধৃত উৎস থেকে আলাদা রাখুন এবং বাস্তব উৎস বা মানুষের সঙ্গে যাচাই করুন।',
-    'about.type.alarm': 'সতর্কতা',
-    'about.type.alarm.body': 'সমর্থনহীন, পরস্পরবিরোধী বা অন্যভাবে যাচাই না হওয়া দাবির দৃশ্যমান সতর্কতা। এটি ঘাটতি বা বিরোধ এবং তার উৎস দেখায়।',
-    'about.limitsTitle': 'যে সীমাগুলো মনে রাখবেন',
-    'about.limitsIntro': 'সারসংক্ষেপ পরের পদক্ষেপ বেছে নিতে সাহায্য করে। সরাসরি বিশ্লেষণের বিকল্প নয় এবং বাজারের আচরণ প্রতিষ্ঠা করতে পারে না।',
-    'about.limit1': 'প্রোটোটাইপের উৎস ও সিমুলেটেড ক্রেতারা লেখা নমুনা ডেটা; প্রকৃত ক্রেতা, জরিপ বা মাঠ-বিশ্লেষণ নয়।',
-    'about.limit2': 'ডেমো ক্রেতা প্যাকে বাংলাদেশের জন্য ভারতের বাংলাভাষী অঞ্চলের প্রক্সি ব্যবহার করা হয়েছে; এটি বাংলাদেশের জনসংখ্যার প্রতিনিধিত্ব করে না।',
-    'about.limit3': 'প্যানেলের সংকেত প্রকৃত চাহিদা, বাজারের আকার, রূপান্তর বা টাকা দিতে আগ্রহ প্রতিষ্ঠা করতে পারে না।',
-    'about.limit4': 'বাস্তব মানুষ ও নির্ভরযোগ্য উৎসের সঙ্গে পরবর্তী যাচাই পরিকল্পনা করতে সারসংক্ষেপ ব্যবহার করুন। এটি সিদ্ধান্ত সহায়তা—পূর্বাভাস বা যাচাইয়ের ফল নয়।',
-  },
+/**
+ * The English strings are in the main bundle, because every route is set in
+ * English until the reader asks for another language.
+ */
+export const englishMessages = {
+  ...integrationEn,
+  ...studyMessagesEn,
+  ...runMessagesEn,
+  ...journeyMessagesEn,
+  ...landingMessagesEn,
+  ...appMessagesEn,
 } as const
 
-export type MessageKey = keyof (typeof messages)['en']
+export type MessageKey = keyof typeof englishMessages
 
-export function createTranslator(language: Language) {
+/**
+ * A key the translator accepts.
+ *
+ * The known keys are offered first, so a caller that types a key gets the
+ * completion. The rest is accepted for the marketing keys, which live in a
+ * module the main bundle does not name.
+ */
+
+/**
+ * The Bangla strings are loaded on demand.
+ *
+ * They used to sit in the main bundle next to the English ones, and they are
+ * about half the size of the English set. A reader who never asks for Bangla
+ * never needed them, and on a slow connection those bytes are taken from the
+ * code that paints the page.
+ *
+ * The import is static inside the function so that the bundler can put the
+ * strings in their own chunk and fetch it in one request.
+ */
+/**
+ * The Bangla strings.
+ *
+ * They are a plain record rather than one keyed by the known keys, because
+ * the set has the marketing keys as well and the main bundle does not name
+ * the module they come from.
+ */
+export type BanglaMessages = Record<MessageKey, string>
+let bangla: BanglaMessages | undefined
+
+export async function loadBangla(): Promise<BanglaMessages> {
+  if (bangla) return bangla
+  const [integration, studyMessages, runMessages, journeyMessages, landingMessages, appMessages] = await Promise.all([
+    import('./integration-messages-bn'),
+    import('./study-messages-bn'),
+    import('./run-messages-bn'),
+    import('./journey-messages-bn'),
+    import('./landing-messages-bn'),
+    import('./app-messages-bn'),
+  ])
+  bangla = {
+    ...integration.integrationBn,
+    ...studyMessages.studyMessagesBn,
+    ...runMessages.runMessagesBn,
+    ...journeyMessages.journeyMessagesBn,
+    ...landingMessages.landingMessagesBn,
+    ...appMessages.appMessagesBn,
+  } as unknown as BanglaMessages
+  return bangla
+}
+
+/**
+ * The translator falls back to English for any string the Bangla set does not
+ * carry. That keeps the page readable while the Bangla strings are still on
+ * the wire, and it keeps the two sets from drifting apart silently.
+ */
+export function createTranslator(language: Language, banglaMessages?: BanglaMessages) {
   return (key: MessageKey) =>
-    (messages[language] as Record<MessageKey, string>)[key]
+    language === 'bn' && banglaMessages
+      ? banglaMessages[key] ?? englishMessages[key]
+      : englishMessages[key]
+}
+
+/** The messages for a language, for the rare caller that needs the whole set. */
+export function messagesFor(language: Language, banglaMessages?: BanglaMessages) {
+  return language === 'bn' && banglaMessages ? banglaMessages : englishMessages
 }

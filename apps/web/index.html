@@ -4,6 +4,42 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- The preloads for this route are written into the document that
+         serves the route, by the build step in
+         `scripts/plugin-route-preload.ts`. A link written here is read by the
+         parser, so the request starts while the document is still arriving.
+         A link added by a script starts only when the script has run, which
+         is after the browser has already spent the first part of a slow
+         connection on the document and the bundle.
+
+         Each route gets its own document, because the preloads are route
+         specific. A slow connection has a fixed number of bytes to spend in
+         the first second, and spending them on a photograph or a typeface
+         that the current route never renders delays the bundle that every
+         route does need.
+
+         The landing pages preload the hero photograph, because it is the
+         largest contentful paint there, and the display serif, because the
+         headings are set in it. The app screens do not, and they preload
+         only the body face, because the body text is the largest contentful
+         paint on all four measured routes.
+
+         The photograph carries an `imagesrcset` so the browser picks the
+         candidate that covers the screen it is drawing on, and an `href`
+         that names one of those candidates. A preload with only an
+         `imagesrcset` and no `href` is started but cannot be matched to the
+         picture element that asks for the file later, and the browser then
+         downloads it a second time. The candidate list and the sizes have to
+         match the picture element exactly. The picture element in
+         `src/components/graded-photo.tsx` is the reference for both.
+
+         The two faces that are not preloaded are declared `font-display:
+         optional` in the stylesheet, which means the browser keeps the
+         fallback if the face is not ready within its short block period.
+         JetBrains Mono sets numerals and identifiers, and the brand face
+         sets the single letter of the wordmark. Neither is ever the largest
+         contentful paint, so a preload for either only spends the first
+         second of the connection on bytes the page will not show. -->
     <title>BebshaX — Synthetic Research Copilot</title>
   </head>
   <body>

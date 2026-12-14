@@ -1,9 +1,6 @@
-import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
-import * as Switch from '@radix-ui/react-switch'
-import { Check, ChevronDown, Moon, Sun } from 'lucide-react'
+import { Moon, Sun } from 'lucide-react'
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
-import { useI18n, useRole, useTheme } from '../hooks'
-import type { Role } from '../contexts'
+import { useI18n, useTheme } from '../hooks'
 import { cn } from '../lib'
 
 export function Button({
@@ -80,68 +77,5 @@ export function LanguageToggle() {
   )
 }
 
-export function RoleSwitcher() {
-  const { t } = useI18n()
-  const { role, setRole } = useRole()
-  const labels: Record<Role, string> = {
-    visitor: t('role.visitor'),
-    founder: t('role.founder'),
-    judge: t('role.judge'),
-  }
-
-  return (
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger asChild>
-        <button
-          className="inline-flex min-h-11 items-center gap-1 rounded-6 border border-border bg-surface px-2 text-12 font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink min-[400px]:gap-2 min-[400px]:px-3"
-          aria-label={`${t('role.label')}: ${labels[role]}`}
-        >
-          {labels[role]}
-          <ChevronDown size={14} strokeWidth={1.5} />
-        </button>
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content
-          align="end"
-          sideOffset={8}
-          className="z-50 min-w-36 rounded-6 border border-border bg-surface p-1 shadow-[0_12px_32px_rgba(27,26,23,0.12)]"
-        >
-          {(['visitor', 'founder', 'judge'] as Role[]).map((item) => (
-            <DropdownMenu.Item
-              key={item}
-              className="flex min-h-11 cursor-pointer items-center justify-between rounded-6 px-3 text-14 text-ink outline-none data-[highlighted]:bg-surface-2"
-              onSelect={() => setRole(item)}
-            >
-              {labels[item]}
-              {role === item && <Check size={16} strokeWidth={1.5} />}
-            </DropdownMenu.Item>
-          ))}
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
-  )
-}
-
-export function CompactSwitch({
-  checked,
-  onCheckedChange,
-  label,
-}: {
-  checked: boolean
-  onCheckedChange: (checked: boolean) => void
-  label: string
-}) {
-  return (
-    <label className="inline-flex min-h-11 items-center gap-2 text-14">
-      <Switch.Root
-        checked={checked}
-        onCheckedChange={onCheckedChange}
-        className="relative h-6 w-10 rounded-full border border-border bg-surface-2 data-[state=checked]:border-ink data-[state=checked]:bg-ink"
-        aria-label={label}
-      >
-        <Switch.Thumb className="block h-4 w-4 translate-x-1 rounded-full bg-ink-2 transition-transform data-[state=checked]:translate-x-5 data-[state=checked]:bg-bg" />
-      </Switch.Root>
-      <span>{label}</span>
-    </label>
-  )
-}
+// The role switcher lives in its own module so that the Radix dropdown it
+// needs does not come with `Button` and `Chip` into the landing page.

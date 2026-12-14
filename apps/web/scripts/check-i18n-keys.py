@@ -1,8 +1,12 @@
-"""Check that every i18n key used in the source exists in both languages.
+"""Check that every i18n key exists in both languages.
 
 The `t()` helper is typed on `MessageKey`, so a missing key is a type error.
 This script is the runtime counterpart: it proves the English and Bangla tables
 carry the same key set, so no screen can render a raw key.
+
+The strings live in one module per language, named `<module>-en.ts` and
+`<module>-bn.ts`. Every English module must have a Bangla partner with the
+same keys, and the merged tables must agree.
 
     python apps/web/scripts/check-i18n-keys.py
 """
@@ -18,20 +22,18 @@ SRC = ROOT / "apps" / "web" / "src"
 KEY_LINE = re.compile(r"^\s*(?:\"|')((?:[a-zA-Z0-9_]+\.)+[a-zA-Z0-9_]+)(?:\"|')\s*:")
 USE = re.compile(r"(?<![A-Za-z0-9_$.])t\(\s*['\"]([a-zA-Z0-9_]+\.[a-zA-Z0-9_.]+)['\"]")
 
-MESSAGE_FILES = (
-    "i18n.ts",
-    "study-messages.ts",
-    "run-messages.ts",
-    "integration-messages.ts",
-    "journey-messages.ts",
-    "landing-messages.ts",
+# Every English module and the Bangla module that must mirror it.
+MODULE_PAIRS = (
+    "integration",
+    "study",
+    "run",
+    "journey",
+    "landing",
+    "app",
 )
 
 
-def table_keys(text: str, after: str | None) -> set[str]:
-    if after is not None:
-        index = text.find(after)
-        text = text[index:] if index != -1 else ""
+def table_keys(text: str) -> set[str]:
     found: set[str] = set()
     for line in text.split("\n"):
         match = KEY_LINE.match(line)
@@ -40,30 +42,45 @@ def table_keys(text: str, after: str | None) -> set[str]:
     return found
 
 
+def read_module(name: str) -> set[str]:
+    path = SRC / f"{name}-messages-en.ts"
+    if not path.exists():
+        raise SystemExit(f"missing English message module: {path.name}")
+    return table_keys(path.read_text(encoding="utf-8"))
+
+
+def read_bangla(name: str) -> set[str]:
+    path = SRC / f"{name}-messages-bn.ts"
+    if not path.exists():
+        raise SystemExit(f"missing Bangla message module: {path.name}")
+    return table_keys(path.read_text(encoding="utf-8"))
+
+
 def main() -> None:
     en: set[str] = set()
     bn: set[str] = set()
-    for name in MESSAGE_FILES:
-        text = (SRC / name).read_text(encoding="utf-8")
-        # i18n.ts nests both tables inside one object as `en: {` and `bn: {`.
-        # The message files declare a top-level `const bn`.
-        if "const bn" in text:
-            en |= table_keys(text, None)
-            bn |= table_keys(text, "const bn")
-        else:
-            split = text.find("bn: {")
-            head = text[:split] if split != -1 else text
-            tail = text[split:] if split != -1 else ""
-            en |= table_keys(head, None)
-            bn |= table_keys(tail, None)
+    failed = False
 
-    missing_bn = sorted(en - bn)
-    extra_bn = sorted(bn - en)
+    for name in MODULE_PAIRS:
+        module_en = read_module(name)
+        module_bn = read_bangla(name)
+        en |= module_en
+        bn |= module_bn
+
+        missing = sorted(module_en - module_bn)
+        extra = sorted(module_bn - module_en)
+        if missing:
+            failed = True
+            print(f"{name}: {len(missing)} key(s) missing from Bangla")
+            for key in missing:
+                print(f"  missing from Bangla: {key}")
+        if extra:
+            failed = True
+            print(f"{name}: {len(extra)} key(s) in Bangla but not English")
+            for key in extra:
+                print(f"  in Bangla but not English: {key}")
+
     print(f"keys: en={len(en)} bn={len(bn)}")
-    for key in missing_bn:
-        print(f"  missing from Bangla: {key}")
-    for key in extra_bn:
-        print(f"  in Bangla but not English: {key}")
 
     used: set[str] = set()
     for path in SRC.rglob("*.ts*"):
@@ -78,7 +95,7 @@ def main() -> None:
     if not unknown:
         print("every key used in code is defined")
 
-    if missing_bn or extra_bn or unknown:
+    if failed or unknown:
         raise SystemExit(1)
     print("i18n tables agree")
 
