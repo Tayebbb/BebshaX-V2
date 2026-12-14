@@ -9,11 +9,11 @@ shutdown on exit.
 from __future__ import annotations
 
 import asyncio
-from functools import partial
 import logging
 import os
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from functools import partial
 from typing import Any, AsyncIterator
 
 import psycopg
@@ -21,11 +21,12 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from psycopg_pool import AsyncConnectionPool
-from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from bebshax.api.errors import register_api_error_handling
 from bebshax.api.router import v1_router
 from bebshax.data.database import create_engine
+from bebshax.domain.sources.dispatch import reconcile_pending_source_dispatches
 
 from bebshax.jobs.handlers import default_handlers
 from bebshax.jobs.migrate import (
@@ -47,6 +48,12 @@ def _cors_origins() -> list[str]:
 
 def _worker_disabled() -> bool:
     return os.environ.get("BEBSHAX_DISABLE_WORKER", "").strip().lower() in {"1", "true", "yes"}
+
+
+async def _reconcile_jobs(sessions: async_sessionmaker[AsyncSession], queue: JobQueue) -> None:
+    await reconcile_runs(sessions, queue)
+    async with sessions.begin() as session:
+        await reconcile_pending_source_dispatches(session, queue)
 
 
 def create_app() -> FastAPI:
@@ -84,7 +91,7 @@ def create_app() -> FastAPI:
                             queue=queue,
                         ),
                         on_job_terminal=make_on_job_terminal(app.state.session_factory),
-                        reconcile=partial(reconcile_runs, app.state.session_factory, queue),
+                        reconcile=partial(_reconcile_jobs, app.state.session_factory, queue),
                     )
                     worker.start()
                     app.state.worker = worker
