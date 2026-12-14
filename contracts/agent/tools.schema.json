@@ -120,6 +120,20 @@
       }
     },
 
+    "quality_flag": {
+      "type": "object", "required": ["code", "severity", "message", "count", "refs", "note"], "additionalProperties": false,
+      "description": "AX-BE-06 deterministic simulation-quality warning. About the simulated panel only; never a claim about real customers, never a score.",
+      "properties": {
+        "code": { "enum": ["DUPLICATE_RESPONSES", "INVALID_RATE", "ATTRIBUTE_CONFLICT", "HOMOGENEITY"] },
+        "severity": { "const": "WARN" },
+        "message": { "type": "string", "maxLength": 300 },
+        "count": { "type": "integer", "minimum": 1 },
+        "refs": { "type": "array", "maxItems": 20, "items": { "type": "string", "maxLength": 160 } },
+        "note": { "type": "string", "maxLength": 200 },
+        "rate": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+
     "get_genome_neighbors_in": {
       "type": "object", "required": ["run_id"], "additionalProperties": false,
       "description": "Extension MCP/API read (AX-AI-01, 10 §7). Bounded: at most 2 hops and 30 nodes, inside the caller's workspace. No raw graph query.",
