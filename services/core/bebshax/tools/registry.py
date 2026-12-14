@@ -76,7 +76,8 @@ SPECS: dict[str, ToolSpec] = {s.name: s for s in [
 # Which node may call which tool (05 §2). Nodes that read untrusted text get read-only tools only.
 # fetch_url (P1, approved domains only) joins evidence_analyst when BE-06 ships it.
 NODE_TOOLS: dict[str, frozenset[str]] = {
-    "evidence_analyst": frozenset({"search_evidence"}),
+    # resolve_citation is read-only and run-scoped: it re-reads passages after a restart (BE-06).
+    "evidence_analyst": frozenset({"search_evidence", "resolve_citation"}),
     "select_panel": frozenset({"select_personas"}),
     "stats": frozenset({"compute_stats"}),
     "robustness": frozenset({"compute_stats", "compute_robustness"}),

@@ -8,7 +8,7 @@ node.failed exactly once (events carry dedupe keys, so a re-executed node does n
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Awaitable, Callable
 
@@ -65,6 +65,8 @@ class Deps:
     data: DataStore
     gate: PublishGate
     retry_internal_errors: bool = False
+    # Passage text seen by this process, keyed by chunk id. Never stored in run_step or checkpoints.
+    passages: dict[str, str] = field(default_factory=dict, repr=False)
 
     @property
     def scope(self) -> Scope:
