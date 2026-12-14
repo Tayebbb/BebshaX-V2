@@ -1,86 +1,40 @@
-"""Read-only MCP server (AI-13, ADR-007): search_evidence, get_brief and select_personas.
+"""Read-only MCP server (AI-13, ADR-007; extended by AX-AI-03/05).
+
+Core tools: search_evidence, get_brief and select_personas. Extensions, registered from their own
+modules: Genome reads (genome.py), research snapshots (analytics.py) and claim-support checks (verify.py).
 
 Every tool call is authenticated and scoped exactly like the REST API:
   - the caller presents a Firebase ID token: the `Authorization: Bearer` header over streamable
     HTTP, or BEBSHAX_MCP_TOKEN for a local stdio client;
   - the token is verified by the API's FirebaseTokenVerifier;
-  - the Run named in the call is resolved with the API's workspace authorization query, so a
+  - the Run (or Study) named in the call is resolved with the API's workspace authorization query, so a
     missing Run and a Run in someone else's Workspace give the same "not found" (EV-07);
   - the workspace and run come from that resolution, never from the caller's arguments.
-The tools go through the shared ToolRegistry as node "mcp", which permits only these read tools
-and validates arguments and results against contracts/agent/tools.schema.json. Nothing here
+search_evidence and select_personas go through the shared ToolRegistry as node "mcp", which permits
+only those read tools and validates arguments and results against contracts/agent/tools.schema.json.
+The extensions run fixed, parameterised reads (no caller-supplied Cypher or SQL). Nothing here
 writes: there is no write tool to call.
 """
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
-from typing import Any, Protocol
+from typing import Any
 
 from mcp.server.mcpserver import Context, MCPServer
-from mcp.server.mcpserver.exceptions import ToolError as SdkToolError
 from mcp.server.transport_security import TransportSecuritySettings
-from mcp_types import ToolAnnotations
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from bebshax.api.auth.verifier import VerifiedIdentity
-from bebshax.api.errors import ApiError
-from bebshax.api.workspaces.access import resolve_resource_workspace
 from bebshax.data.models.briefs import Brief, Citation, Claim
-from bebshax.data.models.runs import Run
-from bebshax.tools.registry import Scope, ToolError, ToolRegistry
+from bebshax.tools.registry import Scope, ToolError
 
-READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
-NOT_FOUND = "Not found."
-TOOL_NAMES = ("search_evidence", "get_brief", "select_personas")
+from . import analytics, genome, verify
+from .scope import NOT_FOUND, READ_ONLY, Backend, McpToolError, Verifier, _scope
 
+__all__ = ["NOT_FOUND", "READ_ONLY", "TOOL_NAMES", "Backend", "McpToolError", "Verifier", "build_server", "http_asgi"]
 
-class Verifier(Protocol):
-    async def verify(self, token: str) -> VerifiedIdentity: ...
-
-
-class McpToolError(SdkToolError):
-    """Shown to the MCP client as the tool's error text. Never carries internal details."""
-
-
-@dataclass
-class Backend:
-    sessions: async_sessionmaker[AsyncSession]
-    verifier: Verifier
-    tools: ToolRegistry
-    stdio_token: str | None = None  # only for the local stdio transport
-
-
-def _bearer(ctx: Context | None, fallback: str | None) -> str:
-    headers = None
-    if ctx is not None:
-        try:
-            headers = ctx.headers
-        except ValueError:
-            headers = None
-    if headers is not None:  # HTTP: the header is the only accepted credential
-        value = headers.get("authorization") or headers.get("Authorization") or ""
-        scheme, _, token = value.partition(" ")
-        if scheme.lower() != "bearer" or not token.strip():
-            raise McpToolError("A valid bearer token is required.")
-        return token.strip()
-    if fallback:
-        return fallback
-    raise McpToolError("A valid bearer token is required.")
-
-
-async def _scope(b: Backend, ctx: Context | None, run_id: str) -> Scope:
-    try:
-        identity = await b.verifier.verify(_bearer(ctx, b.stdio_token))
-    except ApiError:
-        raise McpToolError("A valid bearer token is required.") from None
-    try:
-        async with b.sessions() as session:
-            access = await resolve_resource_workspace(session, identity, Run, run_id)
-    except ApiError:
-        raise McpToolError(NOT_FOUND) from None  # missing and foreign look the same
-    return Scope(access.workspace_id, run_id)
+CORE_TOOLS = ("search_evidence", "get_brief", "select_personas")
+TOOL_NAMES = (*CORE_TOOLS, *genome.TOOL_NAMES, *analytics.TOOL_NAMES, *verify.TOOL_NAMES)
 
 
 async def read_brief(sessions: async_sessionmaker[AsyncSession], scope: Scope) -> dict[str, Any]:
@@ -149,6 +103,9 @@ def build_server(backend: Backend, *, brief_reader: Callable[..., Any] = read_br
             args["query_text"] = query_text
         return await _call(backend, "select_personas", args, scope)
 
+    genome.register(server, backend)      # AX-AI-03: Customer Genome (Neo4j)
+    analytics.register(server, backend)   # AX-AI-03: research snapshots (lakehouse)
+    verify.register(server, backend)      # AX-AI-05: claim-support verification
     return server
 
 
