@@ -27,6 +27,7 @@ from bebshax.api.errors import register_api_error_handling
 from bebshax.api.router import v1_router
 from bebshax.data.database import create_engine
 from bebshax.domain.sources.dispatch import reconcile_pending_source_dispatches
+from bebshax.domain.sources.expiry import expire_sources
 from bebshax.jobs.handlers import default_handlers
 from bebshax.jobs.migrate import (
     LATEST_MIGRATION_VERSION,
@@ -52,6 +53,8 @@ def _worker_disabled() -> bool:
 
 async def _reconcile_jobs(sessions: async_sessionmaker[AsyncSession], queue: JobQueue) -> None:
     await reconcile_runs(sessions, queue)
+    async with sessions.begin() as session:
+        await expire_sources(session)
     async with sessions.begin() as session:
         await reconcile_pending_source_dispatches(session, queue)
     async with sessions.begin() as session:
