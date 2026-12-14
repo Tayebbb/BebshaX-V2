@@ -51,6 +51,8 @@ tags:
     description: Service version, model tier configuration, dataset attribution, and disclaimers.
   - name: Health
     description: Unauthenticated liveness and dependency readiness probes.
+  - name: Insights
+    description: Extension read models (Customer Genome graph, research snapshots). Optional; feature-flagged.
 
 paths:
   /v1/me:
@@ -1682,6 +1684,127 @@ paths:
           $ref: "#/components/responses/RateLimitedError"
         "503":
           $ref: "#/components/responses/ServiceUnavailableError"
+
+  /v1/runs/{id}/genome:
+    parameters:
+      - $ref: "#/components/parameters/RunPathParam"
+    get:
+      operationId: getRunGenome
+      summary: Get a bounded Customer Genome neighbourhood for a published Run
+      description: |
+        Extension (AX-BE-01, 10 §7). Returns at most 30 nodes within 2 hops of `node` (default: the Run),
+        from the workspace-scoped graph projection. Only published claims appear; synthetic personas and
+        responses carry `synthetic: true` and never act as evidence. When the graph is disabled or behind,
+        `projection.state` says so and `nodes` may be empty; the Run itself is unaffected.
+      tags:
+        - Insights
+      parameters:
+        - name: node_label
+          in: query
+          required: false
+          schema: { type: string, enum: [Run, Claim, Chunk, Source, Persona, Scenario] }
+        - name: node_id
+          in: query
+          required: false
+          schema: { type: string, maxLength: 120 }
+        - name: hops
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 2, default: 1 }
+      responses:
+        "200":
+          description: Bounded graph neighbourhood.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenomeGraph"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+
+  /v1/runs/{id}/snapshot:
+    parameters:
+      - $ref: "#/components/parameters/RunPathParam"
+    get:
+      operationId: getRunSnapshot
+      summary: Get the versioned research snapshot of a Run
+      description: |
+        Extension (AX-BE-01, 10 §4). Results exactly as they were when the Run was projected into the
+        research lakehouse (pinned Delta versions). 404 for Runs outside the caller's Workspace.
+      tags:
+        - Insights
+      responses:
+        "200":
+          description: Research snapshot.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResearchSnapshot"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+
+  /v1/studies/{id}/history:
+    parameters:
+      - $ref: "#/components/parameters/StudyPathParam"
+    get:
+      operationId: getStudyHistory
+      summary: List research snapshots of a Study
+      description: Extension (AX-BE-01). One entry per projected Run, oldest first.
+      tags:
+        - Insights
+      responses:
+        "200":
+          description: Snapshot history.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [study_id, snapshots]
+                properties:
+                  study_id: { $ref: "#/components/schemas/StudyId" }
+                  snapshots:
+                    type: array
+                    maxItems: 200
+                    items: { $ref: "#/components/schemas/SnapshotRef" }
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+
+  /v1/studies/{id}/compare:
+    parameters:
+      - $ref: "#/components/parameters/StudyPathParam"
+    get:
+      operationId: compareStudyRuns
+      summary: Compare two research snapshots of the same Study
+      description: |
+        Extension (AX-BE-01). Per-statistic comparison of two Runs of this Study, with N, seed and mode for
+        each side. Runs of different Studies cannot be compared (422).
+      tags:
+        - Insights
+      parameters:
+        - name: left
+          in: query
+          required: true
+          schema: { $ref: "#/components/schemas/RunId" }
+        - name: right
+          in: query
+          required: true
+          schema: { $ref: "#/components/schemas/RunId" }
+      responses:
+        "200":
+          description: Snapshot comparison.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResearchComparison"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
 
   /v1/about:
     get:
@@ -3487,6 +3610,86 @@ components:
             - not_ready
         checks:
           $ref: "#/components/schemas/ReadyChecks"
+
+    ProjectionStatus:
+      type: object
+      description: State of an auxiliary projection (graph or lakehouse). Separate from Run success.
+      required: [target, state]
+      properties:
+        target: { type: string, enum: [GRAPH, LAKEHOUSE] }
+        state: { type: string, enum: [DISABLED, PENDING, DONE, ERROR, STALE] }
+        source_version: { type: integer, minimum: 0 }
+        error_code: { type: [string, "null"], maxLength: 64 }
+    GenomeNode:
+      type: object
+      required: [label, id]
+      properties:
+        label: { type: string, enum: [Study, Run, Scenario, Segment, Persona, Response, Hypothesis, Claim, Source, Chunk, ValidationTest] }
+        id: { type: string, maxLength: 160 }
+        synthetic: { type: boolean }
+        via: { type: array, maxItems: 2, items: { type: string } }
+    GenomeEdge:
+      type: object
+      required: [type, from, to]
+      properties:
+        type: { type: string, enum: [HAS_RUN, COMPARES, BELONGS_TO, PROVIDED, UNDER_SCENARIO, EXPRESSES_HYPOTHESIS, DERIVED_FROM, SUPPORTED_BY, CONTRADICTS, REQUIRES_VALIDATION] }
+        from: { type: string, maxLength: 160 }
+        to: { type: string, maxLength: 160 }
+    GenomeGraph:
+      type: object
+      required: [run_id, nodes, projection]
+      properties:
+        run_id: { $ref: "#/components/schemas/RunId" }
+        nodes: { type: array, maxItems: 30, items: { $ref: "#/components/schemas/GenomeNode" } }
+        edges: { type: array, maxItems: 120, items: { $ref: "#/components/schemas/GenomeEdge" } }
+        projection: { $ref: "#/components/schemas/ProjectionStatus" }
+    SnapshotRef:
+      type: object
+      required: [run_id, snapshot_id, mode, degraded]
+      properties:
+        run_id: { $ref: "#/components/schemas/RunId" }
+        snapshot_id: { type: string, maxLength: 120 }
+        mode: { $ref: "#/components/schemas/RunMode" }
+        degraded: { type: boolean }
+        ingested_at: { type: string, format: date-time }
+    ResearchSnapshot:
+      type: object
+      required: [snapshot_id, run_id, study_id, synthetic, summary, stats]
+      properties:
+        snapshot_id: { type: string, maxLength: 120 }
+        run_id: { $ref: "#/components/schemas/RunId" }
+        study_id: { $ref: "#/components/schemas/StudyId" }
+        synthetic: { type: boolean, description: Always true for panel-derived results. }
+        persona_pack: { type: string, maxLength: 120 }
+        summary: { type: object, additionalProperties: true }
+        stats: { type: array, maxItems: 2000, items: { $ref: "#/components/schemas/PanelStat" } }
+        verdicts: { type: array, maxItems: 200, items: { type: object, additionalProperties: true } }
+        projection: { $ref: "#/components/schemas/ProjectionStatus" }
+    ResearchComparison:
+      type: object
+      required: [study_id, left, right, stats]
+      properties:
+        study_id: { $ref: "#/components/schemas/StudyId" }
+        left: { type: string, maxLength: 120 }
+        right: { type: string, maxLength: 120 }
+        left_seed: { type: integer }
+        right_seed: { type: integer }
+        left_mode: { $ref: "#/components/schemas/RunMode" }
+        right_mode: { $ref: "#/components/schemas/RunMode" }
+        stats:
+          type: array
+          maxItems: 2000
+          items:
+            type: object
+            required: [stat_id, kind, change]
+            properties:
+              stat_id: { type: string, maxLength: 64 }
+              kind: { type: string, enum: [CI, DELTA] }
+              left: { type: object, additionalProperties: true }
+              right: { type: object, additionalProperties: true }
+              left_n: { type: integer, minimum: 0 }
+              right_n: { type: integer, minimum: 0 }
+              change: { type: number }
 
   responses:
     BadRequestError:
