@@ -20,6 +20,24 @@ Only five roles use an LLM (planner, evidence analyst, persona respondent, criti
 
 A read-only MCP server ([mcp/](../services/core/bebshax/mcp/)) exposes `search_evidence`, `get_brief` and `select_personas`. It uses the API's authentication and workspace scoping.
 
+### Additions since 14 Dec (status labels)
+
+Each addition carries its highest verified level from the [evidence ledger](submission/evidence-ledger.md).
+**Built and tested** means unit tests or tests against a real local database pass; it does **not** mean the
+product uses it yet. None of these additions is integrated into the product's run worker, deployed, or accepted.
+
+| Addition | What it does | Status |
+|---|---|---|
+| Customer map (Neo4j) | Published runs, personas, answers, claims and cited sources as a workspace-scoped graph; simulated answers are never linked as evidence | Built and tested on local Neo4j |
+| Graph RAG | After normal search, a bounded graph walk (≤ 2 steps, ≤ 30 candidates) adds linked chunks; text always comes from Postgres; falls back to normal search when the graph is off | Built and tested on local Postgres + Neo4j; **not shown to improve retrieval** (ML-07) |
+| Research lakehouse (Delta Lake + DuckDB) | Bronze / silver / gold tables, reproducible run snapshots, history and run-to-run comparison | Built and tested on local files; no cloud storage |
+| Projection job | Copies each published run into the map and lakehouse from an outbox, with retries | Built and tested; **nothing triggers it yet** (waits on the publish gate) |
+| Insights API | `/genome`, `/snapshot`, `/history`, `/compare` pages | Built and tested; empty until projections run |
+| Extra MCP tools | Read-only genome, analytics and citation-check tools on the same MCP server | Built and tested; `/mcp` not mounted in the API |
+| Real statistics, robustness and citation lookup | Deterministic panel statistics and robustness scoring; Postgres citation lookup | Built and tested; the run worker still uses stand-ins |
+| Simulation-quality warnings | Duplicate answers, invalid-answer rate, out-of-brief personas, near-unanimous answers | Built and unit-tested; not shown to users yet |
+| Simulated interviews | Follow-up conversation with one persona, drift detection, 4-question limit | Live-tested in an eval script; no API or UI |
+
 ## Method
 
 - **Golden studies.** 8 studies (G1–G8) plus 3 Bangla variants, each with a decision question, two scenarios and seed sources ([evals/golden/](../evals/golden/)). They were re-authored for this project; see the Disclosure section.
@@ -43,6 +61,9 @@ All results below come from standalone acceptance runs. The production tools (pe
 | Bangla briefs ≥ 90% Bengali script: **3/3** | G2-bn, G4-bn, G8-bn | same | same |
 | Robustness verdicts produced; one bounded replan then stop: **2/2** | G4, G4-bn | GPT-4o | [ai09 LIVE](../evals/reports/2026-12-14-02d7c57-ai09-LIVE.md) (`02d7c57`) |
 
+| Full workflow vs one-prompt baseline: scenario coverage **8/8 vs 4/8** studies complete; panel diversity **0.18 vs 0.54** (difference −0.36, 95% CI −0.49 to −0.23, the baseline is higher) | G1–G8, paired | GPT-4o / GPT-4o mini | [ev03 LIVE](../evals/reports/2026-12-14-ca44b88-ev03-LIVE.json) (`ca44b88`) |
+| Retrieval comparison, plain vs hybrid vs Graph RAG: **no measurable gain from the graph** on the controlled set | Self-built query set (not human-labelled) | none (no model calls) | [ml07](../evals/ml07/README.md) (`ca44b88`) |
+
 The [EV-02 report](../evals/reports/2026-12-14-6634bc3-ev02.md) lists every metric from 08 §3 with its N and interval, or as pending.
 
 **Pending, with no number yet:**
@@ -50,7 +71,8 @@ The [EV-02 report](../evals/reports/2026-12-14-6634bc3-ev02.md) lists every metr
 - human citation audit and Critic–human agreement (κ);
 - plan-quality rubric;
 - persona fidelity and consistency;
-- panel diversity against the single-prompt baseline (EV-03);
+- single-agent (A1) and no-Critic comparisons (EV-03; built, not run live);
+- the human fabricated-claim audit for EV-03;
 - the planted sensitivity set;
 - reproducibility on production statistics;
 - live re-run variance.
@@ -58,8 +80,8 @@ The [EV-02 report](../evals/reports/2026-12-14-6634bc3-ev02.md) lists every metr
 ## Limitations
 
 - **The panel is a simulation.** Personas are synthetic. The planned persona pack is a regional **proxy** (Bengali-speaking India), not Bangladesh, and is labelled so. Panel numbers are not market measurements.
-- **Closed-question answers were uniform in one run.** In the G4-bn AI-06 LIVE run, both scenarios produced identical Likert distributions, and every persona switched its payment choice to match the scenario. Diversity has not been shown yet; it is tested against the baseline in EV-03.
-- **The tools were stand-ins.** Persona selection, statistics, robustness scoring, citation resolution and the publish gate were fixture implementations in these runs. Production evidence search (full-text) exists, but hybrid search has not been verified with live embeddings.
+- **Closed-question answers were uniform in one run.** In the G4-bn AI-06 LIVE run, both scenarios produced identical Likert distributions, and every persona switched its payment choice to match the scenario. EV-03 then measured it: the one-prompt baseline's panel was more varied than ours (see Results), so we make **no** diversity claim. The baseline's variety may come from one model inventing all 24 customers at once; that is not tested.
+- **The tools were stand-ins.** Persona selection, statistics, robustness scoring, citation resolution and the publish gate were fixture implementations in these runs. Real statistics, robustness scoring and citation lookup now exist (see Additions) but the product's run worker does not use them yet. Production evidence search (full-text) exists, but hybrid search has not been verified with live embeddings.
 - **The Critic was tested on one set.** It caught every fabrication in the 35-claim G4 set. Earlier prompt versions scored 17/20. One seeded set does not establish general accuracy, and human agreement is still pending.
 - **Model routing matters.** GPT-4o mini wrongly refused an allowed tutoring study at the policy classifier, so the accepted route uses GPT-4o for that step. No Gemini or local (Ollama) run has been recorded.
 - **E17 behaviour is by design.** When a source states a fabricated statistic, BebshaX reports it as "Source X states…". It is the source's claim, not a verified fact.
