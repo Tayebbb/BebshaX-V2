@@ -39,7 +39,7 @@ def check_input(study: dict) -> None:
 
 async def classify(d: Deps, texts: list[str], sc: policy.Screen, step_key: str, seed: int | None) -> dict:
     """Ask the classifier about an ambiguous study or plan. Raises PolicyRefused on REFUSE."""
-    req = request("policy_classifier", Tier.FAST, {"flags": sc.soft_categories},
+    req = request("policy_classifier", Tier.REASONING, {"flags": sc.soft_categories},
                   schema=schema("policy_verdict"), step_key=step_key, seed=seed, cache=True,
                   untrusted=[{"id": "study", "text": "\n".join(t for t in texts if t)}], max_output_tokens=256)
     try:
