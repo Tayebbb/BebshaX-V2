@@ -1,56 +1,88 @@
 {
   "landing": {
-    "lcp_ms": 2316,
+    "lcp_ms": 2304,
     "samples_ms": [
-      2316,
+      2396,
+      2548,
+      2304,
       2300,
-      2384,
-      2332,
-      2292
+      2296
     ],
-    "best_ms": 2292,
+    "cls_samples": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "cls_max": 0,
+    "best_ms": 2296,
     "budget_ms": 2500,
     "throttled": true,
     "pass": true
   },
   "about": {
-    "lcp_ms": 2208,
+    "lcp_ms": 2216,
     "samples_ms": [
-      2204,
+      2240,
       2208,
-      2200,
-      2292,
-      2220
+      2188,
+      2248,
+      2216
     ],
-    "best_ms": 2200,
+    "cls_samples": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "cls_max": 0,
+    "best_ms": 2188,
     "budget_ms": 2500,
     "throttled": true,
     "pass": true
   },
   "today": {
-    "lcp_ms": 2164,
+    "lcp_ms": 2180,
     "samples_ms": [
-      2152,
-      2152,
-      2164,
       2180,
-      2204
+      2180,
+      2136,
+      2204,
+      2168
     ],
-    "best_ms": 2152,
+    "cls_samples": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "cls_max": 0,
+    "best_ms": 2136,
     "budget_ms": 2500,
     "throttled": true,
     "pass": true
   },
   "brief": {
-    "lcp_ms": 2368,
+    "lcp_ms": 2376,
     "samples_ms": [
-      2416,
-      2516,
-      2348,
-      2360,
-      2368
+      2384,
+      2384,
+      2376,
+      2356,
+      2356
     ],
-    "best_ms": 2348,
+    "cls_samples": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "cls_max": 0,
+    "best_ms": 2356,
     "budget_ms": 2500,
     "throttled": true,
     "pass": true

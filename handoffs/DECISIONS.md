@@ -152,3 +152,12 @@ component still looked broken.
 
 If the marketing shell is ever split out of `index.css`, the React Flow theme
 variables should move with it rather than living in `pages/study.css`.
+
+
+## Phase 13 release hardening
+
+- Keep the pinned action bar inside the centered content column at wide desktop widths so it leaves the sidebar's keyboard targets clear.
+- Register Today and Decisions for every entry URL and use the resolved run component directly on document load. Subsequent navigation still loads other screens on demand.
+- Include the native role picker in the first render and reserve a column for the run seed so incoming data does not move either control.
+- Run the production route matrix and the throttled performance probe in sequence on GitHub Actions so the browser checks do not compete with the LCP measurement.
+- The detector's italic headline advisory does not override the Instrument Serif accent required by GUIDELINE_V2.md and BEBSHAX_2_EXECUTION.md.

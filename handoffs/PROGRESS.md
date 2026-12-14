@@ -1,10 +1,10 @@
 # Progress
 
-Last updated 14 Dec 2026 after the frontend performance verification.
+Last updated 14 Dec 2026 after frontend release hardening.
 
 ## Current stage
 
-The performance follow-up rebuilt the mock app, verified mobile Brief claim links, and repeated the browser matrix. See [the current audit results](../docs-analysis/GAP_AUDIT_CLOSURE.md#11-production-performance-follow-up).
+Release hardening added 320 and 1920 px to the browser matrix, checked startup layout shift, fixed the wide-screen focus issue and verified the signed-out Brief guard. See [the current audit results](../docs-analysis/GAP_AUDIT_CLOSURE.md#12-release-hardening).
 
 ## Done
 
@@ -103,7 +103,6 @@ The performance follow-up rebuilt the mock app, verified mobile Brief claim link
 
 - `docs-analysis/USABILITY_TEST.md` records the five first-time-user tasks
   with their click counts. Done.
-- LCP now has a local production probe. CI wiring and a CLS measurement remain open.
 - Decide whether the optional ⌘K command palette is implemented or formally
   recorded as out of scope.
 - `BEBSHAX_1_SETUP.md` was absent from the repository and from the Git history reachable through local refs. The checked-in execution rules are in `BEBSHAX_2_EXECUTION.md`.

@@ -71,7 +71,7 @@ rendered page.
 | WCAG 2.2 AA | Partial | Rechecked in §11 | The production browser matrix found zero automated violations. Axe flagged some contrast checks for manual review. |
 | Full keyboard use with visible focus | Partial | Done | `scripts/probe-focus.py` reports 0 focus issues at 320, 768 and 1200px across seven surfaces. The mobile tab bar is in the flow. The earlier 36 findings were fixed by scroll padding that keeps a focused control clear of the fixed bars. |
 | Works from 320px to 1920px | Partial | Done | Overflow is 0 at every audited width. `scripts/probe-focus.py` and `scripts/qa-browser.py` cover 320, 390, 768, 1200 and 1440px. |
-| LCP under 2.5s, no layout shift | Missing | Measured in §11 | The performance follow-up added a local slow-4G LCP probe. CLS and CI enforcement remain open. |
+| LCP under 2.5s, no layout shift | Missing | Measured in §11 | See §12 for the browser matrix, slow-4G LCP and CLS results, and CI. |
 | Routes code-split | Partial | Done | The decision surfaces are lazy-loaded. |
 | English and Bangla complete | Partial | Done | The i18n key check confirms every key used in code is defined in both languages and the tables agree. |
 | Build, lint, typecheck and tests green | Partial | Passed in §11 | The production build includes TypeScript checking. Oxlint exited successfully with one existing warning. |
@@ -151,7 +151,7 @@ Both runs used compressed production assets, a 390 × 844 Chromium viewport,
 slow 4G, 4× CPU throttle and five cold navigations per route after a discarded
 warm-up. Host CPU in the five seconds before each run was 0–4% and 9–18%,
 respectively. Every route median was under the 2,500 ms budget. The Brief had
-one repeat-run sample at 2,516 ms. [Raw samples from the repeat run](lcp-runs.json)
+one repeat-run sample at 2,516 ms. [Current raw samples](lcp-runs.json)
 
 | Route | Run 1 median (ms) | Run 2 median (ms) |
 |---|---:|---:|
@@ -168,3 +168,51 @@ The mobile screenshots show the focused claim reference in
 and [dark Bangla](../handoffs/screens/phase12/brief-claims-390-dark-bn.png).
 The usability probe passed all ten tasks, with the sample Brief opening in
 one click at 390 and 1440 px. [Usability report](usability-runs.json)
+
+
+## 12. Release hardening
+
+- Expanded Chromium coverage to 320, 390, 768, 1440 and 1920 px in both
+  themes and languages. The first 1920 px run found 18 focus failures from
+  the pinned next-step bar covering the sidebar's New decision link. The
+  bar now follows the centered content column at that width.
+- Rechecked contrast findings in the visible reading area. The browser audit
+  now reports any remaining incomplete checks and fails when they need review.
+- Tested a direct visit to a protected Brief with a fresh signed-out session.
+  The session guard handles the visit without prefetch errors. Failed
+  speculative requests leave error handling to the mounted screen, and warm
+  results from an old session cannot populate the current cache.
+- Removed the role picker's changing-width fallback and reserved a column for
+  the Brief's analysis seed. The performance probe records the largest
+  layout-shift session during each cold-load observation window.
+- Kept focus restoration on the dialog opener while removing the React ref
+  lint warning. The keyboard test verifies focus after dismissing both a
+  claim dialog and a citation dialog.
+- Registered Today and Decisions for navigation from the sample Brief. The initially resolved run route now renders directly without a second lazy resolution.
+- Added GitHub Actions checks for the production build, unit tests, lint,
+  translations, usability, accessibility and LCP.
+
+
+### Final results
+
+Build, TypeScript, lint and all 40 unit/integration tests passed. All 240
+browser cases and the keyboard flows passed, with zero axe violations and
+zero incomplete checks after contrast rechecks. Bangla had 710 keys matching
+English and rendered without page errors on all five sampled routes. The
+usability probe passed all ten tasks. The pinned bar aligned with the sidebar
+at 1200, 1210, 1279, 1280, 1440 and 1920 px.
+
+An intermediate Brief median of 2,504 ms prompted removal of a redundant
+lazy resolution for preloaded routes. The final 390 px mock production probe
+recorded the following across five cold loads per route. LCP was judged by
+the median, and the Landing had one sample above the budget. The CLS observer
+uses the largest session-window score during the initial-load observation
+window. [Raw samples](lcp-runs.json) · [CLS definition](https://web.dev/articles/cls)
+
+
+| Route | Median LCP (ms) | Maximum observed CLS |
+|---|---:|---:|
+| Landing | 2304 | 0 |
+| About | 2216 | 0 |
+| Today | 2180 | 0 |
+| Brief | 2376 | 0 |
