@@ -14,6 +14,8 @@ from bebshax.agents.runner import ResearchRunner
 from bebshax.agents.runtime import Deps
 from bebshax.domain.runs.dispatch import EXECUTE_JOB_KIND, PLAN_JOB_KIND, REPLAY_JOB_KIND
 from bebshax.domain.sources.dispatch import SOURCE_INGEST_JOB_KIND
+from bebshax.domain.sources.embedding import EvidenceEmbeddings
+from bebshax.domain.sources.embedding_jobs import SOURCE_EMBED_JOB_KIND, embed_source_job
 from bebshax.domain.sources.ingestion import ingest_source
 from bebshax.jobs.queue import Job, JobQueue
 from bebshax.jobs.run_common import CancelCheck, build_fake_gateway
@@ -166,6 +168,7 @@ def default_handlers(
     session_factory: async_sessionmaker[AsyncSession] | None = None,
     dsn: str | None = None,
     queue: Any = None,
+    source_embeddings: EvidenceEmbeddings | None = None,
 ) -> dict[str, JobHandler]:
     handlers: dict[str, JobHandler] = {DEFAULT_JOB_KIND: run_research_job}
     if session_factory is not None:
@@ -173,6 +176,9 @@ def default_handlers(
         handlers[EXECUTE_JOB_KIND] = partial(run_execute_job, session_factory=session_factory, dsn=dsn, queue=queue)
         handlers[REPLAY_JOB_KIND] = partial(run_replay_job, session_factory=session_factory, queue=queue)
         if queue is not None:
+            handlers[SOURCE_EMBED_JOB_KIND] = partial(
+                embed_source_job, session_factory=session_factory, queue=queue, embeddings=source_embeddings,
+            )
             handlers[SOURCE_INGEST_JOB_KIND] = partial(
                 _ingest_source_job, session_factory=session_factory, queue=queue,
             )

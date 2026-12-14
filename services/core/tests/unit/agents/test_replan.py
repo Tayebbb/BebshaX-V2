@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import asyncio
 
-from conftest import Harness, initial
+from conftest import Harness, capture_search_queries, initial
 
 from bebshax.agents.fake_llm import FakeLLM
 from bebshax.agents.nodes.critic import REPLAN_CALLS
@@ -43,12 +43,11 @@ def test_a_gap_that_never_closes_still_gets_only_one_extra_round():
     assert "already used" in critic_summary(h, 1)
 
 
-def test_the_extra_round_searches_the_gap_query():
+def test_the_extra_round_searches_the_gap_query(monkeypatch):
     h = Harness(llm=FakeLLM(critic_reply=gap_reply("advance payment refund fears Dhaka")))
+    queries = capture_search_queries(h, monkeypatch)
     go(h)
-    searched = [e["payload"]["args_summary"] for e in h.events
-                if e["type"] == "tool.called" and e["node"] == "evidence_analyst"]
-    assert "Query: advance payment refund fears Dhaka." in searched
+    assert "advance payment refund fears Dhaka" in queries
 
 
 def test_no_extra_round_when_the_gap_query_was_already_searched():
