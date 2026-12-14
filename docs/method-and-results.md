@@ -76,7 +76,7 @@ BebshaX V2 was rebuilt from scratch for this event. We used the team's earlier B
 
 - Its lessons shaped the evaluation rules, for example "grade outcomes, not structure" and "exclude degraded runs".
 - The golden studies G1–G8 were re-authored from its business-matrix briefs.
-- Its NMF persona selector scored MRR 0.43, against 0.75 for plain TF-IDF on the same set, so we dropped it.
+- Its NMF persona selector scored MRR 0.43, against 0.75 for plain TF-IDF on the same set, so we dropped it. This is a legacy measurement, recorded in [planning/HANDOFF.md](../planning/HANDOFF.md), not rerun here.
 
 ## Prompt library
 
