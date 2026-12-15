@@ -58,6 +58,8 @@ export const PUBLIC_PAGES: Record<'/' | '/about', PublicPage> = {
 }
 
 export const PRIVATE_PAGE: PrivatePage = { kind: 'private', title: 'BebshaX — Workspace' }
+export const SIGN_IN_PAGE: PrivatePage = { kind: 'private', title: 'Log in — BebshaX' }
+export const SIGN_UP_PAGE: PrivatePage = { kind: 'private', title: 'Create your account — BebshaX' }
 export const NOT_FOUND_PAGE: PrivatePage = { kind: 'private', title: 'Page not found — BebshaX' }
 
 /** The page the path names, or undefined for a path that is not public. */

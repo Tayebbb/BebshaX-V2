@@ -4,7 +4,7 @@ import { IntegrationStatus } from './components/integration'
 import { AppShell } from './components/shell'
 import {
   AboutPage, LandingPage, MarketingRoute, NotFound, Protected, ProtectedStudy,
-  RouteFrame, RouteSkeletonFallback,
+  RouteFrame, RouteSkeletonFallback, SignInPage, SignUpPage,
 } from './routes'
 
 /**
@@ -137,6 +137,8 @@ export async function startRouter(pathname: string) {
     <Route element={<RouteFrame />} hydrateFallbackElement={<><IntegrationStatus /><AppShell><RouteSkeletonFallback /></AppShell></>}>
       <Route path="/" element={<MarketingRoute><LandingPage /></MarketingRoute>} />
       <Route path="/about" element={<MarketingRoute><AboutPage /></MarketingRoute>} />
+      <Route path="/signin" element={<MarketingRoute><SignInPage /></MarketingRoute>} />
+      <Route path="/signup" element={<MarketingRoute><SignUpPage /></MarketingRoute>} />
       {import.meta.env.DEV && <Route path="/_gallery" lazy={async () => {
         const { ComponentGallery } = await import('./pages/component-gallery')
         return { Component: () => <Protected><ComponentGallery /></Protected> }

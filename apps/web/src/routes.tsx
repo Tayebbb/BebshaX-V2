@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
 import { Suspense, lazy } from 'react'
-import { Navigate, Outlet } from 'react-router-dom'
+import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { AppShell } from './components/shell'
 import { ApiInspector, IntegrationStatus, RequestFailure, RequireSession } from './components/integration'
 import { apiError } from './api/errors'
 import { useSession } from './session/context'
+import { signInPath } from './session/next-path'
 
 /**
  * The pieces of the route tree that more than one screen needs.
@@ -39,6 +40,9 @@ export const AboutPage = lazy(() =>
   import('./pages-marketing').then(m => ({ default: m.AboutPage })),
 )
 
+export const SignInPage = lazy(() => import('./pages/auth').then(m => ({ default: m.SignInPage })))
+export const SignUpPage = lazy(() => import('./pages/auth').then(m => ({ default: m.SignUpPage })))
+
 /**
  * A marketing page, shown while its module is on the wire.
  *
@@ -58,12 +62,14 @@ export function RouteSkeletonFallback() {
 }
 
 export function Protected({ children }: { children: ReactNode }) {
+  const session = useSession()
+  const { pathname, search, hash } = useLocation()
+  // Sign-in has its own page, and it returns the reader to the address they asked for.
+  if (session.status === 'signed-out') return <Navigate to={signInPath(pathname + search + hash)} replace />
   return <AppShell><RequireSession loading={<RouteSkeletonFallback />}>{children}</RequireSession></AppShell>
 }
 
 export function ProtectedStudy({ children }: { children: ReactNode }) {
-  const session = useSession()
-  if (session.status === 'signed-out') return <Navigate to="/" replace />
   return <div className="study-root"><Protected>{children}</Protected></div>
 }
 
