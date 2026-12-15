@@ -61,17 +61,19 @@ async def select_panel(state: ResearchState, runtime: Runtime[Deps]) -> dict:
         if res["status"] == "ABSTAINED":
             return {"panel": {"status": "ABSTAINED", "persona_ids": [], "cards": {},
                               "abstain_reason": res.get("abstain_reason", "")}}
-        cards, rejected = {}, 0
+        cards, scores, rejected = {}, {}, 0
         for p in res["personas"]:
             card = p["card"]
             if card["persona_id"] in cards or card_problems(card):
                 rejected += 1
                 continue
             cards[card["persona_id"]] = card
+            scores[card["persona_id"]] = p["score"]
         if len(cards) < spec["min_personas"]:
             return {"panel": {"status": "ABSTAINED", "persona_ids": [], "cards": {}, "rejected": rejected,
                               "abstain_reason": f"Only {len(cards)} usable personas; the plan needs {spec['min_personas']}."}}
-        return {"panel": {"status": "SELECTED", "persona_ids": list(cards), "cards": cards, "rejected": rejected}}
+        return {"panel": {"status": "SELECTED", "persona_ids": list(cards), "cards": cards, "rejected": rejected,
+                          "scores": scores, "selection_meta": res["selection_meta"]}}
 
     out = await step(d, "select_panel", "select_panel", run, lambda o: (
         (f"Panel of {len(o['panel']['persona_ids'])} personas selected"

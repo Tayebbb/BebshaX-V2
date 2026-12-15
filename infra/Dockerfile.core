@@ -29,4 +29,7 @@ USER appuser
 
 EXPOSE 8000
 
-CMD ["sh", "-c", "exec uvicorn bebshax.obs.health:app --host 0.0.0.0 --port ${PORT:-8000}"]
+# Apply Alembic app migrations before serving (Render free has no pre-deploy
+# step). A failed migration stops the boot, so Render keeps the previous deploy.
+# Set BEBSHAX_MIGRATE_ON_BOOT=0 to skip.
+CMD ["sh", "-c", "if [ \"${BEBSHAX_MIGRATE_ON_BOOT:-1}\" = 1 ]; then alembic -c services/core/bebshax/data/alembic.ini upgrade head || exit 1; fi; exec uvicorn bebshax.obs.health:app --host 0.0.0.0 --port ${PORT:-8000}"]

@@ -71,7 +71,7 @@ def test_pinned_runs_and_deletion_graph(baseline_sessions):
             assert pack is not None
             with pytest.raises(IntegrityError):
                 async with session.begin_nested():
-                    await _pack(session, "usa", version=2)
+                    await _pack(session, "usa", version=9)
             with pytest.raises(IntegrityError):
                 async with session.begin_nested():
                     await _pack(session, "usa", active=False)
@@ -101,7 +101,7 @@ def test_pinned_runs_and_deletion_graph(baseline_sessions):
             await repo.update(Scenario, {"label": "Edited scenario"}, id=scenario_id)
             pack.active = False
             await session.flush()
-            newer_pack = await _pack(session, "usa", version=2)
+            newer_pack = await _pack(session, "usa", version=9)
             persisted = await repo.get(Run, id=run_id)
             assert persisted["pack_id"] == pack.id and persisted["pack_id"] != newer_pack.id
             assert persisted["study_snapshot"] == replay["study_snapshot"] == snapshot

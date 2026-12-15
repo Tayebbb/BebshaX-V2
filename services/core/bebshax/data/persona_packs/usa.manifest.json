@@ -1,0 +1,18 @@
+{
+  "slug": "usa",
+  "version": 2,
+  "mode": "LIVE",
+  "fixture": false,
+  "dataset": "nvidia/Nemotron-Personas-USA",
+  "dataset_url": "https://huggingface.co/datasets/nvidia/Nemotron-Personas-USA",
+  "dataset_revision": "5b4cd35ab46490c1da1bd2b5a2324d6f871be180",
+  "shard": "data/train-00000-of-00011.parquet",
+  "license": "CC-BY-4.0",
+  "attribution": "nvidia/Nemotron-Personas-USA by NVIDIA, licensed CC-BY-4.0.",
+  "modification_notice": "Filtered, sampled (seed 42) and shortened by BebshaX; income and personality fields removed. Personas are synthetic and do not describe real people.",
+  "region_label": "United States",
+  "proxy_for": null,
+  "size": 3000,
+  "seed": 42,
+  "manifest_hash": "sha256:2c630db81cb9ebb94c60bef4ce86ff11a40dd356ebf12af7d4b4ca3833b9d8d5"
+}

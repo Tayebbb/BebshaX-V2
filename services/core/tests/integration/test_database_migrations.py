@@ -17,7 +17,7 @@ APPLICATION_TABLES = set("""
     persona_pack panel_member panel_response panel_stat claim citation contradiction brief model_call
 """.split())
 POST_BASELINE_TABLES = {"source_ingestion_request", "source_staged_upload", "run_dispatch", "run_admission",
-                        "projection_outbox"}
+                        "projection_outbox", "interview", "interview_turn"}
 POST_BASELINE_COLUMNS = {
     "source_chunk": {"embedding", "embedding_space"},
     "run": {"terminal_at", "recording_expired_at", "fake_artifacts"},
