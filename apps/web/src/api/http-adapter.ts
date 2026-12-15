@@ -7,6 +7,7 @@ import { traceError, traceRequest } from './diagnostics.ts'
 import { createWritePolicy, type WorkspaceAccess } from './write-policy.ts'
 import type { z } from 'zod'
 import { bindApi } from './interfaces.ts'
+import { fromWire, toWire, tokenUid, withLatestRuns } from './wire.ts'
 
 export type TokenProvider = (signal?: AbortSignal, rejectedToken?: string) => string | null | Promise<string | null>
 type HttpOptions = {
@@ -154,7 +155,7 @@ async function* resumeEvents(
 export function createHttpAdapter(options: HttpOptions) {
   const fetchRequest = options.fetch ?? globalThis.fetch.bind(globalThis)
   const writePolicy = createWritePolicy(options.workspaceAccess)
-  return bindApi(<K extends Operation>(operation: K) => async (request: ApiRequest<K>, requestSignal?: AbortSignal) => {
+  const call = <K extends Operation>(operation: K) => async (request: ApiRequest<K>, requestSignal?: AbortSignal): Promise<ApiResponse<K>> => {
     const spec: OperationDefinition = operations[operation]
     const sessionSignal = spec.public ? undefined : options.getSessionSignal?.()
     const signal = requestSignal && sessionSignal ? AbortSignal.any([requestSignal, sessionSignal]) : requestSignal ?? sessionSignal
@@ -189,8 +190,9 @@ export function createHttpAdapter(options: HttpOptions) {
       body = upload
     } else if (payload !== undefined) {
       headers.set('Content-Type', 'application/json')
-      body = JSON.stringify(payload)
+      body = JSON.stringify(toWire(operation, payload))
     }
+    let usedToken: string | undefined
     // ASSUMPTION(A-018, planning/06 §5). Deadline spans auth, request and JSON reads.
     async function send<T>(target: URL, requestHeaders: Headers, consume: (response: Response, deadline: AbortSignal) => Promise<T>) {
       let track = traceRequest(operation)
@@ -208,6 +210,7 @@ export function createHttpAdapter(options: HttpOptions) {
         }
         async function request(bearer?: string) {
           const request = new Headers(requestHeaders)
+          usedToken = bearer
           if (bearer) request.set('Authorization', `Bearer ${bearer}`)
           try { return await abortable(fetchRequest(target, { method: spec.method, signal: deadline, headers: request, body }), deadline) }
           catch {
@@ -262,14 +265,25 @@ export function createHttpAdapter(options: HttpOptions) {
     }
 
     const scope = writePolicy.scope()
+    if (operation === 'approveRun' || operation === 'cancelRun') {
+      // The service requires the Run's current version here. The plan itself is still guarded by plan_version.
+      writePolicy.requireWritable(path)
+      const current = await call('getRun')({ path: { id: path.id } } as ApiRequest<'getRun'>, signal)
+      headers.set('If-Match', String(current.version))
+    }
     const { result } = await send(url, headers, async (response, deadline) => {
       const id = responseId(response)
       if (spec.status === 204) return decodeResponse(spec.response, undefined, operation, id, response.status)
       const text = await abortable(response.text(), deadline)
-      const data = spec.media === 'text/markdown' ? text : readJson(text, operation, id, response.status)
-      return decodeResponse(spec.response, data, operation, id, response.status)
+      const data = spec.media === 'text/markdown' ? text : fromWire(operation, readJson(text, operation, id, response.status), tokenUid(usedToken))
+      const complete = operation !== 'listStudies' ? data : await withLatestRuns(data, async studyId => {
+        const runs = await call('listRuns')({ path: { id: studyId }, query: { limit: 1 } } as ApiRequest<'listRuns'>, deadline)
+        return runs.items[0] ?? null
+      })
+      return decodeResponse(spec.response, complete, operation, id, response.status)
     })
     writePolicy.observe(result, scope)
     return result as ApiResponse<K>
-  })
+  }
+  return bindApi(call)
 }
