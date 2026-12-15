@@ -1,0 +1,12 @@
+# BebshaX: https://bebshax.com/
+#
+# The public pages (the landing page and About) are open to crawlers.
+# Workspace screens (/studies, /decisions, /runs/...) need sign-in and are
+# kept out of search results with `noindex, nofollow` on the page itself and
+# an X-Robots-Tag header. They are deliberately not blocked here: a crawler
+# that is blocked from a URL never reads its noindex, and can still list the
+# bare URL if someone links to it.
+User-agent: *
+Allow: /
+
+Sitemap: https://bebshax.com/sitemap.xml

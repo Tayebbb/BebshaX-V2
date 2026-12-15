@@ -1,0 +1,61 @@
+# BebshaX on Hostinger (LiteSpeed / Apache). Built into dist/ from public/.
+#
+# 1. Real files (sitemap.xml, robots.txt, icons, assets) are served as they
+#    are, before any SPA routing, so crawlers get XML and plain text.
+# 2. Known app routes are rewritten to their own prebuilt HTML document.
+# 3. Everything else is a real 404 (404.html, which still boots the app and
+#    shows its "page unavailable" screen), not a 200 soft-404.
+
+Options -MultiViews -Indexes
+DirectoryIndex index.html
+ErrorDocument 404 /404.html
+
+AddType application/xml .xml
+AddType text/plain .txt
+AddType application/manifest+json .webmanifest
+AddCharset utf-8 .xml .txt .html .webmanifest
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+
+  # One host: www redirects to the apex the canonical URLs name.
+  RewriteCond %{HTTP_HOST} ^www\.bebshax\.com$ [NC]
+  RewriteRule ^ https://bebshax.com%{REQUEST_URI} [R=301,L]
+
+  # Bangla home page. This sits above the file check because "/" is the
+  # document root directory and would otherwise be served as index.html.
+  RewriteCond %{QUERY_STRING} (^|&)lang=bn(&|$)
+  RewriteRule ^$ index.bn.html [L]
+
+  # Existing files and directories bypass all SPA routing.
+  RewriteCond %{REQUEST_FILENAME} -f [OR]
+  RewriteCond %{REQUEST_FILENAME} -d
+  RewriteRule ^ - [L]
+
+  # Public pages. ?lang=bn serves the Bangla document (lang="bn", Bangla
+  # title/description, self-canonical); the query string is kept for the app.
+  RewriteCond %{QUERY_STRING} (^|&)lang=bn(&|$)
+  RewriteRule ^about/?$ about.bn.html [L]
+  RewriteRule ^about/?$ about.html [L]
+
+  # Workspace routes (sign-in required; their documents carry noindex).
+  RewriteRule ^studies/?$ studies.html [L]
+  RewriteRule ^decisions/?$ decisions.html [L]
+  RewriteRule ^studies/new/?$ app.html [L]
+  RewriteRule ^studies/[^/]+/edit/?$ app.html [L]
+  RewriteRule ^studies/[^/]+/plan/[^/]+/?$ app.html [L]
+  RewriteRule ^runs/[^/]+/brief/?$ run-brief.html [L]
+  RewriteRule ^runs/[^/]+/evidence/?$ run-evidence.html [L]
+  RewriteRule ^runs/[^/]+/personas/[^/]+/?$ run-persona.html [L]
+  RewriteRule ^runs/[^/]+/?$ run-overview.html [L]
+
+  # Anything else falls through to ErrorDocument 404.
+</IfModule>
+
+<IfModule mod_headers.c>
+  # Belt and braces next to the <meta name="robots"> in each document.
+  <FilesMatch "^(studies|decisions|app|404|run-[a-z]+)\.html$">
+    Header set X-Robots-Tag "noindex, nofollow"
+  </FilesMatch>
+</IfModule>

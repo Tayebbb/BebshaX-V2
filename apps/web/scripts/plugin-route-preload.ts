@@ -1,4 +1,7 @@
 import type { Plugin } from 'vite'
+import {
+  NOT_FOUND_PAGE, PRIVATE_PAGE, PUBLIC_PAGES, seoHead, type PageSeo, type SeoLanguage,
+} from '../src/seo/metadata.ts'
 
 /**
  * Gives each route its own document, with that route's chunks preloaded.
@@ -33,9 +36,16 @@ import type { Plugin } from 'vite'
  * answer, with the wildcard segment written out, because a file name cannot
  * hold a slash.
  */
-const DOCUMENTS: { file: string; route: string }[] = [
+const DOCUMENTS: { file: string; route: string; language?: SeoLanguage }[] = [
   { file: 'index.html', route: '/' },
+  { file: 'index.bn.html', route: '/', language: 'bn' },
   { file: 'about.html', route: '/about' },
+  { file: 'about.bn.html', route: '/about', language: 'bn' },
+  // The workspace routes that have no document of their own (the study form
+  // and the plan screen) and unknown addresses. Both carry `noindex`, and
+  // neither preloads a route chunk.
+  { file: 'app.html', route: '/app' },
+  { file: '404.html', route: '/404' },
   { file: 'studies.html', route: '/studies' },
   { file: 'decisions.html', route: '/decisions' },
   { file: 'run-overview.html', route: '/runs/:runId' },
@@ -251,6 +261,13 @@ export function routeModulePreload(): Plugin {
         ]
       }
 
+      /** The search metadata of a document: public pages are indexable, the rest are not. */
+      const seoFor = (route: string): PageSeo => {
+        if (route === '/' || route === '/about') return PUBLIC_PAGES[route]
+        if (route === '/404') return NOT_FOUND_PAGE
+        return PRIVATE_PAGE
+      }
+
       for (const document of DOCUMENTS) {
         const files = chunksFor(document.route)
         // Every route gets a document, even the ones whose chunks are all in
@@ -305,7 +322,10 @@ export function routeModulePreload(): Plugin {
         //
         // Writing them first gives them the first slots. The set of files is
         // the same as before; only the order changed.
+        const language = document.language ?? 'en'
         const html = withoutBundlerLinks
+          .replace(/<!-- seo:start -->[\s\S]*?<!-- seo:end -->/, seoHead(seoFor(document.route), language))
+          .replace('<html lang="en">', `<html lang="${language}">`)
           .replace('</head>', `${assets}</head>`)
           .replace(/(<script type="module"[^>]*src="\/assets\/[^"]+"><\/script>)/, `$1${links}`)
         if (document.file === htmlChunk.fileName) {

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
 import { createTranslator, loadBangla, type BanglaMessages, type Language } from './i18n'
 import { I18nContext, ThemeContext, type Theme } from './contexts'
+import { applyDocumentSeo } from './seo/apply'
 
 function getInitialTheme(): Theme {
   const queryState = new URLSearchParams(window.location.search).get('state')
@@ -45,7 +46,11 @@ export function AppProviders({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     document.documentElement.lang = language
     document.documentElement.dataset.language = language
-    document.title = createTranslator(language, banglaMessages)('app.documentTitle')
+    // The public pages carry their own search title, description and
+    // canonical URL per language; the workspace keeps the app title.
+    if (!applyDocumentSeo(window.location.pathname, language)) {
+      document.title = createTranslator(language, banglaMessages)('app.documentTitle')
+    }
     localStorage.setItem('bebshax-language', language)
   }, [language, banglaMessages])
 
