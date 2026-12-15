@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react'
+import { useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useI18n, useRole } from '../hooks'
 import { useSession } from '../session/context'
 import { diagnostics } from '../api/diagnostics'
@@ -42,36 +42,6 @@ export function AccountControl({ leaveSignInToGuard = false }: { leaveSignInToGu
   </div>
 }
 
-function EmailSignIn({ signIn, signUp }: { signIn: (email: string, password: string) => Promise<void>; signUp?: (email: string, password: string) => Promise<void> }) {
-  const [creating, setCreating] = useState(false)
-  const { t } = useI18n()
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [pending, setPending] = useState(false)
-  const [error, setError] = useState<unknown>()
-  async function submit(event: FormEvent) {
-    event.preventDefault()
-    setPending(true)
-    setError(undefined)
-    try { await (creating && signUp ? signUp : signIn)(email, password) }
-    catch (reason) { setError(reason) }
-    finally { setPending(false) }
-  }
-  const field = 'min-h-11 w-full rounded-6 border border-border bg-surface px-3 text-14'
-  return <form onSubmit={event => void submit(event)} className="max-w-sm space-y-2">
-    <p className="text-12 text-ink-2">{t('auth.or')}</p>
-    <label className="block text-12">{t('auth.email')}
-      <input type="email" required autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} className={field} />
-    </label>
-    <label className="block text-12">{t('auth.password')}
-      <input type="password" required minLength={creating ? 6 : undefined} autoComplete={creating ? 'new-password' : 'current-password'} placeholder={creating ? t('auth.passwordHint') : undefined} value={password} onChange={e => setPassword(e.target.value)} className={field} />
-    </label>
-    <Button type="submit" variant="secondary" disabled={pending}>{t(creating ? 'action.signUpEmail' : 'action.signInEmail')}</Button>
-    {signUp && <button type="button" className="block text-12 font-semibold underline" onClick={() => { setCreating(!creating); setError(undefined) }}>{t(creating ? 'auth.toSignIn' : 'auth.toSignUp')}</button>}
-    {error != null && <RequestFailure error={error} />}
-  </form>
-}
-
 export function RequireSession({ children, loading }: { children: ReactNode; loading?: ReactNode }) {
   const { t } = useI18n()
   const session = useSession()
@@ -79,11 +49,9 @@ export function RequireSession({ children, loading }: { children: ReactNode; loa
   if (session.status === 'loading' && loading) return loading
   return <section className="space-y-3 rounded-6 border border-border bg-surface p-5">
     {session.status === 'loading' && <p role="status">{t('auth.loading')}</p>}
-    {session.status === 'signed-out' && <p>{t('auth.required')}</p>}
     {session.status === 'ready' && <p>{t('auth.none')}</p>}
     {session.error && <RequestFailure error={session.error} retry={session.retry} />}
-    {(session.status === 'signed-out' || session.error?.code === 'UNAUTHENTICATED') && <AccountControl />}
-    {(session.status === 'signed-out' || session.error?.code === 'UNAUTHENTICATED') && session.signInWithEmail && <EmailSignIn signIn={session.signInWithEmail} signUp={session.signUpWithEmail} />}
+    {session.error?.code === 'UNAUTHENTICATED' && <Button variant="secondary" onClick={() => void session.signOut().catch(() => undefined)}>{t('auth.again')}</Button>}
   </section>
 }
 

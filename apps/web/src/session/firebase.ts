@@ -1,5 +1,5 @@
 import { getApps, initializeApp } from 'firebase/app'
-import { getAuth, GoogleAuthProvider, onIdTokenChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signInWithPopup, signOut } from 'firebase/auth'
+import { getAuth, GoogleAuthProvider, onIdTokenChanged, sendPasswordResetEmail, createUserWithEmailAndPassword, signInWithEmailAndPassword, signInWithPopup, signOut } from 'firebase/auth'
 import { AppError, isOffline } from '../api/errors'
 import { createTokenProvider } from './token'
 
@@ -22,7 +22,9 @@ export function createFirebaseSession(env: Record<string, unknown>) {
     try { await action() }
     catch (error) {
       const code = error && typeof error === 'object' && 'code' in error ? error.code : null
-      throw AppError.client(isOffline() ? 'OFFLINE' : code === 'auth/network-request-failed' ? 'NETWORK' : 'AUTH_FAILED')
+      // The reason travels with the error so the sign-in page can say what to fix.
+      const reason = typeof code === 'string' ? [{ field: 'auth', issue: code }] : []
+      throw AppError.client(isOffline() ? 'OFFLINE' : code === 'auth/network-request-failed' ? 'NETWORK' : 'AUTH_FAILED', null, reason)
     }
   }
   return {
@@ -36,6 +38,7 @@ export function createFirebaseSession(env: Record<string, unknown>) {
     // Email/password test accounts for judges (created by the project owner in Firebase Authentication).
     signInWithEmail: (email: string, password: string) =>
       identityAction(() => signInWithEmailAndPassword(auth, email.trim(), password)),
+    resetPassword: (email: string) => identityAction(() => sendPasswordResetEmail(auth, email.trim())),
     // Firebase can clear the local session while the browser is offline.
     signOut: async () => {
       try { await signOut(auth) }

@@ -127,7 +127,8 @@ export function SampleBriefLink({ children, className, onClick }: {
   const path = session.mode === 'mock' ? SAMPLE_BRIEF_PATH : LIVE_SAMPLE_PATH
   const open = async (event: MouseEvent<HTMLAnchorElement>) => {
     onClick?.()
-    if (session.status === 'signed-out') {
+    // Live visitors follow the link, and the workspace sends them to the sign-in page first.
+    if (session.mode === 'mock' && session.status === 'signed-out') {
       // The link cannot navigate before the session exists, so the sign-in
       // happens first and the navigation follows it.
       event.preventDefault()

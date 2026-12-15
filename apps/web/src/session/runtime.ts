@@ -292,6 +292,7 @@ export async function createRuntime() {
     signIn: firebase?.signIn ?? (async () => setRole('founder')),
     signInWithEmail: firebase?.signInWithEmail,
     signUpWithEmail: firebase?.signUpWithEmail,
+    resetPassword: firebase?.resetPassword,
     signOut: firebase?.signOut ?? (async () => setRole('visitor')),
   }
 }
