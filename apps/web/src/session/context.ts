@@ -11,6 +11,7 @@ export type Session = {
   canWrite: (workspaceId?: Workspace['id']) => boolean
   selectWorkspace: (workspaceId: Workspace['id']) => void
   signIn: () => Promise<void>
+  signInWithEmail?: (email: string, password: string) => Promise<void>
   signOut: () => Promise<void>
   retry: () => void
 }

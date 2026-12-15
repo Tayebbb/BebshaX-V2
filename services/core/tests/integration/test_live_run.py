@@ -144,3 +144,24 @@ def test_results_and_interviews_api(baseline_sessions, disposable_database, monk
     if dump:
         with open(dump, "w", encoding="utf-8") as fh:
             json.dump(out, fh, ensure_ascii=False, indent=1)
+
+
+def test_new_workspace_gets_sample_studies_when_enabled(baseline_sessions, monkeypatch):
+    monkeypatch.setenv("BEBSHAX_SAMPLE_STUDIES", "1")
+    headers = {"Authorization": "Bearer " + _make_token(sub="judge", email="judge@example.com")}
+
+    async def go():
+        async with baseline_sessions() as sessions:
+            app = _test_app(sessions)
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t",
+                                         headers=headers) as c:
+                ws = (await c.get("/v1/me")).json()["workspaces"][0]["id"]
+                await c.get("/v1/me")  # a second visit must not seed again
+                r = await c.get(f"/v1/workspaces/{ws}/studies")
+                assert r.status_code == 200, r.text
+                return r.json()
+
+    body = asyncio.run(go())
+    items = body.get("items", body)
+    titles = sorted(s["title"] for s in items)
+    assert len(titles) == 3 and all(t.startswith("Sample: ") for t in titles)

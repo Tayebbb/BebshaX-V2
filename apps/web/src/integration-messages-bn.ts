@@ -11,6 +11,10 @@
 export const integrationBn = {
     'action.signOut': 'সাইন আউট',
     'action.signInGoogle': 'গুগল দিয়ে সাইন ইন',
+    'action.signInEmail': 'ইমেইল দিয়ে সাইন ইন',
+    'auth.email': 'ইমেইল',
+    'auth.password': 'পাসওয়ার্ড',
+    'auth.or': 'অথবা টেস্ট অ্যাকাউন্ট ব্যবহার করুন',
     'action.retry': 'আবার চেষ্টা করুন',
     'action.reconnect': 'আবার সংযোগ করুন',
     'auth.loading': 'সেশন যাচাই করা হচ্ছে…',

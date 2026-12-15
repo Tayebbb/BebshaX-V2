@@ -288,6 +288,7 @@ export async function createRuntime() {
     },
     identity: () => identity, setRole,
     signIn: firebase?.signIn ?? (async () => setRole('founder')),
+    signInWithEmail: firebase?.signInWithEmail,
     signOut: firebase?.signOut ?? (async () => setRole('visitor')),
   }
 }

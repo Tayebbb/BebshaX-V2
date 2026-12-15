@@ -11,6 +11,10 @@
 export const integrationEn = {
     'action.signOut': 'Sign out',
     'action.signInGoogle': 'Sign in with Google',
+    'action.signInEmail': 'Sign in with email',
+    'auth.email': 'Email',
+    'auth.password': 'Password',
+    'auth.or': 'or use a test account',
     'action.retry': 'Retry',
     'action.reconnect': 'Reconnect',
     'auth.loading': 'Checking your session…',
