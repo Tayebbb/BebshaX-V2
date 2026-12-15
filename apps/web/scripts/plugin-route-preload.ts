@@ -1,6 +1,6 @@
 import type { Plugin } from 'vite'
 import {
-  NOT_FOUND_PAGE, PRIVATE_PAGE, PUBLIC_PAGES, seoHead, type PageSeo, type SeoLanguage,
+  NOT_FOUND_PAGE, PRIVATE_PAGE, PUBLIC_PAGES, SIGN_IN_PAGE, SIGN_UP_PAGE, seoHead, type PageSeo, type SeoLanguage,
 } from '../src/seo/metadata.ts'
 
 /**
@@ -46,6 +46,8 @@ const DOCUMENTS: { file: string; route: string; language?: SeoLanguage }[] = [
   // neither preloads a route chunk.
   { file: 'app.html', route: '/app' },
   { file: '404.html', route: '/404' },
+  { file: 'signin.html', route: '/signin' },
+  { file: 'signup.html', route: '/signup' },
   { file: 'studies.html', route: '/studies' },
   { file: 'decisions.html', route: '/decisions' },
   { file: 'run-overview.html', route: '/runs/:runId' },
@@ -194,6 +196,7 @@ export function routeModulePreload(): Plugin {
         // do not carry the landing page's photographs, its typeface or its
         // long-form copy.
         else if (route === '/' || route === '/about') addTo(routeChunk, 'src/pages-marketing.tsx')
+        else if (route === '/signin' || route === '/signup') addTo(routeChunk, 'src/pages/auth.tsx')
         else if (route.startsWith('/runs')) {
           addTo(routeChunk, 'src/pages/run-layout.tsx')
           if (route.endsWith('/brief')) addTo(routeChunk, 'src/pages/run-brief.tsx')
@@ -205,7 +208,7 @@ export function routeModulePreload(): Plugin {
         // there spends the first seconds of a slow connection on bytes the
         // page never uses, and those bytes are taken from the photograph that
         // is the landing page's largest contentful paint.
-        if (route === '/' || route === '/about') return [...entryImports, ...routeChunk]
+        if (['/', '/about', '/signin', '/signup'].includes(route)) return [...entryImports, ...routeChunk]
         // The app screens cannot ask for anything until the adapter has
         // arrived, and the adapter needs the schema layer.
         addTo(api, 'src/api/adapters.ts')
@@ -264,6 +267,8 @@ export function routeModulePreload(): Plugin {
       /** The search metadata of a document: public pages are indexable, the rest are not. */
       const seoFor = (route: string): PageSeo => {
         if (route === '/' || route === '/about') return PUBLIC_PAGES[route]
+        if (route === '/signin') return SIGN_IN_PAGE
+        if (route === '/signup') return SIGN_UP_PAGE
         if (route === '/404') return NOT_FOUND_PAGE
         return PRIVATE_PAGE
       }

@@ -62,7 +62,10 @@ export function MarketingShell({ children }: { children: ReactNode }) {
             <ThemeToggle />
             <LanguageToggle />
             {visitor
-              ? <Link to="/studies" className="ledger min-h-11 rounded-6 px-3 py-3 text-14 font-semibold text-ink hover:bg-surface-2">{t('nav.signIn')}</Link>
+              ? <>
+                <Link to="/signin" className="ledger min-h-11 rounded-6 px-3 py-3 text-14 font-semibold text-ink hover:bg-surface-2">{t('nav.signIn')}</Link>
+                <Link to="/signup" className="ledger min-h-11 rounded-6 px-3 py-3 text-14 font-semibold text-ink hover:bg-surface-2">{t('nav.signUp')}</Link>
+              </>
               : <AccountControl />}
             <SampleBriefLink className="study-primary inline-flex min-h-11 items-center rounded-full px-4 text-14 font-semibold">
               {t('nav.trySample')}
@@ -77,7 +80,10 @@ export function MarketingShell({ children }: { children: ReactNode }) {
             <Link to="/about" onClick={() => setOpen(false)} className="block min-h-11 py-3 text-14">{t('nav.method')}</Link>
             <div className="flex flex-wrap items-center gap-3 py-2">
               {visitor
-                ? <Link to="/studies" onClick={() => setOpen(false)} className="text-14 font-semibold">{t('nav.signIn')}</Link>
+                ? <>
+                  <Link to="/signin" onClick={() => setOpen(false)} className="inline-flex min-h-11 items-center text-14 font-semibold">{t('nav.signIn')}</Link>
+                  <Link to="/signup" onClick={() => setOpen(false)} className="inline-flex min-h-11 items-center text-14 font-semibold">{t('nav.signUp')}</Link>
+                </>
                 : <AccountControl />}
               <SampleBriefLink className="study-primary inline-flex min-h-11 items-center rounded-full px-4 text-14 font-semibold" onClick={() => setOpen(false)}>
                 {t('nav.trySample')}

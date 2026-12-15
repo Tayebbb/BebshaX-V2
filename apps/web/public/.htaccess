@@ -39,6 +39,10 @@ AddCharset utf-8 .xml .txt .html .webmanifest
   RewriteRule ^about/?$ about.bn.html [L]
   RewriteRule ^about/?$ about.html [L]
 
+  # Account pages.
+  RewriteRule ^signin/?$ signin.html [L]
+  RewriteRule ^signup/?$ signup.html [L]
+
   # Workspace routes (sign-in required; their documents carry noindex).
   RewriteRule ^studies/?$ studies.html [L]
   RewriteRule ^decisions/?$ decisions.html [L]
@@ -55,7 +59,7 @@ AddCharset utf-8 .xml .txt .html .webmanifest
 
 <IfModule mod_headers.c>
   # Belt and braces next to the <meta name="robots"> in each document.
-  <FilesMatch "^(studies|decisions|app|404|run-[a-z]+)\.html$">
+  <FilesMatch "^(signin|signup|studies|decisions|app|404|run-[a-z]+)\.html$">
     Header set X-Robots-Tag "noindex, nofollow"
   </FilesMatch>
 </IfModule>
