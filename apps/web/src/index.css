@@ -1,0 +1,538 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@font-face {
+  font-family: Geist;
+  src: url("/fonts/geist-latin.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+/*
+ * The display serif is declared in `marketing.css`, not here.
+ *
+ * The browser starts a download for a face it finds in the stylesheet, even
+ * when no element on the page uses it. The serif sets the italic emphasis in
+ * the landing page's heading and in the About page's mission statement, and
+ * nowhere else. Declared here, it was downloaded by every app screen: twenty
+ * two kilobytes of the first second of a slow connection, spent on a face
+ * that the app screens never render, and taken from the bundle that they do.
+ *
+ * The face now travels with the module that uses it.
+ */
+
+
+@font-face {
+  font-family: "Noto Serif Bengali";
+  src: url("/fonts/noto-serif-bengali-400.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0980-09FF, U+200C-200D, U+25CC, U+25F9-25FF;
+}
+
+@font-face {
+  font-family: "Noto Serif Bengali";
+  src: url("/fonts/noto-serif-bengali-700.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+0980-09FF, U+200C-200D, U+25CC, U+25F9-25FF;
+}
+
+@font-face {
+  font-family: "Hind Siliguri";
+  src: url("/fonts/hind-siliguri-bn-400.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0980-09FF, U+200C-200D, U+25CC, U+25F9-25FF;
+}
+
+@font-face {
+  font-family: "Hind Siliguri";
+  src: url("/fonts/hind-siliguri-bn-700.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+0980-09FF, U+200C-200D, U+25CC, U+25F9-25FF;
+}
+
+/* The Latin subset of the same face. Without it, Latin text that falls back
+   to Hind Siliguri pulls the whole Bengali file.
+
+   The brand face and the monospace face are not declared here. They are
+   declared in `optional-fonts.ts`, after the first paint: a declaration is
+   also a request, and both files were asked for while the screen was still
+   being painted, on a connection that was already carrying the whole
+   bundle. */
+
+@font-face {
+  font-family: "Hind Siliguri";
+  src: url("/fonts/hind-siliguri-400-latin.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Hind Siliguri";
+  src: url("/fonts/hind-siliguri-700-latin.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  --bg: #F6F7F3;
+  --surface: #FFFFFF;
+  --surface-2: #EEF0EA;
+  --ink: #0E100D;
+  --ink-2: #4A4F47;
+  --border: rgb(10 11 13 / 0.10);
+  --border-strong: rgb(10 11 13 / 0.49);
+  --surface-3: #E6EAE3;
+  --focus: #08743D;
+  /* The height of the mobile tab bar. The pinned next-step bar rests on top
+     of it, so the two never need a hardcoded offset that can drift apart. */
+  --app-tab-height: 0px;
+  color-scheme: light;
+  --accent: #08743D;
+  --accent-ink: #FFFFFF;
+  --evidence: #086175;
+  --synthetic: #8F4A06;
+  --assumption: #4A5A78;
+  --alarm: #A1231B;
+}
+
+:root[data-theme="dark"], :root:not([data-theme]) {
+  --bg: #0A0B0D;
+  --surface: #111214;
+  --surface-2: #17191C;
+  --ink: #F2F3EF;
+  --ink-2: #A4A8A0;
+  --border: rgb(255 255 255 / 0.08);
+  --border-strong: rgb(255 255 255 / 0.40);
+  --surface-3: #1E2024;
+  --focus: #A6FFB4;
+  color-scheme: dark;
+  --accent: #A6FFB4;
+  --accent-ink: #06140A;
+  --evidence: #5CC8E0;
+  --synthetic: #E8A24B;
+  --assumption: #9FB1D6;
+  --alarm: #FF8A80;
+}
+
+:root {
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --card-highlight: color-mix(in srgb, var(--ink) 5%, transparent);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  background: var(--bg);
+  scroll-behavior: smooth;
+  scroll-padding-top: 5rem;
+  /* The pinned next-step bar sits on the viewport floor, so the browser must
+     leave room for it when it scrolls a focused control into view. */
+  scroll-padding-bottom: 9rem;
+}
+
+/* The mobile layout adds a bottom tab bar under the next-step bar, so the
+   reserved space has to cover both. */
+@media (max-width: 767px) {
+  html {
+    scroll-padding-bottom: calc(var(--app-tab-height, 3.8125rem) + 8rem);
+  }
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--ink);
+  /* Geist covers Latin. Naming the Bengali face here makes the browser fetch
+     it eagerly on every English page, which costs 90 KB of bandwidth for a
+     glyph that never renders. The Bengali stack is set below, under the
+     language attribute. */
+  font-family: Geist, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+html[data-language="bn"] body,
+html[data-language="bn"] .font-ui {
+  line-height: 1.6;
+  font-family: "Hind Siliguri", sans-serif;
+}
+
+html[data-language="bn"] .font-display,
+html[data-language="bn"] .font-bn-editorial {
+  font-family: "Noto Serif Bengali", serif;
+}
+
+html[data-language="bn"] .text-12 { line-height: 1.5; }
+html[data-language="bn"] .text-14 { line-height: 1.55; }
+html[data-language="bn"] :is(.text-16, .text-18) { line-height: 1.6; }
+html[data-language="bn"] .text-22 { line-height: 1.45; }
+html[data-language="bn"] .text-28 { line-height: 1.35; }
+
+/* The brand mark is one Bengali letter. The tiny subset carries it, so the
+   English page never downloads the full Bengali face. The full face is left
+   out of the chain on purpose: naming it here would make the browser fetch
+   it as a backup.
+
+   The face is `optional` because the mark is decorative and hidden from
+   assistive technology. If it is not ready within the browser's short block
+   period the fallback stays, and the wordmark never repaints. A `swap` here
+   would record a second largest contentful paint the moment the face landed,
+   which is the entry the budget is measured against. */
+.font-brand-mark {
+  font-family: "Hind Siliguri Brand", sans-serif;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+input::placeholder, textarea::placeholder {
+  color: var(--ink-2);
+  opacity: 1;
+}
+
+:root :is(a, button, summary, input, select, textarea, [role="menuitem"]):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.ledger-control, .study-primary {
+  transition: opacity 150ms var(--motion-ease), transform 150ms var(--motion-ease);
+}
+
+.study-primary {
+  min-height: 48px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.study-primary:hover { opacity: 0.92; }
+.study-primary:active { transform: translateY(1px); }
+.study-primary:disabled { opacity: 0.5; }
+
+.ledger-skeleton {
+  animation: skeleton-fade 700ms var(--motion-ease) 2 alternate;
+}
+
+@keyframes skeleton-fade {
+  from { opacity: 1; }
+  to { opacity: 0.68; }
+}
+
+.ledger-chip[data-tone="evidence"] { --stamp-ink: var(--evidence); }
+.ledger-chip[data-tone="synthetic"] { --stamp-ink: var(--synthetic); }
+.ledger-chip[data-tone="assumption"] { --stamp-ink: var(--assumption); }
+.ledger-chip[data-tone="alarm"] { --stamp-ink: var(--alarm); }
+
+.ledger-chip {
+  color: var(--stamp-ink);
+  border-color: color-mix(in srgb, var(--stamp-ink) 32%, transparent);
+  background: color-mix(in srgb, var(--stamp-ink) 12%, transparent);
+}
+
+.marketing-title {
+  max-width: 16ch;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+
+.marketing-title em {
+  font-family: "Instrument Serif", serif;
+  font-weight: 400;
+}
+
+html[data-language="bn"] .marketing-title {
+  max-width: 19ch;
+  line-height: 1.2;
+}
+
+html[data-language="bn"] .marketing-title em {
+  font-family: inherit;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.marketing-proof {
+  box-shadow: inset 0 1px var(--card-highlight);
+}
+
+.marketing-proof-quote {
+  border-inline-start: 2px solid var(--evidence);
+}
+
+.marketing-reference {
+  border-top: 2px solid var(--evidence);
+}
+
+.marketing-page {
+  animation: marketing-enter 400ms var(--motion-ease) both;
+}
+
+@keyframes marketing-enter {
+  from { opacity: 0.84; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 767px) {
+  .marketing-page, .ledger-skeleton { animation: none; }
+}
+
+button,
+a,
+[role="menuitem"] {
+  -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  background: var(--synthetic);
+  color: var(--bg);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--surface);
+}
+
+::-webkit-scrollbar-thumb {
+  border: 3px solid var(--surface);
+  border-radius: 999px;
+  background: var(--border);
+}
+
+.ledger {
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.marketing-reveal--stagger li {
+  transition:
+    opacity 350ms var(--motion-ease),
+    transform 350ms var(--motion-ease);
+}
+
+.marketing-reveal--stagger[data-reveal="waiting"] li {
+  opacity: 0.96;
+  transform: translateY(6px);
+}
+
+.marketing-reveal--stagger[data-reveal="visible"] li {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.marketing-reveal--stagger li:nth-child(2) {
+  transition-delay: 60ms;
+}
+
+.marketing-reveal--stagger li:nth-child(3) {
+  transition-delay: 120ms;
+}
+
+.marketing-reveal--stagger li:nth-child(4) {
+  transition-delay: 180ms;
+}
+
+.tabular-nums,
+time,
+[data-numeric="true"] {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Graded photography: a slight desaturation, a dark overlay and a mint rim
+   light, applied in CSS so the same file serves both themes. The files
+   themselves are already graded once at build time. */
+.graded-photo {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.graded-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: saturate(0.86) contrast(1.04);
+  transition: transform 400ms var(--motion-ease), filter 400ms var(--motion-ease);
+}
+
+.graded-photo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgb(0 0 0 / 0.18) 0%, rgb(0 0 0 / 0) 40%, rgb(0 0 0 / 0.34) 100%),
+    linear-gradient(135deg, color-mix(in srgb, var(--accent) 9%, transparent) 0%, transparent 45%);
+  pointer-events: none;
+}
+
+.graded-photo::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 16%, transparent);
+  pointer-events: none;
+}
+
+a:hover .graded-photo img,
+a:focus-visible .graded-photo img {
+  transform: scale(1.02);
+  filter: saturate(0.94) contrast(1.06);
+}
+
+/* Bento tiles lift a hair on hover, the way a ledger card does. */
+.bento-tile {
+  transition: border-color 200ms var(--motion-ease), transform 200ms var(--motion-ease);
+}
+
+.bento-tile:hover {
+  border-color: var(--ink-3);
+}
+
+/* App navigation. The desktop rail and the mobile bottom tab bar carry the
+   same three destinations — Today, Decisions, How it works — plus a "New
+   decision" action, so no destination exists on one surface and not the
+   other. */
+.app-nav-link.is-active {
+  color: var(--ink);
+}
+
+.app-tab-bar {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 40;
+  display: none;
+  border-top: 1px solid var(--border);
+  /* An opaque background keeps the label contrast measurable. A translucent
+     bar over scrolling content cannot be resolved by an automated check. */
+  background: var(--surface);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.app-tab-bar-inner {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto 1fr 1fr;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 8px;
+}
+
+.app-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 48px;
+  padding: 4px 2px;
+  border-radius: 10px;
+  color: var(--ink-2);
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.app-tab.is-active {
+  color: var(--ink);
+}
+
+.app-tab-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-tab-bar-new {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 6px;
+}
+
+.app-tab-bar-new-button {
+  width: 46px;
+  height: 46px;
+  justify-content: center;
+  padding: 0;
+  border-radius: 999px;
+  font-size: 0;
+  gap: 0;
+}
+
+.app-tab-bar-spacer {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .app-tab-bar {
+    display: block;
+  }
+
+  /* The tab bar's own height, published on the root so the pinned next-step
+     bar can rest on top of it instead of guessing an offset that drifts when
+     the bar's content changes. The border counts as part of the bar. */
+  :root {
+    --app-tab-height: 3.8125rem;
+  }
+}
+/* The interactive Claim Stamp demo keeps its panels flat until one is
+   selected, so the visitor sees there is something to click. */
+.claim-stamp-demo [role="tab"] {
+  transition: border-color 200ms var(--motion-ease), background-color 200ms var(--motion-ease), color 200ms var(--motion-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+
+  .marketing-page, .ledger-skeleton { animation: none; }
+
+  .marketing-reveal--stagger li {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

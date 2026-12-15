@@ -1,0 +1,22 @@
+/*
+ * The marketing pages' own stylesheet.
+ *
+ * It is a separate file because the browser starts a download for every font
+ * face it finds in a stylesheet, whether the page uses the face or not. The
+ * display serif sets the italic emphasis in the landing page's heading and in
+ * the About page's mission statement, and it appears nowhere else. In the
+ * shared stylesheet it was downloaded by every app screen: twenty two
+ * kilobytes of the first second of a slow connection, taken from the bundle
+ * that the app screens need.
+ *
+ * The file travels with the module that uses it, so the app screens never ask
+ * for it at all.
+ */
+
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("/fonts/instrument-serif-italic-latin.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+}

@@ -1,0 +1,539 @@
+:root[data-language="bn"] .study-heading {
+  font-family: "Noto Serif Bengali", serif;
+  line-height: 1.25;
+}
+
+.study-heading em {
+  /* The emphasis is the reader's own italic. The landing page's display face
+   * is a marketing choice and it is an italic face: there is no upright one.
+   * Using it here made the browser download twenty-two kilobytes of italic
+   * in the middle of the app screens' first second, for the single word in
+   * a breadcrumb. */
+  font-family: inherit;
+  font-style: italic;
+  font-weight: 400;
+}
+
+.study-card {
+  box-shadow: inset 0 1px var(--card-highlight);
+}
+
+:is(.study-root, .run-root) .study-input {
+  min-height: 48px;
+  border-color: var(--border-strong);
+}
+
+:is(.study-root, .run-root) .study-input[aria-invalid="true"] {
+  border-color: var(--alarm);
+}
+
+/* The React Flow theme variables apply to every graph, including the landing
+   Decision graph, which lives outside the app shell. */
+:is(.study-root, .run-root, .marketing-page) .study-graph,
+.decision-graph {
+  --xy-node-background-color: var(--surface-2);
+  --xy-node-color: var(--ink);
+  --xy-node-border: 1px solid var(--border-strong);
+  --xy-node-border-radius: 8px;
+  --xy-edge-stroke: var(--ink-2);
+  --xy-handle-background-color: var(--ink-2);
+  --xy-handle-border-color: var(--surface);
+}
+
+.study-graph .study-graph-node {
+  font-family: inherit;
+  font-size: 14px;
+  padding: 10px 6px;
+  width: 156px;
+}
+
+.study-graph .react-flow__attribution {
+  background-color: var(--surface);
+}
+
+.study-graph .react-flow__attribution a {
+  color: var(--ink-2);
+}
+
+.study-graph .react-flow__handle {
+  width: 5px;
+  height: 5px;
+}
+
+.study-action-bar {
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+
+/* Tab scrolling must leave a focused field above either the study or review bar. */
+html:has(.study-action-bar) {
+  scroll-padding-bottom: 9rem;
+}
+
+.run-root {
+  /* The editorial face on the app screens is the reader's own serif.
+   *
+   * The landing page's display face is a marketing choice, and it is an
+   * italic face: there is no upright one. Using it here meant the browser
+   * downloaded twenty-two kilobytes of italic in the middle of the brief
+   * route's first second, drew the headings in it upside down, and spent
+   * bandwidth the brief's own text needed. The headings here are read for
+   * hours at a time, so they are set in a serif the reader already has.
+   *
+   * The Bangla stack keeps the Bengali serif, because a Bengali reader is
+   * owed the right face for the script. */
+  --run-editorial: ui-serif, Georgia, "Times New Roman", serif;
+}
+
+:root[data-language="bn"] .run-root {
+  --run-editorial: "Noto Serif Bengali", serif;
+}
+
+.run-editorial {
+  font-family: var(--run-editorial);
+  line-height: 1.28;
+}
+
+.run-prose {
+  font-size: 1rem;
+  line-height: 1.62;
+}
+
+:root[data-language="bn"] .run-prose {
+  line-height: 1.72;
+}
+
+.run-section, .run-claim {
+  scroll-margin-top: 5.5rem;
+}
+
+/*
+ * The brief's reading column is long.
+ *
+ * On a phone the column is four screens deep and only the publication card
+ * is on the screen. The rest of the column was laid out and painted in the
+ * first commit anyway, which is a quarter of a second of work on a throttled
+ * processor, and the paragraph at the top of the column is the largest
+ * contentful paint of the route.
+ *
+ * `content-visibility: auto` lets the browser skip the layout and the paint
+ * of the parts that are off the screen, and lay them out when the reader
+ * scrolls to them. The intrinsic size is remembered, so the scrollbar and
+ * the scroll position are the same before and after.
+ */
+/* Keep anchored sections laid out so claim targets have stable geometry. */
+.max-w-720 > .space-y-6 > :not(:first-child, .run-section) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 340px;
+}
+
+.run-flow-node {
+  width: 150px;
+  min-height: 54px;
+  padding: 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+
+.run-meter {
+  height: 6px;
+  accent-color: var(--evidence);
+}
+
+.run-current, .run-claim-select[aria-pressed="true"] {
+  box-shadow: inset 0 -1px var(--accent);
+}
+
+.run-claim-select[aria-pressed="true"] {
+  box-shadow: inset 2px 0 var(--evidence);
+  background: var(--surface-2);
+}
+
+.evidence-statement {
+  text-wrap: pretty;
+}
+
+@media (min-width: 768px) {
+  .run-claim {
+    display: grid;
+    grid-template-columns: 148px minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+
+/* The brief's reading column keeps its 720px limit, and the Claim Stamps sit
+   in the margin beside it rather than inside the prose. */
+.run-claim-margin {
+  align-items: flex-start;
+}
+
+/* The recommendation card opens the brief. It is the one element on the page
+   allowed to be larger than the reading column's body text. */
+.run-recommendation {
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--surface);
+  padding: 16px;
+}
+
+@media (min-width: 640px) {
+  .run-recommendation {
+    padding: 24px;
+  }
+}
+
+/* Journey tracker: four stages, one row, legible at 320px. */
+.journey-tracker-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* The tracker also appears inside narrow cards, where four columns squeeze a
+   label into three lines. Container queries let the tracker wrap to two
+   columns based on its own width rather than the viewport width. */
+.journey-tracker {
+  container-type: inline-size;
+  container-name: journey;
+}
+
+@container journey (max-width: 560px) {
+  .journey-tracker-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 6px;
+  }
+}
+
+.journey-tracker-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--ink-2);
+}
+
+.journey-tracker-marker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+
+.journey-tracker-step[data-state="done"] .journey-tracker-marker {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.journey-tracker-step[data-state="current"] .journey-tracker-marker {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.journey-tracker-step[data-state="current"] .journey-tracker-label {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.journey-tracker-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 419px) {
+  .journey-tracker-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 6px;
+  }
+}
+
+/* NextStepBar: pinned to the bottom of a decision screen. */
+.next-step-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: inset 0 1px var(--card-highlight);
+}
+
+.next-step-bar-copy {
+  min-width: 0;
+  flex: 1 1 16rem;
+}
+
+/* The pinned bar is fixed to the viewport floor, so it needs its own inner
+   container to keep the copy and the one action aligned with the reading
+   column rather than with the raw viewport edge. */
+.next-step-bar-inner {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  max-width: 1200px;
+  margin-inline: auto;
+  padding: 12px 16px;
+}
+.next-step-bar-label {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.next-step-bar-title {
+  margin-top: 2px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.next-step-bar-help {
+  margin-top: 2px;
+  max-width: 62ch;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+.next-step-bar-action {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The NextStepBar is pinned to the bottom of the decision screen so the one
+   next action stays reachable without scrolling back to the top.
+   It is fixed to the viewport floor, so the page below carries matching
+   bottom padding to keep the last content clear of it. */
+.next-step-bar--pinned {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  padding: 0;
+  /* An opaque background keeps the contrast measurable. A translucent bar over
+     scrolling content cannot be resolved by an automated contrast check. */
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+}
+
+/* The pinned bar is fixed to the viewport floor, so it reaches the bottom on
+   a short page and stays there while a tall page scrolls. The desktop layout
+   has a left rail, so the bar starts after the rail; the mobile layout has no
+   rail, so it spans the full width. */
+@media (min-width: 768px) {
+  .next-step-bar--pinned {
+    --workspace-gutter: max(0px, (100% - 1200px) / 2);
+    left: calc(var(--workspace-gutter) + 11rem);
+    right: var(--workspace-gutter);
+  }
+}
+
+@media (min-width: 1280px) {
+  .next-step-bar--pinned {
+    left: calc(var(--workspace-gutter) + 13rem);
+  }
+}
+
+/* The bar is fixed, so the page needs matching bottom padding to keep the
+   last content clear of it. */
+.app-main:has(.next-step-bar--pinned) {
+  padding-bottom: 7.5rem;
+}
+
+@media (min-width: 768px) {
+  .app-main:has(.next-step-bar--pinned) {
+    /* The desktop bar is a single row, but it still has to clear the last
+       control in the page. Without this the last button in a list rests
+       under the fixed bar and cannot be reached by keyboard. */
+    padding-bottom: 7rem;
+  }
+}
+
+/* On mobile the bottom tab bar occupies the viewport floor, so the pinned
+   next-step bar sits directly above it rather than underneath it. */
+@media (max-width: 767px) {
+  .next-step-bar--pinned {
+    bottom: var(--app-tab-height, 3.8125rem);
+  }
+
+  .app-main:has(.next-step-bar--pinned) {
+    padding-bottom: 12rem;
+  }
+
+  /* On a narrow screen the bar has to stay short, or it covers the content
+     it is supposed to sit above. The label and the title carry the meaning;
+     the longer help sentence is dropped here and kept on the wider layout. */
+  .next-step-bar--pinned .next-step-bar-inner {
+    padding: 8px 12px;
+    gap: 10px;
+  }
+
+  .next-step-bar--pinned .next-step-bar-help {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .next-step-bar--pinned {
+    backdrop-filter: none;
+  }
+}
+
+/* Wizard: one question per step, twin-style modal. */
+.wizard-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 16px calc(16px + env(safe-area-inset-bottom));
+  text-align: left;
+}
+
+.wizard-shell-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.wizard-shell-title {
+  font-size: 12px;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.wizard-shell-description {
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+.wizard-shell-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wizard-shell-step-indicator {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+
+.wizard-shell-steps {
+  display: grid;
+  grid-template-columns: repeat(var(--wizard-step-count, 4), minmax(0, 1fr));
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.wizard-shell-step-bar {
+  display: block;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--surface-3);
+}
+
+.wizard-shell-step[data-state="done"] .wizard-shell-step-bar {
+  background: var(--accent);
+}
+
+.wizard-shell-step[data-state="current"] .wizard-shell-step-bar {
+  background: var(--accent);
+}
+
+.wizard-shell-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+
+.wizard-shell-step-title {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--ink);
+}
+
+.wizard-shell-step-help {
+  max-width: 58ch;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.wizard-shell-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+@media (min-width: 640px) {
+  .wizard-shell {
+    padding: 24px 24px 20px;
+  }
+}
+
+/* Landing Decision graph: the decision branching into options. */
+.decision-graph .decision-flow-node {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  height: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: inset 0 1px var(--card-highlight);
+}
+
+.decision-graph .decision-flow-node[data-tone="accent"] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+
+.decision-flow-node-label {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--ink);
+}
+
+.decision-flow-node-caption {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--ink-2);
+}

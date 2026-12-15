@@ -1,0 +1,153 @@
+[
+  {
+    "route": "about",
+    "variants": 6,
+    "tabStops": [
+      8,
+      11
+    ],
+    "axeViolations": 0,
+    "manualContrastCases": 0,
+    "focusIssues": 0,
+    "consoleErrors": 0,
+    "maximumOverflow": 0.0
+  },
+  {
+    "route": "brief",
+    "variants": 6,
+    "tabStops": [
+      33,
+      34
+    ],
+    "axeViolations": 0,
+    "manualContrastCases": 0,
+    "focusIssues": 0,
+    "consoleErrors": 0,
+    "maximumOverflow": 0.0
+  },
+  {
+    "route": "evidence",
+    "variants": 6,
+    "tabStops": [
+      19,
+      20
+    ],
+    "axeViolations": 0,
+    "manualContrastCases": 4,
+    "focusIssues": 0,
+    "consoleErrors": 0,
+    "maximumOverflow": 0.0
+  },
+  {
+    "route": "gallery",
+    "variants": 6,
+    "tabStops": [
+      26
+    ],
+    "axeViolations": 0,
+    "manualContrastCases": 0,
+    "focusIssues": 0,
+    "consoleErrors": 0,
+    "maximumOverflow": 0.0
+  },
+  {
+    "route": "landing",
+    "variants": 6,
+    "tabStops": [
+      9,
+      12
+    ],
+    "axeViolations": 0,
+    "manualContrastCases": 0,
+    "focusIssues": 0,
+    "consoleErrors": 0,
+    "maximumOverflow": 0.0
+  },
+  {
+    "route": "not-found",
+    "variants": 6,
+    "tabStops": [
+      7
+    ],
+    "axeViolations": 0,
+    "manualContrastCases": 0,
+    "focusIssues": 0,
+    "consoleErrors": 0,
+    "maximumOverflow": 0.0
+  },
+  {
+    "route": "persona",
+    "variants": 6,
+    "tabStops": [
+      13,
+      14
+    ],
+    "axeViolations": 0,
+    "manualContrastCases": 0,
+    "focusIssues": 0,
+    "consoleErrors": 0,
+    "maximumOverflow": 0.0
+  },
+  {
+    "route": "run",
+    "variants": 6,
+    "tabStops": [
+      19,
+      20
+    ],
+    "axeViolations": 0,
+    "manualContrastCases": 0,
+    "focusIssues": 0,
+    "consoleErrors": 0,
+    "maximumOverflow": 0.0
+  },
+  {
+    "route": "studies",
+    "variants": 6,
+    "tabStops": [
+      17
+    ],
+    "axeViolations": 0,
+    "manualContrastCases": 0,
+    "focusIssues": 0,
+    "consoleErrors": 0,
+    "maximumOverflow": 0.0
+  },
+  {
+    "route": "study-edit",
+    "variants": 6,
+    "tabStops": [
+      31
+    ],
+    "axeViolations": 0,
+    "manualContrastCases": 4,
+    "focusIssues": 0,
+    "consoleErrors": 0,
+    "maximumOverflow": 0.0
+  },
+  {
+    "route": "study-new",
+    "variants": 6,
+    "tabStops": [
+      21
+    ],
+    "axeViolations": 0,
+    "manualContrastCases": 4,
+    "focusIssues": 0,
+    "consoleErrors": 0,
+    "maximumOverflow": 0.0
+  },
+  {
+    "route": "study-plan",
+    "variants": 6,
+    "tabStops": [
+      15,
+      17
+    ],
+    "axeViolations": 0,
+    "manualContrastCases": 0,
+    "focusIssues": 0,
+    "consoleErrors": 0,
+    "maximumOverflow": 0.0
+  }
+]
