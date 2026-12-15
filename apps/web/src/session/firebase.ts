@@ -1,5 +1,5 @@
 import { getApps, initializeApp } from 'firebase/app'
-import { getAuth, GoogleAuthProvider, onIdTokenChanged, signInWithPopup, signOut } from 'firebase/auth'
+import { getAuth, GoogleAuthProvider, onIdTokenChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signInWithPopup, signOut } from 'firebase/auth'
 import { AppError, isOffline } from '../api/errors'
 import { createTokenProvider } from './token'
 
@@ -31,6 +31,11 @@ export function createFirebaseSession(env: Record<string, unknown>) {
       return onIdTokenChanged(auth, user => listener(user?.uid ?? null))
     },
     signIn: () => identityAction(() => signInWithPopup(auth, new GoogleAuthProvider())),
+    signUpWithEmail: (email: string, password: string) =>
+      identityAction(() => createUserWithEmailAndPassword(auth, email.trim(), password)),
+    // Email/password test accounts for judges (created by the project owner in Firebase Authentication).
+    signInWithEmail: (email: string, password: string) =>
+      identityAction(() => signInWithEmailAndPassword(auth, email.trim(), password)),
     // Firebase can clear the local session while the browser is offline.
     signOut: async () => {
       try { await signOut(auth) }

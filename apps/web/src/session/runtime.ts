@@ -31,6 +31,8 @@ export function runIdFromPath(pathname: string): Run['id'] | undefined {
 
 export async function createRuntime() {
   const config = parseApiConfig(import.meta.env)
+  // Render's free tier sleeps when idle; wake it while the visitor reads the page so sign-in is not slow.
+  if (config.mode === 'live' && typeof fetch === 'function') void fetch(`${config.baseUrl}/healthz`, { mode: 'no-cors' }).catch(() => undefined)
   const firebase = config.mode === 'live' ? (await import('./firebase')).createFirebaseSession(import.meta.env) : undefined
   const readRole = (): Role => {
     if (config.mode !== 'mock') return 'visitor'
@@ -288,6 +290,8 @@ export async function createRuntime() {
     },
     identity: () => identity, setRole,
     signIn: firebase?.signIn ?? (async () => setRole('founder')),
+    signInWithEmail: firebase?.signInWithEmail,
+    signUpWithEmail: firebase?.signUpWithEmail,
     signOut: firebase?.signOut ?? (async () => setRole('visitor')),
   }
 }

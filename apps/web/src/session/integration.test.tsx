@@ -84,13 +84,13 @@ it('refreshes a rejected bearer once across concurrent requests and keeps mutati
       sent.push(sentHeader)
       return sentHeader.get('Authorization') === 'Bearer expired-token'
         ? Response.json({ error: { code: 'UNAUTHENTICATED', message: 'expired', request_id: 'expired', details: [], retry_after_s: null } }, { status: 401 })
-        : Response.json(output, { status: 202 })
+        : Response.json(output, { status: 201 })
     })
     const api = createHttpAdapter({ baseUrl: root, getToken, fetch: transport })
     const path = { id: output.id }
     const first = headers()
     const second = headers()
-    await Promise.all([api.runs.cancelRun({ path, headers: first }), api.runs.cancelRun({ path, headers: second })])
+    await Promise.all([api.runs.replayRun({ path, headers: first }), api.runs.replayRun({ path, headers: second })])
     expect(getIdToken.mock.calls.filter(([force]) => force)).toHaveLength(1)
     expect(sent.map(item => item.get('Idempotency-Key'))).toEqual([
       first['Idempotency-Key'], second['Idempotency-Key'], first['Idempotency-Key'], second['Idempotency-Key'],

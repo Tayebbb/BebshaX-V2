@@ -19,3 +19,15 @@ services:
         value: production
       - key: LOG_LEVEL
         value: INFO
+      # Auth + browser origin
+      - key: FIREBASE_PROJECT_ID
+        value: bebshax
+      - key: CORS_ORIGINS
+        value: https://bebshax.com,https://www.bebshax.com
+      # LIVE runs (real Gemini). LIVE is offered only when all three are set.
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: BEBSHAX_GEMINI_REASONING_MODEL
+        sync: false
+      - key: BEBSHAX_GEMINI_FAST_MODEL
+        sync: false

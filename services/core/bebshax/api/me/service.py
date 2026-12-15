@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from bebshax.api.auth.verifier import VerifiedIdentity
 from bebshax.data.models.studies import User, Workspace
 
+from .samples import sample_studies_enabled, seed_sample_studies
 from .schemas import MeResponse, UserOut, WorkspaceOut
 
 _MAX_NAME_LEN = 120
@@ -66,8 +67,11 @@ async def provision_or_refresh_me(
                 index_elements=[Workspace.owner_user_id],
                 index_where=text("kind = 'PERSONAL'"),
             )
+            .returning(Workspace.id)
         )
-        await session.execute(ws_stmt)
+        created = (await session.execute(ws_stmt)).scalar_one_or_none()
+        if created is not None and sample_studies_enabled():
+            await seed_sample_studies(session, created)
 
         ws_query = (
             select(Workspace.id, Workspace.name, Workspace.kind)

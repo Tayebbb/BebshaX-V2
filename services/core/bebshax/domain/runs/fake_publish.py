@@ -1,4 +1,4 @@
-"""Durable FAKE-mode PublishGate persisting labeled fixture Briefs and Claims."""
+"""Durable PublishGate persisting labeled Briefs and Claims (FAKE fixtures, or LIVE with the simulation disclaimer)."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -32,7 +32,11 @@ class PostgresFakePublishGate:
         study_id: str,
         run_id: str,
         insufficient_data_exc: type[Exception] = FakeInsufficientDataError,
+        disclaimer: str = FAKE_DISCLAIMER,
+        attribution: str = FAKE_ATTRIBUTION,
     ) -> None:
+        self._disclaimer = disclaimer
+        self._attribution = attribution
         self._workspace_id = workspace_id
         self._study_id = study_id
         self._run_id = run_id
@@ -82,8 +86,8 @@ class PostgresFakePublishGate:
             "validation_plan": draft["validation_plan"],
             "claim_counts": counts,
             "withheld_claims_count": len(withheld),
-            "disclaimer": FAKE_DISCLAIMER,
-            "attribution": FAKE_ATTRIBUTION,
+            "disclaimer": self._disclaimer,
+            "attribution": self._attribution[:1000],
             "published_at": datetime.now(timezone.utc),
         }
         return self._published_result

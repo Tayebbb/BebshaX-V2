@@ -1,0 +1,18 @@
+{
+  "slug": "bn_in_proxy",
+  "version": 2,
+  "mode": "LIVE",
+  "fixture": false,
+  "dataset": "nvidia/Nemotron-Personas-India",
+  "dataset_url": "https://huggingface.co/datasets/nvidia/Nemotron-Personas-India",
+  "dataset_revision": "adefeefcc0fc3f85726d20bed0e4ed8d66372a54",
+  "shard": "data/en_IN-00000-of-00011.parquet",
+  "license": "CC-BY-4.0",
+  "attribution": "nvidia/Nemotron-Personas-India by NVIDIA, licensed CC-BY-4.0.",
+  "modification_notice": "Filtered, sampled (seed 42) and shortened by BebshaX; income and personality fields removed. Personas are synthetic and do not describe real people.",
+  "region_label": "Bengali-speaking India (proxy for Bangladesh)",
+  "proxy_for": "Bangladesh",
+  "size": 3000,
+  "seed": 42,
+  "manifest_hash": "sha256:51b12f0dea87eed70e6a321404f570020d0475df1c2ca886d3bb605a03dc80a8"
+}

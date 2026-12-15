@@ -32,6 +32,7 @@ from bebshax.domain.sources.embedding_jobs import reconcile_source_embeddings
 from bebshax.domain.sources.expiry import expire_sources
 from bebshax.domain.sources.ingestion_reconcile import reconcile_failed_source_jobs
 from bebshax.jobs.handlers import default_handlers
+from bebshax.jobs.interview_reply import persona_reply
 from bebshax.jobs.migrate import (
     LATEST_MIGRATION_VERSION,
     apply_migrations,
@@ -139,6 +140,7 @@ def create_app() -> FastAPI:
         redoc_url=None,
         lifespan=lifespan,
     )
+    app.state.persona_responder = persona_reply
     app.add_middleware(
         CORSMiddleware,
         allow_origins=_cors_origins(),

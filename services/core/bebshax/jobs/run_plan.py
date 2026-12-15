@@ -77,8 +77,8 @@ async def run_plan_job(
             return {"run_id": run_id, "status": final}
 
         mode_name = str(run["mode"]).upper()
-        if mode_name != Mode.FAKE.value:
-            raise ValueError(f"Only FAKE mode is supported by the job worker right now (got {mode_name!r})")
+        if mode_name not in (Mode.FAKE.value, Mode.LIVE.value):
+            raise ValueError(f"Only FAKE and LIVE modes are supported by the job worker (got {mode_name!r})")
 
         ctx, store, deps = build_worker_runtime(
             session,
@@ -89,6 +89,7 @@ async def run_plan_job(
             fake_llm=fake_llm,
             durable=bool(dsn),
             lease_check=effective_lease_check,
+            sessions=session_factory,
         )
         initial_state = build_initial_state(run, mode_name=mode_name)
 

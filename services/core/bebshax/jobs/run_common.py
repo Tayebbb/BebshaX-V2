@@ -5,7 +5,7 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 from typing import Any, Awaitable, Callable
 
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from bebshax.agents.fake_llm import FakeLLM
 from bebshax.agents.ports import FakePublishGate, MemoryStore
@@ -13,6 +13,7 @@ from bebshax.agents.runtime import Deps
 from bebshax.domain.runs.progress import DurableRunStore
 from bebshax.domain.runs.store import PostgresRunStore
 from bebshax.jobs.queue import Job, JobQueue
+from bebshax.jobs.live_tools import build_live_gateway, build_live_tools
 from bebshax.jobs.run_artifacts import FakeRunArtifacts
 from bebshax.llm import Budget, Gateway, GatewayConfig, Mode, Route, RunContext, Tier
 from bebshax.tools.fakes import FakeTools
@@ -119,6 +120,7 @@ def build_worker_runtime(
     gate: Any = None,
     durable: bool = False,
     lease_check: LeaseCheck | None = None,
+    sessions: async_sessionmaker[AsyncSession] | None = None,
 ) -> tuple[RunContext, PostgresRunStore, Deps]:
     """Wire Budget, RunContext, PostgresRunStore, and Deps for run.plan / run.execute workers."""
     budget_cfg = run["budget"]
@@ -129,7 +131,12 @@ def build_worker_runtime(
         used_calls=int(usage_cfg.get("calls", 0)),
         used_tokens=int(usage_cfg.get("tokens_in", 0)) + int(usage_cfg.get("tokens_out", 0)),
     )
-    ctx = RunContext(run_id=run_id, mode=Mode.FAKE, budget=budget, degraded=bool(run.get("degraded")))
+    live = mode_name == Mode.LIVE.value
+    if live and sessions is None:
+        raise ValueError("LIVE runs need a session factory for evidence search")
+    ctx = RunContext(
+        run_id=run_id, mode=Mode.LIVE if live else Mode.FAKE, budget=budget, degraded=bool(run.get("degraded"))
+    )
     store_args = dict(
         workspace_id=workspace_id,
         run_id=run_id,
@@ -150,10 +157,16 @@ def build_worker_runtime(
     pack = snapshot.get("pack") or {}
     slug = pack.get("slug") or snapshot["persona_pack"]
     version = pack.get("version", "fake")
-    tools = FakeTools(data, pack_id=f"{slug}@{version}")
-    if slug == "usa":
-        tools.region_label = "United States (synthetic fixture)"
-        tools.first_language = "English"
+    if live:
+        registry = build_live_tools(sessions, data, slug=slug, ctx=ctx)  # type: ignore[arg-type]
+        gateway = build_live_gateway()
+    else:
+        tools = FakeTools(data, pack_id=f"{slug}@{version}")
+        if slug == "usa":
+            tools.region_label = "United States (synthetic fixture)"
+            tools.first_language = "English"
+        registry = tools.registry()
+        gateway = build_fake_gateway(fake_llm)
 
     async def _forward_gateway_event(type_: str, event_payload: dict[str, Any]) -> None:
         await store.emit(run_id, type_, None, event_payload, f"{type_}:{sorted(event_payload.items())}")
@@ -162,9 +175,9 @@ def build_worker_runtime(
     deps = Deps(
         run_id=run_id,
         workspace_id=workspace_id,
-        gateway=build_fake_gateway(fake_llm),
+        gateway=gateway,
         llm_ctx=ctx,
-        tools=tools.registry(),
+        tools=registry,
         store=store,  # type: ignore[arg-type]
         data=data,
         gate=gate if gate is not None else FakePublishGate(),

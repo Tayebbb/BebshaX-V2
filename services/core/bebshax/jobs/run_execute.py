@@ -11,7 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from bebshax.agents.fake_llm import FakeLLM
 from bebshax.agents.ports import InsufficientData
 from bebshax.agents.runner import ResearchRunner
-from bebshax.data.models.runs import Run
+from bebshax.data.models.runs import PersonaPack, Run
+from bebshax.jobs.live_tools import LIVE_DISCLAIMER, pack_attribution
 from bebshax.domain.runs.fake_publish import PostgresFakePublishGate
 from bebshax.domain.runs.cancellation import cancel_run_in_worker
 from bebshax.jobs.queue import Job
@@ -79,14 +80,15 @@ async def run_execute_job(
             return {"run_id": run_id, "status": final}
 
         mode_name = str(run["mode"]).upper()
-        if mode_name != Mode.FAKE.value:
-            raise ValueError(f"Only FAKE mode is supported by the job worker right now (got {mode_name!r})")
+        if mode_name not in (Mode.FAKE.value, Mode.LIVE.value):
+            raise ValueError(f"Only FAKE and LIVE modes are supported by the job worker (got {mode_name!r})")
 
         gate = PostgresFakePublishGate(
             workspace_id=workspace_id,
             study_id=run["study_id"],
             run_id=run_id,
             insufficient_data_exc=InsufficientData,
+            **(await _live_disclosure(session, run) if mode_name == Mode.LIVE.value else {}),
         )
         ctx, store, deps = build_worker_runtime(
             session,
@@ -98,6 +100,7 @@ async def run_execute_job(
             durable=bool(dsn),
             lease_check=effective_lease_check,
             gate=gate,
+            sessions=session_factory,
         )
 
         plan_edited = bool(payload.get("plan_edited", False))
@@ -149,3 +152,10 @@ async def run_execute_job(
                 await gate.flush(session)
 
     return {"run_id": run_id, "status": final_status}
+
+
+async def _live_disclosure(session: AsyncSession, run: dict[str, Any]) -> dict[str, str]:
+    """LIVE briefs carry the simulation disclaimer and the persona dataset's CC-BY attribution."""
+    async with session.begin():
+        manifest = await session.scalar(select(PersonaPack.manifest).where(PersonaPack.id == run["pack_id"]))
+    return {"disclaimer": LIVE_DISCLAIMER, "attribution": pack_attribution(manifest)}

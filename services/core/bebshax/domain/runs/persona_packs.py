@@ -18,8 +18,17 @@ def is_fake_mode_allowed() -> bool:
     return env in FAKE_ENVS
 
 
+def is_live_mode_configured() -> bool:
+    """LIVE needs a Gemini key and reasoning and fast routes (BEBSHAX_GEMINI_{REASONING,FAST}_MODEL)."""
+    if not os.environ.get("GEMINI_API_KEY", "").strip():
+        return False
+    return all(os.environ.get(f"BEBSHAX_GEMINI_{tier}_MODEL", "").strip() for tier in ("REASONING", "FAST"))
+
+
 def is_mode_available(mode: str) -> bool:
     """Check whether the requested execution mode is available in this runtime."""
+    if mode == "LIVE":
+        return is_live_mode_configured()
     return mode == "FAKE" and is_fake_mode_allowed()
 
 
@@ -29,7 +38,19 @@ async def resolve_persona_pack(
     slug: str,
     mode: str,
 ) -> dict[str, Any] | None:
-    """Resolve the active PersonaPack row for `slug` and execution `mode`."""
+    """Resolve the PersonaPack row for `slug` and execution `mode`.
+
+    LIVE uses the newest pack built from the real dataset (manifest mode LIVE); FAKE uses the active fixture.
+    """
+    if mode == "LIVE":
+        live = (
+            select(PersonaPack.__table__)
+            .where(PersonaPack.slug == slug, PersonaPack.manifest["mode"].astext == "LIVE")
+            .order_by(PersonaPack.version.desc())
+            .limit(1)
+        )
+        row = (await session.execute(live)).mappings().one_or_none()
+        return dict(row) if row is not None else None
     stmt = select(PersonaPack.__table__).where(
         PersonaPack.slug == slug,
         PersonaPack.active.is_(True),
