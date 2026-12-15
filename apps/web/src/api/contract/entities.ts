@@ -43,17 +43,22 @@ export const WorkspaceKindSchema = z.enum(['PERSONAL', 'DEMO'])
 // wrapper do not pull in every entity schema.
 import { displayEnum } from './display-enum.ts'
 export { displayEnum }
-export const UserSchema = z.object({ id: resourceId('usr'), firebase_uid: z.string(), email: z.email(), created_at: TimestampSchema })
+export const UserSchema = z.object({ id: resourceId('usr'), firebase_uid: z.string(), email: z.email(), created_at: TimestampSchema.optional() })
 export const WorkspaceSchema = z.object({
   id: resourceId('ws'), owner_user_id: resourceId('usr').nullable(), kind: WorkspaceKindSchema,
-  name: z.string(), created_at: TimestampSchema,
+  name: z.string(), created_at: TimestampSchema.optional(),
 })
 export const MeSchema = z.object({ user: UserSchema, workspaces: z.array(WorkspaceSchema) })
 
-export const MarketSchema = z.object({
-  region: z.string().max(80).min(1), age_min: z.int().min(18).max(95), age_max: z.int().min(18).max(95),
+const marketRecord = z.object({
+  region: z.string().max(80), age_min: z.int().min(18).max(95), age_max: z.int().min(18).max(95),
   occupation_keywords: z.array(z.string().min(1).max(60)).max(10),
-}).refine(market => market.age_min <= market.age_max, { path: ['age_max'], message: 'Must be at least age_min' })
+})
+const ageOrder = { path: ['age_max'], message: 'Must be at least age_min' }
+export const MarketSchema = marketRecord.extend({ region: z.string().max(80).min(1) })
+  .refine(market => market.age_min <= market.age_max, ageOrder)
+// A stored Study may have no region. The form still asks for one before saving.
+const StoredMarketSchema = marketRecord.refine(market => market.age_min <= market.age_max, ageOrder)
 export const ScenarioInputSchema = z.object({ label: z.string().min(1), description: z.string(), id: resourceId('scn').optional() })
 export const ScenarioSchema = ScenarioInputSchema.required().extend({
   study_id: resourceId('std'), position: z.int().min(1).max(3), created_at: TimestampSchema,
@@ -71,6 +76,7 @@ export const StudyPatchSchema = StudyCreateSchema.extend({
 }).partial()
 export const StudySchema = StudyCreateSchema.extend({
   id: resourceId('std'), workspace_id: resourceId('ws'), version: VersionSchema,
+  market: StoredMarketSchema,
   lang: LanguageSchema, persona_pack_id: z.string(), scenarios: z.array(ScenarioSchema).min(1).max(3),
   created_at: TimestampSchema, updated_at: TimestampSchema,
 })
@@ -79,6 +85,7 @@ export const RunSummarySchema = z.object({
   degraded: z.boolean(), created_at: TimestampSchema,
 })
 export const StudySummarySchema = StudySchema.omit({ context: true, scenarios: true, market: true }).extend({
+  decision_question: z.string().optional(),
   latest_run: RunSummarySchema.nullable(),
 })
 
@@ -102,11 +109,11 @@ export const SourceCreateSchema = z.discriminatedUnion('kind', [SourceUrlSchema,
 
 // ASSUMPTION(A-007, planning/06 §2, §4)
 export const BudgetSchema = z.object({
-  max_calls: z.int().positive(), max_tokens: z.int().positive(), max_wall_s: z.int().positive(),
+  max_calls: z.int().positive(), max_tokens: z.int().positive(), max_wall_s: z.int().positive().optional(),
 })
 export const BudgetOverrideSchema = BudgetSchema.partial()
 export const UsageSchema = z.object({
-  used_calls: z.int().nonnegative(), used_tokens: z.int().nonnegative(), wall_s: z.number().nonnegative(),
+  used_calls: z.int().nonnegative(), used_tokens: z.int().nonnegative(), wall_s: z.number().nonnegative().optional(),
 })
 export const RunCreateSchema = z.object({
   mode: z.literal('LIVE').optional(), seed: z.int().optional(), budget: BudgetOverrideSchema.optional(),

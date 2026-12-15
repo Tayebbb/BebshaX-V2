@@ -140,6 +140,7 @@ function WorkspaceStudies({ workspace, writable }: { workspace: Workspace; writa
 
 function TodayEmpty({ writable, workspaceId }: { writable: boolean; workspaceId: Workspace['id'] }) {
   const { t } = useI18n()
+  const { mode } = useSession()
   const [wizardOpen, setWizardOpen] = useState(false)
   return <div className="study-card space-y-5 p-6 sm:p-8">
     <div className="space-y-2">
@@ -150,9 +151,9 @@ function TodayEmpty({ writable, workspaceId }: { writable: boolean; workspaceId:
       {writable && <Button variant="primary" className="gap-2" onClick={() => setWizardOpen(true)}>
         {t('today.empty.title')}<ChevronRight size={16} strokeWidth={1.5} aria-hidden="true" />
       </Button>}
-      <SampleDecisionLink className={studyLink}>{t('today.sample.label')}</SampleDecisionLink>
+      {mode === 'mock' && <SampleDecisionLink className={studyLink}>{t('today.sample.label')}</SampleDecisionLink>}
     </div>
-    <p className="text-12 text-ink-2">{t('today.sample.help')}</p>
+    {mode === 'mock' && <p className="text-12 text-ink-2">{t('today.sample.help')}</p>}
     {writable && <NewDecisionWizard open={wizardOpen} onOpenChange={setWizardOpen} workspaceId={workspaceId} />}
   </div>
 }

@@ -227,7 +227,7 @@ function Budget({ record, plan }: { record: Run; plan: ResearchPlan }) {
   const rows = [
     ['study.planCalls', plan.estimate.calls, record.budget.max_calls],
     ['study.planTokens', plan.estimate.tokens, record.budget.max_tokens],
-    ['study.planTime', record.budget.max_wall_s, undefined],
+    ...(record.budget.max_wall_s != null ? [['study.planTime', record.budget.max_wall_s, undefined] as const] : []),
   ] as const
   return <dl className="divide-y divide-border border-y border-border">
     {rows.map(([label, used, cap]) => <div key={label} className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 py-2">

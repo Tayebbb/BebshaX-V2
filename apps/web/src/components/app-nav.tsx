@@ -9,6 +9,10 @@ import { Button } from './ui'
 // surfaces open the same brief.
 const SAMPLE_BRIEF_PATH = '/runs/run_DemoEN/brief'
 
+// That brief is mock data. The live service has no such Run, so live visitors
+// open their own decisions, where a new account's sample Studies are listed.
+const LIVE_SAMPLE_PATH = '/decisions'
+
 /**
  * SIMPLICITY RULE 2: the app navigation is exactly three destinations — Today,
  * Decisions and How it works — plus a "New decision" action. The mobile bar
@@ -120,6 +124,7 @@ export function SampleBriefLink({ children, className, onClick }: {
 }) {
   const session = useSession()
   const navigate = useNavigate()
+  const path = session.mode === 'mock' ? SAMPLE_BRIEF_PATH : LIVE_SAMPLE_PATH
   const open = async (event: MouseEvent<HTMLAnchorElement>) => {
     onClick?.()
     if (session.status === 'signed-out') {
@@ -127,10 +132,10 @@ export function SampleBriefLink({ children, className, onClick }: {
       // happens first and the navigation follows it.
       event.preventDefault()
       await session.signIn()
-      navigate(SAMPLE_BRIEF_PATH)
+      navigate(path)
     }
   }
-  return <Link to={SAMPLE_BRIEF_PATH} className={className} onClick={open}>{children}</Link>
+  return <Link to={path} className={className} onClick={open}>{children}</Link>
 }
 
 export function AppNewDecisionButton({ onClick }: { onClick?: () => void }) {

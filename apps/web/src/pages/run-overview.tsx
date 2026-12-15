@@ -152,7 +152,8 @@ function RunMetrics({ run, panel }: { run: Run; panel?: { completed: number; tot
     {([
       ['research.calls', run.usage.used_calls, run.budget.max_calls],
       ['research.tokens', run.usage.used_tokens, run.budget.max_tokens],
-      ['research.seconds', run.usage.wall_s, run.budget.max_wall_s],
+      ...(run.usage.wall_s != null && run.budget.max_wall_s != null
+        ? [['research.seconds', run.usage.wall_s, run.budget.max_wall_s] as const] : []),
       ...(panel && panel.total > 0 ? [['research.panelProgress', panel.completed, panel.total] as const] : []),
     ] as const).map(([label, value, max]) => <div key={label} className="space-y-1">
       <div className="flex flex-wrap justify-between gap-1 text-12"><span className="text-ink-2">{t(label)}</span>

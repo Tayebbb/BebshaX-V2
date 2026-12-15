@@ -141,10 +141,10 @@ export function runMocks(store: MockStore): RunsApi & PlansApi {
 
   function execution(run: Run, study: Study, seed = false) {
     const time = () => seed ? createdAt : now()
-    const started = Date.now() - run.usage.wall_s * 1000
+    const started = Date.now() - (run.usage.wall_s ?? 0) * 1000
     const defer = (action: () => void) => seed ? action() : later(run, () => {
       run.usage.wall_s = (Date.now() - started) / 1000
-      if (run.usage.wall_s >= run.budget.max_wall_s) {
+      if (run.usage.wall_s >= (run.budget.max_wall_s ?? Infinity)) {
         failure(run, 'BUDGET_EXCEEDED', { code: 'BUDGET_EXCEEDED', message: copy[study.lang].failure }, time())
       } else action()
     })

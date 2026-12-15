@@ -1,0 +1,386 @@
+{
+ "me": {
+  "user": {
+   "id": "usr_Wire1",
+   "email": "founder@example.test",
+   "display_name": "Founder"
+  },
+  "workspaces": [
+   {
+    "id": "ws_Wire1",
+    "name": "W",
+    "kind": "PERSONAL",
+    "read_only": false
+   },
+   {
+    "id": "ws_Demo",
+    "name": "Demo",
+    "kind": "DEMO",
+    "read_only": true
+   }
+  ]
+ },
+ "study": {
+  "id": "std_Wire1",
+  "workspace_id": "ws_Wire1",
+  "title": "Sample: Micro-savings feature for Dhaka gig workers",
+  "decision_question": "Should we launch a daily auto-save feature for ride-share and delivery workers in Dhaka, and how should we price it?",
+  "context": null,
+  "lang": "en",
+  "persona_pack": "bn_in_proxy",
+  "market": {
+   "age_min": 20,
+   "age_max": 45
+  },
+  "scenarios": [
+   {
+    "id": "scn_Wire1",
+    "position": 1,
+    "label": "Free, 1% bonus",
+    "description": "Auto-save 20 taka per day, free, with a 1% yearly bonus."
+   },
+   {
+    "id": "scn_Wire2",
+    "position": 2,
+    "label": "BDT 30 per month",
+    "description": "Same feature for a 30 taka monthly fee, 3% yearly bonus."
+   },
+   {
+    "id": "scn_Wire3",
+    "position": 3,
+    "label": "Employer match",
+    "description": "Free, and partner fleets match 10% of what drivers save."
+   }
+  ],
+  "version": 1,
+  "has_runs": true,
+  "active_run_id": "run_Wire1",
+  "created_at": "2026-12-15T12:00:00Z",
+  "updated_at": "2026-12-15T12:00:00Z"
+ },
+ "summary": {
+  "id": "std_Wire1",
+  "workspace_id": "ws_Wire1",
+  "title": "Sample: Micro-savings feature for Dhaka gig workers",
+  "lang": "en",
+  "persona_pack": "bn_in_proxy",
+  "scenario_count": 3,
+  "latest_run_status": "AWAITING_APPROVAL",
+  "version": 1,
+  "created_at": "2026-12-15T12:00:00Z",
+  "updated_at": "2026-12-15T12:00:00Z"
+ },
+ "run": {
+  "id": "run_Wire1",
+  "study_id": "std_Wire1",
+  "workspace_id": "ws_Wire1",
+  "mode": "LIVE",
+  "status": "AWAITING_APPROVAL",
+  "seed": 42,
+  "plan_version": 1,
+  "usage": {
+   "calls": 2,
+   "tokens_in": 900,
+   "tokens_out": 100,
+   "est_cost_usd": 0.0
+  },
+  "degraded": false,
+  "failure": null,
+  "cancel_requested": false,
+  "replayed_from_run_id": null,
+  "last_seq": 4,
+  "version": 3,
+  "created_at": "2026-12-15T12:00:00Z",
+  "updated_at": "2026-12-15T12:00:00Z",
+  "plan": {
+   "hypotheses": [
+    {
+     "id": "h1",
+     "text": "ঢাকার অফিসকর্মীরা মাসিক সাবস্ক্রিপশনের চেয়ে প্রতি-খাবার পেমেন্ট বেশি পছন্দ করবেন।"
+    },
+    {
+     "id": "h2",
+     "text": "খাবারের পরিচ্ছন্নতা নিয়ে আস্থা দামের চেয়ে বড় বাধা।"
+    },
+    {
+     "id": "h3",
+     "text": "আগাম মাসিক পেমেন্ট নিয়ে উদ্বেগ সাবস্ক্রিপশন গ্রহণ কমায়।"
+    }
+   ],
+   "panel_spec": {
+    "size": 24,
+    "min_personas": 12,
+    "facets": {
+     "region": "bn_in_proxy",
+     "age_min": 22,
+     "age_max": 45,
+     "occupation_keywords": [
+      "office",
+      "clerk",
+      "engineer",
+      "teacher",
+      "sales"
+     ]
+    },
+    "query_text": "শহুরে অফিসকর্মী যারা দুপুরে বাইরে খাবার কেনেন"
+   },
+   "questions": [
+    {
+     "id": "q1",
+     "hypothesis_id": "h1",
+     "kind": "LIKERT5",
+     "text": "এই অফারটি পেলে আপনি কতটা আগ্রহী হবেন? (১ = একদম না, ৫ = খুব আগ্রহী)",
+     "paraphrase": "এই অফার নিয়ে আপনার আগ্রহ ১ থেকে ৫ এর মধ্যে কত?"
+    },
+    {
+     "id": "q2",
+     "hypothesis_id": "h3",
+     "kind": "CHOICE",
+     "text": "আপনি কোন পেমেন্ট পদ্ধতি বেছে নেবেন?",
+     "options": [
+      "মাসিক সাবস্ক্রিপশন",
+      "প্রতি-খাবার পেমেন্ট",
+      "কোনোটাই না"
+     ],
+     "paraphrase": "পেমেন্টের কোন উপায়টি আপনার জন্য সবচেয়ে সুবিধাজনক?"
+    },
+    {
+     "id": "q3",
+     "hypothesis_id": "h2",
+     "kind": "LIKERT5",
+     "text": "খাবারের পরিচ্ছন্নতা নিয়ে আপনি কতটা চিন্তিত? (১ = একদম না, ৫ = খুব চিন্তিত)",
+     "paraphrase": "এই সেবার খাবার কতটা পরিষ্কার হবে তা নিয়ে আপনার উদ্বেগ কতটা?"
+    },
+    {
+     "id": "q4",
+     "hypothesis_id": "h2",
+     "kind": "OPEN",
+     "text": "এই সেবা ব্যবহার করতে আপনার সবচেয়ে বড় দ্বিধা কী?",
+     "paraphrase": "কোন কারণে আপনি এই সেবা নিতে ইতস্তত করবেন?"
+    }
+   ],
+   "evidence_queries": [
+    "ঢাকায় অফিস লাঞ্চ ডেলিভারির দাম",
+    "meal subscription churn emerging markets",
+    "tiffin service hygiene concerns Dhaka",
+    "Bangladesh digital payment adoption mobile financial services",
+    "office worker lunch spending Dhaka survey"
+   ],
+   "probes": [
+    {
+     "id": "p1",
+     "hypothesis_id": "h3",
+     "text": "আগাম টাকা দিতে আপনার আপত্তি কেন, একটু বুঝিয়ে বলবেন?"
+    }
+   ],
+   "sensitivity": {
+    "enabled": true,
+    "variants": [
+     "PARAPHRASE",
+     "REORDER"
+    ]
+   },
+   "estimate": {
+    "calls": 156,
+    "tokens": 412000
+   }
+  },
+  "budget": {
+   "max_usd": 5.0,
+   "max_calls": 220,
+   "max_tokens": 600000
+  },
+  "node_states": {
+   "guard": "PENDING",
+   "planner": "PENDING",
+   "await_approval": "PENDING",
+   "evidence_analyst": "PENDING",
+   "select_panel": "PENDING",
+   "panel_fanout": "PENDING",
+   "stats": "PENDING",
+   "robustness": "PENDING",
+   "interviews": "PENDING",
+   "critic": "PENDING",
+   "replan": "PENDING",
+   "synthesizer": "PENDING",
+   "publish_gate": "PENDING"
+  }
+ },
+ "runSummary": {
+  "id": "run_Wire1",
+  "study_id": "std_Wire1",
+  "workspace_id": "ws_Wire1",
+  "mode": "LIVE",
+  "status": "AWAITING_APPROVAL",
+  "seed": 42,
+  "plan_version": 1,
+  "usage": {
+   "calls": 2,
+   "tokens_in": 900,
+   "tokens_out": 100,
+   "est_cost_usd": 0.0
+  },
+  "degraded": false,
+  "failure": null,
+  "cancel_requested": false,
+  "replayed_from_run_id": null,
+  "last_seq": 4,
+  "version": 3,
+  "created_at": "2026-12-15T12:00:00Z",
+  "updated_at": "2026-12-15T12:00:00Z"
+ },
+ "failedRun": {
+  "id": "run_Wire1",
+  "study_id": "std_Wire1",
+  "workspace_id": "ws_Wire1",
+  "mode": "LIVE",
+  "status": "FAILED_PROVIDER",
+  "seed": 42,
+  "plan_version": 1,
+  "usage": {
+   "calls": 2,
+   "tokens_in": 900,
+   "tokens_out": 100,
+   "est_cost_usd": 0.0
+  },
+  "degraded": false,
+  "failure": {
+   "code": "PROVIDER_UNAVAILABLE",
+   "message": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "node": null
+  },
+  "cancel_requested": false,
+  "replayed_from_run_id": null,
+  "last_seq": 4,
+  "version": 3,
+  "created_at": "2026-12-15T12:00:00Z",
+  "updated_at": "2026-12-15T12:00:00Z",
+  "plan": {
+   "hypotheses": [
+    {
+     "id": "h1",
+     "text": "ঢাকার অফিসকর্মীরা মাসিক সাবস্ক্রিপশনের চেয়ে প্রতি-খাবার পেমেন্ট বেশি পছন্দ করবেন।"
+    },
+    {
+     "id": "h2",
+     "text": "খাবারের পরিচ্ছন্নতা নিয়ে আস্থা দামের চেয়ে বড় বাধা।"
+    },
+    {
+     "id": "h3",
+     "text": "আগাম মাসিক পেমেন্ট নিয়ে উদ্বেগ সাবস্ক্রিপশন গ্রহণ কমায়।"
+    }
+   ],
+   "panel_spec": {
+    "size": 24,
+    "min_personas": 12,
+    "facets": {
+     "region": "bn_in_proxy",
+     "age_min": 22,
+     "age_max": 45,
+     "occupation_keywords": [
+      "office",
+      "clerk",
+      "engineer",
+      "teacher",
+      "sales"
+     ]
+    },
+    "query_text": "শহুরে অফিসকর্মী যারা দুপুরে বাইরে খাবার কেনেন"
+   },
+   "questions": [
+    {
+     "id": "q1",
+     "hypothesis_id": "h1",
+     "kind": "LIKERT5",
+     "text": "এই অফারটি পেলে আপনি কতটা আগ্রহী হবেন? (১ = একদম না, ৫ = খুব আগ্রহী)",
+     "paraphrase": "এই অফার নিয়ে আপনার আগ্রহ ১ থেকে ৫ এর মধ্যে কত?"
+    },
+    {
+     "id": "q2",
+     "hypothesis_id": "h3",
+     "kind": "CHOICE",
+     "text": "আপনি কোন পেমেন্ট পদ্ধতি বেছে নেবেন?",
+     "options": [
+      "মাসিক সাবস্ক্রিপশন",
+      "প্রতি-খাবার পেমেন্ট",
+      "কোনোটাই না"
+     ],
+     "paraphrase": "পেমেন্টের কোন উপায়টি আপনার জন্য সবচেয়ে সুবিধাজনক?"
+    },
+    {
+     "id": "q3",
+     "hypothesis_id": "h2",
+     "kind": "LIKERT5",
+     "text": "খাবারের পরিচ্ছন্নতা নিয়ে আপনি কতটা চিন্তিত? (১ = একদম না, ৫ = খুব চিন্তিত)",
+     "paraphrase": "এই সেবার খাবার কতটা পরিষ্কার হবে তা নিয়ে আপনার উদ্বেগ কতটা?"
+    },
+    {
+     "id": "q4",
+     "hypothesis_id": "h2",
+     "kind": "OPEN",
+     "text": "এই সেবা ব্যবহার করতে আপনার সবচেয়ে বড় দ্বিধা কী?",
+     "paraphrase": "কোন কারণে আপনি এই সেবা নিতে ইতস্তত করবেন?"
+    }
+   ],
+   "evidence_queries": [
+    "ঢাকায় অফিস লাঞ্চ ডেলিভারির দাম",
+    "meal subscription churn emerging markets",
+    "tiffin service hygiene concerns Dhaka",
+    "Bangladesh digital payment adoption mobile financial services",
+    "office worker lunch spending Dhaka survey"
+   ],
+   "probes": [
+    {
+     "id": "p1",
+     "hypothesis_id": "h3",
+     "text": "আগাম টাকা দিতে আপনার আপত্তি কেন, একটু বুঝিয়ে বলবেন?"
+    }
+   ],
+   "sensitivity": {
+    "enabled": true,
+    "variants": [
+     "PARAPHRASE",
+     "REORDER"
+    ]
+   },
+   "estimate": {
+    "calls": 156,
+    "tokens": 412000
+   }
+  },
+  "budget": {
+   "max_usd": 5.0,
+   "max_calls": 220,
+   "max_tokens": 600000
+  },
+  "node_states": {
+   "guard": "PENDING",
+   "planner": "PENDING",
+   "await_approval": "PENDING",
+   "evidence_analyst": "PENDING",
+   "select_panel": "PENDING",
+   "panel_fanout": "PENDING",
+   "stats": "PENDING",
+   "robustness": "PENDING",
+   "interviews": "PENDING",
+   "critic": "PENDING",
+   "replan": "PENDING",
+   "synthesizer": "PENDING",
+   "publish_gate": "PENDING"
+  }
+ },
+ "source": {
+  "id": "src_Wire1",
+  "study_id": "std_Wire1",
+  "workspace_id": "ws_Wire1",
+  "kind": "FILE",
+  "uri": null,
+  "title": "notes.txt",
+  "content_hash": null,
+  "status": "FAILED",
+  "bytes": 12,
+  "error_message": "Could not read the file.",
+  "fetched_at": null,
+  "created_at": "2026-12-15T12:00:00Z"
+ }
+}
