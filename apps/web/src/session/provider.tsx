@@ -23,7 +23,7 @@ function Account({ runtime, identity, children }: { runtime: AppRuntime; identit
     me, workspace, error,
     canWrite: (id = workspace?.id) => canWriteWorkspace(me, id),
     selectWorkspace: (id) => { if (me?.workspaces.some(item => item.id === id)) setWorkspace(id) },
-    signIn: runtime.signIn, signInWithEmail: runtime.signInWithEmail, signOut: runtime.signOut, retry: () => { void query.refetch() },
+    signIn: runtime.signIn, signInWithEmail: runtime.signInWithEmail, signUpWithEmail: runtime.signUpWithEmail, signOut: runtime.signOut, retry: () => { void query.refetch() },
   }
   return <SessionContext.Provider value={session}>
     <RoleContext.Provider value={{ role: roleFromSession(me), setRole: runtime.setRole }}>{children}</RoleContext.Provider>

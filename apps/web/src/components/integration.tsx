@@ -42,7 +42,8 @@ export function AccountControl({ leaveSignInToGuard = false }: { leaveSignInToGu
   </div>
 }
 
-function EmailSignIn({ signIn }: { signIn: (email: string, password: string) => Promise<void> }) {
+function EmailSignIn({ signIn, signUp }: { signIn: (email: string, password: string) => Promise<void>; signUp?: (email: string, password: string) => Promise<void> }) {
+  const [creating, setCreating] = useState(false)
   const { t } = useI18n()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -52,7 +53,7 @@ function EmailSignIn({ signIn }: { signIn: (email: string, password: string) => 
     event.preventDefault()
     setPending(true)
     setError(undefined)
-    try { await signIn(email, password) }
+    try { await (creating && signUp ? signUp : signIn)(email, password) }
     catch (reason) { setError(reason) }
     finally { setPending(false) }
   }
@@ -63,9 +64,10 @@ function EmailSignIn({ signIn }: { signIn: (email: string, password: string) => 
       <input type="email" required autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} className={field} />
     </label>
     <label className="block text-12">{t('auth.password')}
-      <input type="password" required autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} className={field} />
+      <input type="password" required minLength={creating ? 6 : undefined} autoComplete={creating ? 'new-password' : 'current-password'} placeholder={creating ? t('auth.passwordHint') : undefined} value={password} onChange={e => setPassword(e.target.value)} className={field} />
     </label>
-    <Button type="submit" variant="secondary" disabled={pending}>{t('action.signInEmail')}</Button>
+    <Button type="submit" variant="secondary" disabled={pending}>{t(creating ? 'action.signUpEmail' : 'action.signInEmail')}</Button>
+    {signUp && <button type="button" className="block text-12 font-semibold underline" onClick={() => { setCreating(!creating); setError(undefined) }}>{t(creating ? 'auth.toSignIn' : 'auth.toSignUp')}</button>}
     {error != null && <RequestFailure error={error} />}
   </form>
 }
@@ -81,7 +83,7 @@ export function RequireSession({ children, loading }: { children: ReactNode; loa
     {session.status === 'ready' && <p>{t('auth.none')}</p>}
     {session.error && <RequestFailure error={session.error} retry={session.retry} />}
     {(session.status === 'signed-out' || session.error?.code === 'UNAUTHENTICATED') && <AccountControl />}
-    {(session.status === 'signed-out' || session.error?.code === 'UNAUTHENTICATED') && session.signInWithEmail && <EmailSignIn signIn={session.signInWithEmail} />}
+    {(session.status === 'signed-out' || session.error?.code === 'UNAUTHENTICATED') && session.signInWithEmail && <EmailSignIn signIn={session.signInWithEmail} signUp={session.signUpWithEmail} />}
   </section>
 }
 
