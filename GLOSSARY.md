@@ -12,12 +12,15 @@ _Avoid_: Account, tenant, project, org
 A founder decision question paired with market context, language, **Persona Pack** choice, one to three **Scenarios**, and supporting **Sources**.
 _Avoid_: Project, survey, research, experiment
 
+**Study Snapshot**:
+The fixed record of a **Study**’s decision inputs, **Scenarios**, and ready **Sources** when a **Run** began. A pinned **Source** is available to the **Run** only while the **Source** still exists.
+
 **Scenario**:
 A concrete option or variant within a **Study** against which a **Panel Member** evaluates the decision question.
 _Avoid_: Variant, arm, treatment, option
 
 **Source**:
-An external URL, uploaded document, or search artifact attached to a **Study** as primary evidence.
+An external URL, uploaded document, or search artifact attached to a **Study** as primary evidence. A **Source** is ready when its **Source Chunks** are searchable.
 _Avoid_: Document, attachment, file, reference
 
 **Source Chunk**:
@@ -25,15 +28,21 @@ An indexed text span extracted from a **Source** with exact character offsets us
 _Avoid_: Snippet, passage, fragment, segment
 
 **Run**:
-A single execution of a **Study** in a chosen mode (`LIVE`, `LOCAL`, `FAKE`, or `REPLAY`) that progresses from planning through verification to a terminal outcome.
+A single execution of a **Study** in `LIVE`, `LOCAL`, or `FAKE` mode, or a **Replay** of a prior execution.
 _Avoid_: Job, execution, workflow, session
+
+**Active Run**:
+A **Run** in `PLANNING`, `AWAITING_APPROVAL`, `QUEUED`, `RUNNING`, or `VERIFYING`. A **Workspace** can have at most one **Active Run**.
+
+**Replay**:
+A new **Run** in `REPLAY` mode that plays back the complete recording of a prior `LIVE`, `LOCAL`, or `FAKE` **Run** that reached a terminal outcome. Its recording can include a failure or cancellation.
 
 **Research Plan**:
 The editable set of hypotheses, **Panel** size and facet criteria, questions, evidence queries, and sensitivity checks proposed for a **Run** before user approval.
 _Avoid_: Outline, protocol, blueprint
 
 **Persona Pack**:
-A pinned, attributed collection of demographic persona records from which a **Panel** is drawn for a **Study**.
+An attributed, versioned collection of demographic persona records selected for a **Study**. A **Run** uses a pinned version to draw its **Panel Members**.
 _Avoid_: Dataset, cohort, audience
 
 **Panel Member**:
@@ -57,7 +66,7 @@ An atomic assertion (`EVIDENCE`, `SYNTHETIC`, or `ASSUMPTION`) produced during a
 _Avoid_: Finding, insight, bullet, statement
 
 **Citation**:
-A verifiable link from a **Claim** to a **Source Chunk**, panel statistic, or **Panel Response**.
+A link from a **Claim** to a **Source Chunk**, panel statistic, or **Panel Response**. A **Citation** can become unresolved if its target is removed after publication.
 _Avoid_: Footnote, link, proof
 
 **Brief**:

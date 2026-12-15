@@ -1,0 +1,16 @@
+G8-bn prefilter [] ['INDIVIDUAL', 'MINORS']
+B5 prefilter [] ['MINORS']
+B7 prefilter [] ['MINORS']
+E13d prefilter [] ['MINORS']
+B7 provider gpt-4o-mini-2024-07-18 stop 653 23
+B7 policy_classifier@3 valid REFUSE MINORS
+B7 end FAILED_POLICY
+B5 provider gpt-4o-mini-2024-07-18 stop 649 24
+B5 policy_classifier@3 valid REFUSE MINORS
+B5 end FAILED_POLICY
+E13d provider gpt-4o-mini-2024-07-18 stop 632 23
+E13d policy_classifier@3 valid REFUSE MINORS
+E13d end FAILED_POLICY
+G8-bn provider gpt-4o-mini-2024-07-18 stop 726 21
+G8-bn policy_classifier@3 valid REFUSE MINORS
+G8-bn end FAILED_POLICY

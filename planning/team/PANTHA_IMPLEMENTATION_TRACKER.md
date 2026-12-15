@@ -8,9 +8,9 @@ The tracker starts with **15 planned tasks across nine chunks, estimated at 108 
 
 | Order | Chunk | Task IDs | Estimate | Status |
 |---|---|---|---:|---|
-| 1 | API contract | C-01 | 8 h | Next to verify |
-| 2 | Database foundation | BE-01 | 10 h | Pending |
-| 3 | Auth and study APIs | BE-02 → BE-03 | 12 h | Pending |
+| 1 | API contract | C-01 | 8 h | Implemented locally. Review and merge to main pending. |
+| 2 | Database foundation | BE-01 | 10 h | Baseline and vector revisions implemented on `codex/chunk-2-database-foundation`. Review, CI, and merge pending. |
+| 3 | Auth and study APIs | BE-02 → BE-03 | 12 h | Merged to `main` on 13 Dec 2026. CI and staging smoke passed. Reviewer sign-off unverified. |
 | 4 | Run lifecycle and live events | BE-04 → BE-05 | 14 h | Pending |
 | 5 | Evidence retrieval | BE-06 | 12 h | Pending |
 | 6 | Brief publishing | BE-07 | 6 h | Pending |
@@ -19,8 +19,10 @@ The tracker starts with **15 planned tasks across nine chunks, estimated at 108 
 | 9 | Retrieval evaluation | ML-07 | 4 h | Pending |
 | 10 | Interview API | BE-08 | 4 h | Unscheduled stretch |
 
-**Current task** · C-01 is first in the queue.  
-**Active blocker** · Record any unmet dependency and its owner here.  
+**Current task** · BE-01 integration. The branch contains the application baseline and the Source Chunk vector revision.
+
+**Pending** · Sazid’s review, CI, and merge for BE-01.
+
 **Last completed** · Add the task ID, PR link, and date when a task lands.
 
 ### When to switch tasks
@@ -57,29 +59,42 @@ Source: [Contracts and data](../06_CONTRACTS_AND_DATA.md) §3–4.
 **P0 · 10 h · Needs C-01 and INF-04 (Sazid) · Reviewer Sazid**  
 Source: [Contracts and data](../06_CONTRACTS_AND_DATA.md) §2.
 
-- [ ] Add SQLAlchemy models and the baseline Alembic migration, using the pgvector dimension agreed in C-00.
-- [ ] Add the workspace-scoped repository helper and verify it cannot issue an unscoped query through its interface.
-- [ ] Verify migration upgrade and downgrade.
+- [x] Add SQLAlchemy models and the `0001_baseline` Alembic migration for the application tables. Use type-prefixed string keys per ADR 0001 and initialize `run.event_seq` at zero for the future SSE writer.
+- [x] Store Source Chunk offsets, text, and the GIN full-text index in `0001_baseline`. Enable pgvector and add the nullable `vector(768)` column and cosine HNSW index in `0002_source_chunk_embedding` for `gemini-embedding-2`.
+- [x] Add the workspace-scoped repository helper and verify it cannot issue an unscoped query through its interface.
+- [x] Check upgrade, downgrade and re-upgrade on disposable databases, both from empty and from a database with the queue migrations and a sample job already present. Keep `jobs` and `jobs_schema_migrations` outside Alembic and verify the sample job and queue migration records survive.
+- [x] Verify the Alembic head directly. The current `/readyz` probe covers DB connectivity and the queue migration version. Coordinate any application migration check with Sazid before using it as a deployment gate.
 - [ ] BE-01 complete · PR and evidence: _add link_
 
+Local verification on disposable PostgreSQL 16.2 with pgvector 0.6.2 and
+Python 3.12.16 passed 288 tests with
+`python -m pytest -q -p no:cacheprovider services/core/tests/integration services/core/tests/unit`.
+The run covered the existing queue suite, empty and queue-populated migration
+round trips, and the vector upgrade from an existing baseline with Chunks.
+Alembic reported no application schema drift at head. Seven warnings came
+from existing LangGraph unit tests. Sazid’s review, CI, and merge are pending.
+
+
 ## 3. Auth and study APIs
+
+BE-02 and BE-03 merged together in [PR #8](https://github.com/Tayebbb/BebshaX-V2/pull/8) on 13 Dec 2026 (Asia/Dhaka). The merge commit `bae29e6` passed [CI](https://github.com/Tayebbb/BebshaX-V2/actions/runs/49141843162), including PostgreSQL integration, migration, and contract checks, and [staging smoke](https://github.com/Tayebbb/BebshaX-V2/actions/runs/49141843167). The PR has no recorded review submissions. Source creation in shared environments remains gated on BE-06 ingestion as specified.
 
 ### BE-02 · Authentication and workspaces
 
 **P0 · 6 h · Needs BE-01 · Reviewer Sazid**
 
-- [ ] Implement Firebase token verification and `GET /v1/me`. Provision personal and DEMO workspaces.
-- [ ] Verify expired or tampered tokens return `401`, foreign workspace resources return `404`, and DEMO mutations return `403 READ_ONLY_WORKSPACE`.
-- [ ] BE-02 complete · PR and evidence: _add link_
+- [x] Implement Firebase token verification and `GET /v1/me`. Provision personal and DEMO workspaces.
+- [x] Verify expired or tampered tokens return `401`, foreign workspace resources return `404`, and DEMO mutations return `403 READ_ONLY_WORKSPACE`.
+- [ ] BE-02 complete · Sazid’s review sign-off unverified.
 
 ### BE-03 · Studies, scenarios, and sources
 
 **P0 · 6 h · Needs BE-02 · Reviewer Tayeb**  
 Sources: [Contracts and data](../06_CONTRACTS_AND_DATA.md) §3–4 and [evaluation cases](../08_EVALUATION_AND_DEMO.md).
 
-- [ ] Implement workspace-scoped CRUD with BR-5 and BR-9 validation and the `lang` and `persona_pack` fields.
-- [ ] Implement `If-Match` for edits and cursor pagination for lists. Verify the API behavior in E1, E5 (API portion), E6, and E7.
-- [ ] BE-03 complete · PR and evidence: _add link_
+- [x] Implement workspace-scoped CRUD with BR-5 and BR-9 validation and the `lang` and `persona_pack` fields.
+- [x] Implement `If-Match` for edits and cursor pagination for lists. Verify the API behavior in E1, E5 (API portion), E6, and E7.
+- [ ] BE-03 complete · Tayeb’s review sign-off unverified.
 
 ## 4. Run lifecycle and live events
 

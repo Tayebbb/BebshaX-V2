@@ -53,6 +53,8 @@
       "then": { "properties": { "payload": { "$ref": "#/$defs/p_budget" } } } },
     { "if": { "properties": { "type": { "const": "model.degraded" } } },
       "then": { "properties": { "payload": { "$ref": "#/$defs/p_degraded" } } } },
+    { "if": { "properties": { "type": { "const": "projection.status" } } },
+      "then": { "properties": { "node": { "type": "null" }, "payload": { "$ref": "#/$defs/p_projection_status" } } } },
     { "if": { "properties": { "type": { "const": "brief.published" } } },
       "then": { "properties": { "payload": { "$ref": "#/$defs/p_brief_published" } } } },
     { "if": { "properties": { "type": { "enum": ["run.completed", "run.failed", "run.cancelled"] } } },
@@ -202,6 +204,16 @@
         "max_calls": { "$ref": "#/$defs/count" },
         "used_tokens": { "$ref": "#/$defs/count" },
         "max_tokens": { "$ref": "#/$defs/count" }
+      }
+    },
+    "p_projection_status": {
+      "description": "Extension (AX-AI-01, 10 §7). State of an auxiliary projection of a published run. Never changes the run's status; emitted after the terminal run event.",
+      "type": "object", "required": ["target", "state", "source_version"], "additionalProperties": false,
+      "properties": {
+        "target": { "enum": ["GRAPH", "LAKEHOUSE"] },
+        "state": { "enum": ["DISABLED", "PENDING", "DONE", "ERROR", "STALE"] },
+        "source_version": { "type": "integer", "minimum": 0 },
+        "error_code": { "anyOf": [{ "type": "string", "maxLength": 64 }, { "type": "null" }] }
       }
     },
     "p_degraded": {

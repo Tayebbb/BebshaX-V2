@@ -1,0 +1,17 @@
+# INF-02 lint baseline. Errors that are bugs, not style, so every owner's code passes today.
+# Tighten per module as owners clean up (07 §2: ruff + ruff-format).
+line-length = 120
+target-version = "py312"
+extend-exclude = ["spikes", ".scratch", "apps"]
+
+[lint]
+select = ["E4", "E7", "E9", "F", "B006", "B008", "B017", "B023", "ASYNC1", "ASYNC2"]
+ignore = ["E731", "ASYNC109"]
+
+[lint.per-file-ignores]
+# Pre-existing findings in other owners' modules, left to their owners (listed in the INF-02 PR):
+"services/core/bebshax/agents/nodes/stats.py" = ["F541"]
+"services/core/bebshax/agents/nodes/evidence.py" = ["B023"]
+"services/core/tests/unit/agents/test_panel.py" = ["F401"]
+"services/core/tests/unit/agents/test_skeleton.py" = ["F401"]
+"evals/ai0*/*.py" = ["ASYNC"]

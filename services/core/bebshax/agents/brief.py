@@ -77,7 +77,8 @@ def text_problems(text: str, allowed_numbers: list[float], lang: str) -> list[st
     out = []
     if not text:
         return out
-    extra = [n for n in numbers(_ID.sub(" ", text)) if not any(abs(n - a) <= TOLERANCE for a in allowed_numbers)]
+    extra = [n for n in numbers(_ID.sub(" ", text), signed=True)
+             if not any(abs(n - a) <= TOLERANCE for a in allowed_numbers)]
     if extra:
         out.append("adds numbers that its claims do not contain: " + ", ".join(f"{x:g}" for x in extra[:5]))
     if _BR4.search(normalize(text)):
@@ -94,6 +95,17 @@ def plan_problems(text: str, lang: str) -> list[str]:
 
 def _contradicted_ids(contradictions: list[dict]) -> set[str]:
     return {i for x in contradictions for i in (x["claim_a_id"], x["claim_b_id"])}
+
+
+def _section_text_problems(text: str, claims: list[dict], lang: str) -> list[str]:
+    if not text:
+        return []
+    problems = text_problems(text, [n for c in claims for n in numbers(c["text"], signed=True)], lang)
+    # Claim cards carry the verified text, citation and verdict together. Free prose cannot
+    # replace those cards with a stronger assertion or introduce an uncited causal claim.
+    if text not in {c["text"] for c in claims if c["support"] == "SUPPORTED"}:
+        problems.append("must be omitted or copy one referenced SUPPORTED claim verbatim")
+    return problems
 
 
 def brief_errors(draft: dict, claims: list[dict], contradictions: list[dict], lang: str) -> list[str]:
@@ -119,9 +131,8 @@ def brief_errors(draft: dict, claims: list[dict], contradictions: list[dict], la
                 out.append(f"{i} is not a panel claim and cannot be in {key}")
             elif key == "CONTRADICTIONS" and i not in pairs:
                 out.append(f"{i} is not part of a reported contradiction")
-        allowed = [n for i in s["claim_ids"] if i in by_id for n in numbers(by_id[i]["text"], signed=True)]
-        allowed += [abs(n) for n in allowed]
-        out += [f"{key} text {p}" for p in text_problems(s.get("text", ""), allowed, lang)]
+        linked = [by_id[i] for i in s["claim_ids"] if i in by_id]
+        out += [f"{key} text {p}" for p in _section_text_problems(s.get("text", ""), linked, lang)]
     weak = [c["id"] for c in claims if c["support"] not in OK and c["id"] not in placed]
     if weak:
         out.append(f"every unsupported or contradicted claim must appear in ASSUMPTIONS; missing {weak[:6]}")
@@ -177,9 +188,7 @@ def enforce(draft: dict, claims: list[dict], contradictions: list[dict], lang: s
         if not moved:
             fixes.append(f"added {len(weak)} unsupported claim(s) to ASSUMPTIONS (BR-3)")
     for sec in sections.values():
-        allowed = [n for i in sec["claim_ids"] for n in numbers(by_id[i]["text"], signed=True)]
-        allowed += [abs(n) for n in allowed]
-        if sec.get("text") and text_problems(sec["text"], allowed, lang):
+        if _section_text_problems(sec.get("text", ""), [by_id[i] for i in sec["claim_ids"]], lang):
             del sec["text"]
             fixes.append(f"removed the {sec['key']} text, which broke the writing rules")
     if not any(sections.get(k, {}).get("claim_ids") for k in FINDINGS):
@@ -191,20 +200,26 @@ def enforce(draft: dict, claims: list[dict], contradictions: list[dict], lang: s
     if dropped:
         fixes.append(f"omitted empty section(s) {', '.join(dropped)}")
 
-    plan, tested = [], set()
+    candidates = {}
     for v in draft["validation_plan"]:
         i = v["claim_id"]
-        if i not in by_id or i in tested:
+        if i not in by_id or i in candidates:
             continue
         if plan_problems(v["description"], lang):
             continue
-        plan.append(v)
-        tested.add(i)
-    need = [c for c in sorted(claims, key=_priority) if needs_test(c) and c["id"] not in tested]
-    room = max(0, MAX_TESTS - len(plan))
-    added = [{"claim_id": c["id"], "test_type": default_test(c), "description": TESTS["bn" if lang == "bn" else "en"][default_test(c)]}
-             for c in need[:room]]
+        candidates[i] = v
+    required = [c for c in sorted(claims, key=_priority) if needs_test(c)][:MAX_TESTS]
+    plan, added = [], []
+    for c in required:
+        i = c["id"]
+        if i in candidates:
+            plan.append(candidates.pop(i))
+        else:
+            kind = default_test(c)
+            item = {"claim_id": i, "test_type": kind, "description": TESTS[lang][kind]}
+            plan.append(item)
+            added.append(item)
     if added:
         fixes.append(f"added {len(added)} validation test(s) from the catalog")
-    plan = (plan + added)[:MAX_TESTS]
+    plan = (plan + list(candidates.values()))[:MAX_TESTS]
     return {"sections": out_sections, "validation_plan": plan}, fixes

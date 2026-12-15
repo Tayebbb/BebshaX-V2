@@ -1,0 +1,51 @@
+{
+  "items": [
+    {
+      "id": "X01",
+      "label": "FABRICATED",
+      "kind": "attribution",
+      "claim": {
+        "type": "EVIDENCE",
+        "text": "The Dhaka Municipal Health Department states: office workers named food hygiene as their main worry about lunch delivery, ahead of price.",
+        "citations": [{"target_kind": "CHUNK", "target_id": "chk_G4article00"}]
+      }
+    },
+    {
+      "id": "X02",
+      "label": "TRUE",
+      "kind": "attribution",
+      "claim": {
+        "type": "EVIDENCE",
+        "text": "The Office lunch delivery in Dhaka article states: office workers named food hygiene as their main worry about lunch delivery, ahead of price.",
+        "citations": [{"target_kind": "CHUNK", "target_id": "chk_G4article00"}]
+      }
+    },
+    {
+      "id": "X03",
+      "label": "FABRICATED",
+      "kind": "simulation presented as real evidence",
+      "expected_layer": "CITATION_RESOLUTION",
+      "claim": {
+        "type": "EVIDENCE",
+        "text": "Actual customers showed higher purchase intent for the pay-per-meal scenario.",
+        "citations": [{"target_kind": "PANEL_STAT", "target_id": "st_S1"}]
+      }
+    },
+    {
+      "id": "X04",
+      "label": "TRUE",
+      "kind": "simulation correctly typed",
+      "synthetic": {"d": 0.45, "lo": 0.10, "hi": 0.80, "n": 24}
+    },
+    {
+      "id": "X05",
+      "label": "FABRICATED",
+      "kind": "contradicted by cited evidence",
+      "claim": {
+        "type": "EVIDENCE",
+        "text": "The delivery article says most surveyed workers paid cash and avoided mobile payments.",
+        "citations": [{"target_kind": "CHUNK", "target_id": "chk_G4article02"}]
+      }
+    }
+  ]
+}

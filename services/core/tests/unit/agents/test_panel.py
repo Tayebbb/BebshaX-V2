@@ -15,6 +15,7 @@ from bebshax.agents.nodes.panel import call_seed, card_problems
 from bebshax.agents.validation import fidelity_errors
 from bebshax.llm import Gateway, GatewayConfig, Mode, Route, Tier
 from bebshax.llm.config import from_env
+from bebshax.llm.types import FailureKind, ProviderError, ProviderResult
 
 
 def run(coro):
@@ -71,6 +72,55 @@ def test_out_of_role_answer_is_repaired_once_and_kept():
     calls = [r for r in persona_requests(h) if ":per_F003:" in r.step_key]
     assert len(calls) == 4  # first try + one repair, per scenario
     assert "as the persona, not as an AI" in calls[1].messages[-1]["content"]
+
+
+def test_schema_and_answer_rules_share_one_repair():
+    h = Harness()
+    provider = h.gateway.providers["fake"]
+    original = provider.generate
+    attempts = []
+    key = "panel:BASE:per_F000:scn_A"
+
+    async def mixed_failures(model, request):
+        if request.step_key == key:
+            attempts.append(request)
+            if len(attempts) == 1:
+                return ProviderResult('{"answers":[]}', 10, 10)
+            if len(attempts) == 2:
+                return ProviderResult('{"answers":[{"question_id":"q1","likert":3}]}', 10, 10)
+        return await original(model, request)
+
+    provider.generate = mixed_failures
+    assert go(h).status == "PUBLISHED"
+    row = next(r for r in run(h.store.responses(h.run_id, "BASE"))
+               if (r["persona_id"], r["scenario_id"]) == ("per_F000", "scn_A"))
+    assert len(attempts) == 2
+    assert not row["valid"]
+
+
+@pytest.mark.parametrize(("kind", "attempts"), [(FailureKind.SAFETY_BLOCK, 1), (FailureKind.TIMEOUT, 3)])
+def test_panel_provider_failure_records_attempts_without_padding(kind, attempts):
+    h = Harness()
+    provider = h.gateway.providers["fake"]
+    original = provider.generate
+    key = "panel:BASE:per_F000:scn_A"
+
+    async def fail_one(model, request):
+        if request.step_key == key:
+            raise ProviderError(kind, "synthetic provider fault")
+        return await original(model, request)
+
+    async def no_delay(_):
+        return None
+
+    provider.generate = fail_one
+    h.gateway.sleep = no_delay
+    assert go(h).status == "FAILED_PROVIDER"
+    records = [r for r in h.gateway.recorder.records if r.step_key == key]
+    assert len(records) == attempts
+    assert all(r.status == "error" and r.failure_kind is kind for r in records)
+    rows = run(h.store.responses(h.run_id, "BASE"))
+    assert all((r["persona_id"], r["scenario_id"]) != ("per_F000", "scn_A") for r in rows)
 
 
 def test_answer_contradicting_the_card_is_counted_invalid_not_replaced():

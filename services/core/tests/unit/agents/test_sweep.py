@@ -119,7 +119,7 @@ def test_crash_during_the_sweep_resumes_without_repeating_calls():
 
     def paid(x):
         return Counter(r.step_key for r in x.gateway.recorder.records
-                       if r.status == "ok" and not r.cache_hit and r.step_key.startswith("panel:REORDER:"))
+                       if not r.cache_hit and r.step_key.startswith("panel:REORDER:"))
 
     clean = Harness(run_id="run_CLEAN")
     go(clean)

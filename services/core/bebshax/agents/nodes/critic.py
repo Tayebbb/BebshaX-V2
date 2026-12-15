@@ -19,6 +19,9 @@ Order matters (05 §3, S7):
 """
 from __future__ import annotations
 
+from dataclasses import replace
+from html import escape
+
 from langgraph.runtime import Runtime
 
 from ...llm import InvalidOutput, Tier
@@ -28,7 +31,7 @@ from ..validation import schema
 from ..policy import normalize
 from ..verify import evidence_number_problems, synthetic_number_problems
 from .evidence import MAX_DECISIONS
-from ._llm import request
+from ._llm import request, safe_json, untrusted_block
 
 MAX_EXTRA_QUERIES = 3
 # What one extra round can cost: search decisions + extraction, then the critic and the synthesizer, each
@@ -116,6 +119,11 @@ async def critic(state: ResearchState, runtime: Runtime[Deps]) -> dict:
     hyp_ids = {h["id"] for h in state["plan"]["hypotheses"]}
 
     async def run():
+        if d.ablation_no_critic:   # EV-03 "Full − Critic": nothing is checked, nothing is replanned
+            claims = {c["ref"]: {"support": "SUPPORTED", "check": "ABLATED",
+                                 "reason": "Verifier switched off for the EV-03 ablation; not checked."} for c in drafts}
+            return {"critique": {"claims": claims, "contradictions": [], "gaps": [], "unresolved": 0,
+                                 "verifier_ok": True}, "replan": {"queries": [], "skipped": None}}
         await d.emit("tool.called", "critic", {"tool": "resolve_citation", "call_id": "batch",
                                                "args_summary": f"Citations of {len(drafts)} claims."}, f"{key}:rc:called")
         decided, passages, n_cit = await check_citations(d, drafts)
@@ -131,15 +139,21 @@ async def critic(state: ResearchState, runtime: Runtime[Deps]) -> dict:
         known = {c["ref"] for c in drafts}
         gaps, contradictions, llm_ok = [], [], True
         if asked:
-            claims_in, blocks = [], []
+            claims_in, review_groups = [], []
             for c in drafts:
                 ids = [f"{c['ref']}.{i + 1}" for i in range(len(passages[c["ref"]]))]
-                blocks += [{"id": i, "text": t} for i, t in zip(ids, passages[c["ref"]])]
-                claims_in.append({"ref": c["ref"], "type": c["type"], "text": c["text"], "judge": c["ref"] in asked,
-                                  "cited_passages": ids, **({"hypothesis_id": c["hypothesis_id"]} if c.get("hypothesis_id") else {})})
+                claim = {"ref": c["ref"], "type": c["type"], "text": c["text"], "judge": c["ref"] in asked,
+                         "cited_passages": ids, **({"hypothesis_id": c["hypothesis_id"]} if c.get("hypothesis_id") else {})}
+                claims_in.append(claim)
+                if ids or claim["judge"]:
+                    review_groups.extend([f'<claim_review ref="{escape(c["ref"])}">', safe_json({"text": c["text"]}),
+                                          *(untrusted_block(i, t) for i, t in zip(ids, passages[c["ref"]])),
+                                          "</claim_review>"])
             req = request("critic", Tier.REASONING, {"lang": state["lang"], "hypotheses": state["plan"]["hypotheses"],
                                                      "claims": claims_in, "replans_used": pass_no},
-                          schema=schema("critique"), step_key=key, cache=True, untrusted=blocks, max_output_tokens=4096)
+                          schema=schema("critique"), step_key=key, cache=True, max_output_tokens=4096)
+            req = replace(req, messages=({"role": "user", "content": "\n".join(
+                [req.messages[0]["content"], *review_groups])},))
             last: list[dict] = []  # the last schema-valid answer, kept even if its rules still fail
 
             def check(x):

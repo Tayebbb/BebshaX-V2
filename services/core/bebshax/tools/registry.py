@@ -57,7 +57,7 @@ def _count(key: str, noun: str) -> Summarize:
 
 SPECS: dict[str, ToolSpec] = {s.name: s for s in [
     ToolSpec("search_evidence", "read_run", 10.0, True,
-             lambda a: f"Query: {a['query'][:120]}.", _count("hits", "passages found")),
+             lambda _: "Evidence search requested.", _count("hits", "passages found")),
     ToolSpec("select_personas", "read_run", 20.0, True,
              lambda a: f"{a['size']} personas requested (minimum {a['min_personas']}).",
              lambda r: (f"Selected {len(r['personas'])} of {r['selection_meta']['candidates_after_filter']} candidates."
@@ -76,11 +76,14 @@ SPECS: dict[str, ToolSpec] = {s.name: s for s in [
 # Which node may call which tool (05 §2). Nodes that read untrusted text get read-only tools only.
 # fetch_url (P1, approved domains only) joins evidence_analyst when BE-06 ships it.
 NODE_TOOLS: dict[str, frozenset[str]] = {
-    "evidence_analyst": frozenset({"search_evidence"}),
+    # resolve_citation is read-only and run-scoped: it re-reads passages after a restart (BE-06).
+    "evidence_analyst": frozenset({"search_evidence", "resolve_citation"}),
     "select_panel": frozenset({"select_personas"}),
     "stats": frozenset({"compute_stats"}),
     "robustness": frozenset({"compute_stats", "compute_robustness"}),
     "critic": frozenset({"resolve_citation", "search_evidence"}),
+    # The read-only MCP server (AI-13, ADR-007): external agents get search and persona preview only.
+    "mcp": frozenset({"search_evidence", "select_personas"}),
 }
 
 
@@ -139,4 +142,5 @@ class ToolRegistry:
         err = next(iter(sorted(self._v[which].iter_errors(obj), key=lambda e: list(e.absolute_path))), None)
         if err:
             path = "/".join(map(str, err.absolute_path)) or "<root>"
-            raise ToolError(tool, f"invalid {what} at {path}: {err.message[:200]}")
+            message = "schema validation failed" if tool == "search_evidence" else err.message[:200]
+            raise ToolError(tool, f"invalid {what} at {path}: {message}")

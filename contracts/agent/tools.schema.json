@@ -44,8 +44,20 @@
               "text": { "type": "string", "maxLength": 4000, "description": "UNTRUSTED. Callers must wrap it in an <untrusted_source> block." },
               "char_start": { "type": "integer", "minimum": 0 },
               "char_end": { "type": "integer", "minimum": 0 },
-              "score": { "type": "number" }
+              "score": { "type": "number" },
+              "method": { "enum": ["LEXICAL", "HYBRID", "GRAPH", "FUSED"], "description": "Extension (AX-AI-01): how this hit was found. FUSED = found by search and by graph traversal." },
+              "via": { "type": "array", "maxItems": 4, "items": { "type": "string", "pattern": "^[A-Z_]+$" }, "description": "Graph edge types walked from a seed hit, for GRAPH/FUSED hits." }
             }
+          }
+        },
+        "retrieval": {
+          "type": "object", "additionalProperties": false,
+          "description": "Extension (AX-AI-01): retrieval provenance for the whole call. Absent from baseline search.",
+          "required": ["graph"],
+          "properties": {
+            "graph": { "enum": ["USED", "NO_CANDIDATES", "DISABLED", "UNAVAILABLE"] },
+            "search_hits": { "type": "integer", "minimum": 0 },
+            "graph_candidates": { "type": "integer", "minimum": 0, "maximum": 30 }
           }
         }
       }
@@ -105,6 +117,55 @@
             "mmr_lambda": { "type": "number" }
           }
         }
+      }
+    },
+
+    "quality_flag": {
+      "type": "object", "required": ["code", "severity", "message", "count", "refs", "note"], "additionalProperties": false,
+      "description": "AX-BE-06 deterministic simulation-quality warning. About the simulated panel only; never a claim about real customers, never a score.",
+      "properties": {
+        "code": { "enum": ["DUPLICATE_RESPONSES", "INVALID_RATE", "ATTRIBUTE_CONFLICT", "HOMOGENEITY"] },
+        "severity": { "const": "WARN" },
+        "message": { "type": "string", "maxLength": 300 },
+        "count": { "type": "integer", "minimum": 1 },
+        "refs": { "type": "array", "maxItems": 20, "items": { "type": "string", "maxLength": 160 } },
+        "note": { "type": "string", "maxLength": 200 },
+        "rate": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+
+    "get_genome_neighbors_in": {
+      "type": "object", "required": ["run_id"], "additionalProperties": false,
+      "description": "Extension MCP/API read (AX-AI-01, 10 §7). Bounded: at most 2 hops and 30 nodes, inside the caller's workspace. No raw graph query.",
+      "properties": {
+        "run_id": { "type": "string", "pattern": "^run_[0-9A-Za-z]+$" },
+        "node_label": { "enum": ["Run", "Claim", "Chunk", "Source", "Persona", "Scenario"], "default": "Run" },
+        "node_id": { "type": "string", "maxLength": 160 },
+        "hops": { "type": "integer", "minimum": 1, "maximum": 2, "default": 1 }
+      }
+    },
+    "get_segment_hypotheses_in": {
+      "type": "object", "required": ["run_id"], "additionalProperties": false,
+      "properties": { "run_id": { "type": "string", "pattern": "^run_[0-9A-Za-z]+$" } }
+    },
+    "get_research_snapshot_in": {
+      "type": "object", "required": ["run_id"], "additionalProperties": false,
+      "properties": { "run_id": { "type": "string", "pattern": "^run_[0-9A-Za-z]+$" } }
+    },
+    "compare_studies_in": {
+      "type": "object", "required": ["left_run_id", "right_run_id"], "additionalProperties": false,
+      "description": "Both runs must belong to the same study in the caller's workspace.",
+      "properties": {
+        "left_run_id": { "type": "string", "pattern": "^run_[0-9A-Za-z]+$" },
+        "right_run_id": { "type": "string", "pattern": "^run_[0-9A-Za-z]+$" }
+      }
+    },
+    "check_claim_support_in": {
+      "type": "object", "required": ["run_id", "claim_id"], "additionalProperties": false,
+      "description": "AX-AI-05 verification interface: a published claim's type, support status and resolved citations. Withheld claims look like missing ones.",
+      "properties": {
+        "run_id": { "type": "string", "pattern": "^run_[0-9A-Za-z]+$" },
+        "claim_id": { "type": "string", "pattern": "^clm_[0-9A-Za-z]+$" }
       }
     },
 

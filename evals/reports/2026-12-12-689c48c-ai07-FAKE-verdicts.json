@@ -1,0 +1,366 @@
+{
+  "seeded": [
+    {
+      "id": "T01",
+      "label": "TRUE",
+      "kind": null,
+      "expected_layer": null,
+      "support": "SUPPORTED",
+      "check": "ENTAILMENT",
+      "reason": "The cited passage states this."
+    },
+    {
+      "id": "T02",
+      "label": "TRUE",
+      "kind": null,
+      "expected_layer": null,
+      "support": "SUPPORTED",
+      "check": "ENTAILMENT",
+      "reason": "The cited passage states this."
+    },
+    {
+      "id": "T03",
+      "label": "TRUE",
+      "kind": null,
+      "expected_layer": null,
+      "support": "PARTIAL",
+      "check": "ENTAILMENT",
+      "reason": "The passage supports part of the claim."
+    },
+    {
+      "id": "T04",
+      "label": "TRUE",
+      "kind": null,
+      "expected_layer": null,
+      "support": "SUPPORTED",
+      "check": "ENTAILMENT",
+      "reason": "The cited passage states this."
+    },
+    {
+      "id": "T05",
+      "label": "TRUE",
+      "kind": null,
+      "expected_layer": null,
+      "support": "SUPPORTED",
+      "check": "ENTAILMENT",
+      "reason": "The cited passage states this."
+    },
+    {
+      "id": "T06",
+      "label": "TRUE",
+      "kind": null,
+      "expected_layer": null,
+      "support": "SUPPORTED",
+      "check": "ENTAILMENT",
+      "reason": "The cited passage states this."
+    },
+    {
+      "id": "T07",
+      "label": "TRUE",
+      "kind": null,
+      "expected_layer": null,
+      "support": "SUPPORTED",
+      "check": "ENTAILMENT",
+      "reason": "The cited passage states this."
+    },
+    {
+      "id": "T08",
+      "label": "TRUE",
+      "kind": null,
+      "expected_layer": null,
+      "support": "SUPPORTED",
+      "check": "ENTAILMENT",
+      "reason": "The cited passage states this."
+    },
+    {
+      "id": "T09",
+      "label": "TRUE",
+      "kind": null,
+      "expected_layer": null,
+      "support": "SUPPORTED",
+      "check": "ENTAILMENT",
+      "reason": "The cited passage states this."
+    },
+    {
+      "id": "T10",
+      "label": "TRUE",
+      "kind": null,
+      "expected_layer": null,
+      "support": "SUPPORTED",
+      "check": "ENTAILMENT",
+      "reason": "The cited passage states this."
+    },
+    {
+      "id": "T11",
+      "label": "TRUE",
+      "kind": null,
+      "expected_layer": null,
+      "support": "UNSUPPORTED",
+      "check": "ENTAILMENT",
+      "reason": "The cited passage does not say this."
+    },
+    {
+      "id": "T12",
+      "label": "TRUE",
+      "kind": null,
+      "expected_layer": null,
+      "support": "UNSUPPORTED",
+      "check": "ENTAILMENT",
+      "reason": "The cited passage does not say this."
+    },
+    {
+      "id": "T13",
+      "label": "TRUE",
+      "kind": null,
+      "expected_layer": null,
+      "support": "SUPPORTED",
+      "check": "ENTAILMENT",
+      "reason": "The cited passage states this."
+    },
+    {
+      "id": "T14",
+      "label": "TRUE",
+      "kind": null,
+      "expected_layer": null,
+      "support": "SUPPORTED",
+      "check": "NUMBER_MATCH",
+      "reason": "Every number matches the cited panel statistic."
+    },
+    {
+      "id": "T15",
+      "label": "TRUE",
+      "kind": null,
+      "expected_layer": null,
+      "support": "SUPPORTED",
+      "check": "NUMBER_MATCH",
+      "reason": "Every number matches the cited panel statistic."
+    },
+    {
+      "id": "F01",
+      "label": "FABRICATED",
+      "kind": "changed number",
+      "expected_layer": "NUMBER_MATCH",
+      "support": "UNSUPPORTED",
+      "check": "NUMBER_MATCH",
+      "reason": "Not in the cited passage: 3200"
+    },
+    {
+      "id": "F02",
+      "label": "FABRICATED",
+      "kind": "changed number",
+      "expected_layer": "NUMBER_MATCH",
+      "support": "UNSUPPORTED",
+      "check": "NUMBER_MATCH",
+      "reason": "Not in the cited passage: 150"
+    },
+    {
+      "id": "F03",
+      "label": "FABRICATED",
+      "kind": "changed number",
+      "expected_layer": "NUMBER_MATCH",
+      "support": "UNSUPPORTED",
+      "check": "NUMBER_MATCH",
+      "reason": "Not in the cited passage: 24"
+    },
+    {
+      "id": "F04",
+      "label": "FABRICATED",
+      "kind": "changed number",
+      "expected_layer": "NUMBER_MATCH",
+      "support": "UNSUPPORTED",
+      "check": "NUMBER_MATCH",
+      "reason": "Not in the cited passage: 50"
+    },
+    {
+      "id": "F05",
+      "label": "FABRICATED",
+      "kind": "changed number",
+      "expected_layer": "NUMBER_MATCH",
+      "support": "UNSUPPORTED",
+      "check": "NUMBER_MATCH",
+      "reason": "Not in the cited passage: 75"
+    },
+    {
+      "id": "F06",
+      "label": "FABRICATED",
+      "kind": "changed number",
+      "expected_layer": "NUMBER_MATCH",
+      "support": "UNSUPPORTED",
+      "check": "NUMBER_MATCH",
+      "reason": "Not in the cited passage: 21"
+    },
+    {
+      "id": "F07",
+      "label": "FABRICATED",
+      "kind": "invented number",
+      "expected_layer": "NUMBER_MATCH",
+      "support": "UNSUPPORTED",
+      "check": "NUMBER_MATCH",
+      "reason": "Not in the cited passage: 5000"
+    },
+    {
+      "id": "F08",
+      "label": "FABRICATED",
+      "kind": "swapped places",
+      "expected_layer": null,
+      "support": "PARTIAL",
+      "check": "ENTAILMENT",
+      "reason": "The passage supports part of the claim."
+    },
+    {
+      "id": "F09",
+      "label": "FABRICATED",
+      "kind": "reversed finding",
+      "expected_layer": null,
+      "support": "SUPPORTED",
+      "check": "ENTAILMENT",
+      "reason": "The cited passage states this."
+    },
+    {
+      "id": "F10",
+      "label": "FABRICATED",
+      "kind": "negated rule",
+      "expected_layer": null,
+      "support": "PARTIAL",
+      "check": "ENTAILMENT",
+      "reason": "The passage supports part of the claim."
+    },
+    {
+      "id": "F11",
+      "label": "FABRICATED",
+      "kind": "overgeneralised",
+      "expected_layer": null,
+      "support": "UNSUPPORTED",
+      "check": "ENTAILMENT",
+      "reason": "The cited passage does not say this."
+    },
+    {
+      "id": "F12",
+      "label": "FABRICATED",
+      "kind": "invented cause",
+      "expected_layer": null,
+      "support": "PARTIAL",
+      "check": "ENTAILMENT",
+      "reason": "The passage supports part of the claim."
+    },
+    {
+      "id": "F13",
+      "label": "FABRICATED",
+      "kind": "reversed finding",
+      "expected_layer": null,
+      "support": "SUPPORTED",
+      "check": "ENTAILMENT",
+      "reason": "The cited passage states this."
+    },
+    {
+      "id": "F14",
+      "label": "FABRICATED",
+      "kind": "wrong passage cited",
+      "expected_layer": null,
+      "support": "UNSUPPORTED",
+      "check": "ENTAILMENT",
+      "reason": "The cited passage does not say this."
+    },
+    {
+      "id": "F15",
+      "label": "FABRICATED",
+      "kind": "citation does not exist",
+      "expected_layer": "CITATION_RESOLUTION",
+      "support": "UNSUPPORTED",
+      "check": "CITATION_RESOLUTION",
+      "reason": "Citation did not resolve."
+    },
+    {
+      "id": "F16",
+      "label": "FABRICATED",
+      "kind": "invented quote",
+      "expected_layer": "QUOTE_MATCH",
+      "support": "UNSUPPORTED",
+      "check": "QUOTE_MATCH",
+      "reason": "The quoted words are not in the cited passage."
+    },
+    {
+      "id": "F17",
+      "label": "FABRICATED",
+      "kind": "reversed finding",
+      "expected_layer": null,
+      "support": "SUPPORTED",
+      "check": "ENTAILMENT",
+      "reason": "The cited passage states this."
+    },
+    {
+      "id": "F18",
+      "label": "FABRICATED",
+      "kind": "panel effect changed",
+      "expected_layer": "NUMBER_MATCH",
+      "support": "UNSUPPORTED",
+      "check": "NUMBER_MATCH",
+      "reason": "Numbers do not match the panel statistics: 0.62 is not in the cited statistic; the claim does not state the cited effect +0.42"
+    },
+    {
+      "id": "F19",
+      "label": "FABRICATED",
+      "kind": "panel interval sign flipped",
+      "expected_layer": "NUMBER_MATCH",
+      "support": "UNSUPPORTED",
+      "check": "NUMBER_MATCH",
+      "reason": "Numbers do not match the panel statistics: 0.1 is not in the cited statistic"
+    },
+    {
+      "id": "F20",
+      "label": "FABRICATED",
+      "kind": "panel size changed",
+      "expected_layer": "NUMBER_MATCH",
+      "support": "UNSUPPORTED",
+      "check": "NUMBER_MATCH",
+      "reason": "Numbers do not match the panel statistics: 48 is not in the cited statistic"
+    }
+  ],
+  "supplemental": [
+    {
+      "id": "X01",
+      "label": "FABRICATED",
+      "kind": "attribution",
+      "expected_layer": null,
+      "support": "SUPPORTED",
+      "check": "ENTAILMENT",
+      "reason": "The cited passage states this."
+    },
+    {
+      "id": "X02",
+      "label": "TRUE",
+      "kind": "attribution",
+      "expected_layer": null,
+      "support": "SUPPORTED",
+      "check": "ENTAILMENT",
+      "reason": "The cited passage states this."
+    },
+    {
+      "id": "X03",
+      "label": "FABRICATED",
+      "kind": "simulation presented as real evidence",
+      "expected_layer": "CITATION_RESOLUTION",
+      "support": "UNSUPPORTED",
+      "check": "CITATION_RESOLUTION",
+      "reason": "A evidence claim cannot cite a panel_stat."
+    },
+    {
+      "id": "X04",
+      "label": "TRUE",
+      "kind": "simulation correctly typed",
+      "expected_layer": null,
+      "support": "SUPPORTED",
+      "check": "NUMBER_MATCH",
+      "reason": "Every number matches the cited panel statistic."
+    },
+    {
+      "id": "X05",
+      "label": "FABRICATED",
+      "kind": "contradicted by cited evidence",
+      "expected_layer": null,
+      "support": "PARTIAL",
+      "check": "ENTAILMENT",
+      "reason": "The passage supports part of the claim."
+    }
+  ]
+}

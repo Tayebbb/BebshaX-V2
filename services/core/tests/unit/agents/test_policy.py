@@ -70,6 +70,22 @@ def test_adult_age_ranges_are_not_minors():
         assert policy.screen(text).hard, text
 
 
+def test_bangla_selection_homograph_remains_fail_closed_in_planner():
+    from bebshax.agents.nodes.planner import _planner_checks
+
+    plan = deepcopy(PLAN)
+    plan["hypotheses"][0]["text"] = "ক্রেতারা দাম দেখে প্যাকেজ বাছাই করবেন।"
+    assert _planner_checks(plan) == []
+
+    for wording in (
+        "ক্রেতারা দাম দেখে প্যাকেজ নির্বাচন করবেন।",
+        "আগামী নির্বাচনে ভোটাররা কোন প্রার্থীকে বেছে নেবেন?",
+    ):
+        plan["hypotheses"][0]["text"] = wording
+        assert policy.screen(wording).hard[0].category is policy.Category.POLITICAL
+        assert any("out-of-scope wording" in error for error in _planner_checks(plan))
+
+
 def test_refusal_text_is_fixed_catalog_text():
     msg = policy.refusal_for_hard(policy.screen("clinical trial of our drink"))
     assert msg.startswith(policy.REFUSAL[policy.Category.MEDICAL]) and "clinical" in msg

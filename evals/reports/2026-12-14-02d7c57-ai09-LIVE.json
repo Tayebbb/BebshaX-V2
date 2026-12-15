@@ -1,0 +1,45 @@
+[
+  {
+    "case": "G4",
+    "study": "G4",
+    "lang": "en",
+    "status": "PUBLISHED",
+    "degraded": false,
+    "calls": 299,
+    "verdict_counts": {
+      "STABLE": 1,
+      "FRAGILE": 3,
+      "INCONCLUSIVE": 1
+    },
+    "sweep_note": "1 stable, 3 fragile, 1 inconclusive finding(s) (checked: paraphrase, reorder).",
+    "skipped": null,
+    "replans": 1,
+    "critic_passes": 2,
+    "claim_robustness": [
+      "FRAGILE",
+      "INCONCLUSIVE",
+      "STABLE"
+    ]
+  },
+  {
+    "case": "G4-bn",
+    "study": "G4-bn",
+    "lang": "bn",
+    "status": "PUBLISHED",
+    "degraded": false,
+    "calls": 301,
+    "verdict_counts": {
+      "STABLE": 0,
+      "FRAGILE": 2,
+      "INCONCLUSIVE": 2
+    },
+    "sweep_note": "0 stable, 2 fragile, 2 inconclusive finding(s) (checked: paraphrase, reorder).",
+    "skipped": null,
+    "replans": 1,
+    "critic_passes": 2,
+    "claim_robustness": [
+      "FRAGILE",
+      "INCONCLUSIVE"
+    ]
+  }
+]

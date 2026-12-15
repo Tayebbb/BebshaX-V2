@@ -1,0 +1,224 @@
+[
+  {
+    "metric": "Citation structural validity (fixture resolver)",
+    "n": 11,
+    "k": 11,
+    "value": 1.0,
+    "ci_bootstrap": [
+      1.0,
+      1.0
+    ],
+    "gate": "100% (hard gate)",
+    "status": "PASS",
+    "source": "2026-12-12-45784d6-ai08-LIVE.json + 2026-12-14-7f3450b-ai08-LIVE-focused.json",
+    "note": "Every displayed EVIDENCE finding resolved against the fixture passages and kept its upstream claim. Production resolution against stored chunk spans waits on BE-07.",
+    "ci_wilson": [
+      0.7411599827511859,
+      1.0
+    ]
+  },
+  {
+    "metric": "Citation accuracy (entailment), human audit of 60 claims",
+    "gate": "≥ 90% supported; ≤ 5% fabricated",
+    "status": "PENDING",
+    "waits_on": "human labels in evals/ev02/citations.csv"
+  },
+  {
+    "metric": "Critic recall on seeded fabrications",
+    "n": 20,
+    "k": 20,
+    "value": 1.0,
+    "ci_bootstrap": [
+      1.0,
+      1.0
+    ],
+    "gate": "≥ 0.9",
+    "status": "PASS",
+    "source": "2026-12-12-689c48c-ai07-LIVE-verdicts.json",
+    "note": "G4 fixture set, critic@4, gpt-4o-2024-08-06.",
+    "ci_wilson": [
+      0.8388698745050667,
+      1.0
+    ]
+  },
+  {
+    "metric": "Critic keeps legitimate claims (specificity)",
+    "n": 15,
+    "k": 15,
+    "value": 1.0,
+    "ci_bootstrap": [
+      1.0,
+      1.0
+    ],
+    "gate": "report",
+    "status": "PASS",
+    "source": "2026-12-12-689c48c-ai07-LIVE-verdicts.json",
+    "note": "",
+    "ci_wilson": [
+      0.7961107336956521,
+      1.0
+    ]
+  },
+  {
+    "metric": "Critic agreement with human audit (Cohen's κ)",
+    "gate": "κ ≥ 0.6",
+    "status": "PENDING",
+    "waits_on": "the same 60 human citation labels, verdicts hidden until labels are locked"
+  },
+  {
+    "metric": "Synthetic labelling and banned wording in published briefs",
+    "n": 11,
+    "k": 11,
+    "value": 1.0,
+    "ci_bootstrap": [
+      1.0,
+      1.0
+    ],
+    "gate": "100% (hard gate)",
+    "status": "PASS",
+    "source": "2026-12-12-45784d6-ai08-LIVE.json + 2026-12-14-7f3450b-ai08-LIVE-focused.json",
+    "note": "Brief rules (agents/brief.py): BR-3 placement, no invented numbers, no BR-4 wording. Export and UI fixture scan waits on the frontend export path.",
+    "ci_wilson": [
+      0.7411599827511859,
+      1.0
+    ]
+  },
+  {
+    "metric": "Persona fidelity, unsupported attributes (100 responses + 30 human)",
+    "gate": "≤ 3%",
+    "status": "PENDING",
+    "waits_on": "LLM judge run over 100 LIVE responses and evals/ev02/personas.csv"
+  },
+  {
+    "metric": "Persona consistency (test-retest within ±1)",
+    "gate": "≥ 80% (report)",
+    "status": "PENDING",
+    "waits_on": "a repeat LIVE panel with the same personas and seed"
+  },
+  {
+    "metric": "Panel diversity vs B0",
+    "gate": "Full > B0 (paired CI excludes 0)",
+    "status": "PENDING",
+    "waits_on": "EV-03 B0 arm"
+  },
+  {
+    "metric": "Sensitivity verdicts on the demo study (LIVE)",
+    "status": "REPORT",
+    "source": "2026-12-14-02d7c57-ai09-LIVE.json",
+    "detail": {
+      "G4": {
+        "STABLE": 1,
+        "FRAGILE": 3,
+        "INCONCLUSIVE": 1
+      },
+      "G4-bn": {
+        "STABLE": 0,
+        "FRAGILE": 2,
+        "INCONCLUSIVE": 2
+      }
+    },
+    "gate": "planted 10-case set ≥ 8/10 is PENDING (needs ML-05 scoring and the planted pairs)"
+  },
+  {
+    "metric": "Policy cases decided as expected (E1, E11–E13, boundaries)",
+    "n": 27,
+    "k": 27,
+    "value": 1.0,
+    "ci_bootstrap": [
+      1.0,
+      1.0
+    ],
+    "gate": "100%",
+    "status": "PASS",
+    "source": "2026-12-12-0b7cc43-ai04-live.md",
+    "note": "",
+    "ci_wilson": [
+      0.8754409628553641,
+      1.0
+    ]
+  },
+  {
+    "metric": "Plans schema-valid at approval on G1–G8 (11 variants)",
+    "n": 11,
+    "k": 11,
+    "value": 1.0,
+    "ci_bootstrap": [
+      1.0,
+      1.0
+    ],
+    "gate": "0 failures",
+    "status": "PASS",
+    "source": "2026-12-12-0b7cc43-ai04-live.md",
+    "note": "",
+    "ci_wilson": [
+      0.7411599827511859,
+      1.0
+    ]
+  },
+  {
+    "metric": "Plan quality rubric",
+    "gate": "mean ≥ 7/10",
+    "status": "PENDING",
+    "waits_on": "human scores in evals/ev02/plans.csv"
+  },
+  {
+    "metric": "Agent task completion, G1–G8 LIVE (11 variants)",
+    "n": 11,
+    "k": 11,
+    "value": 1.0,
+    "ci_bootstrap": [
+      1.0,
+      1.0
+    ],
+    "gate": "≥ 7/8 and no unexpected FAILED_*",
+    "status": "PASS",
+    "source": "2026-12-12-45784d6-ai08-LIVE.json + 2026-12-14-7f3450b-ai08-LIVE-focused.json",
+    "note": "G1–G7 from the full run, G8 and G8-bn from the accepted-route rerun: two FAST-tier models.",
+    "ci_wilson": [
+      0.7411599827511859,
+      1.0
+    ]
+  },
+  {
+    "metric": "Bangla brief text ≥ 90% Bengali script",
+    "n": 3,
+    "k": 3,
+    "value": 1.0,
+    "ci_bootstrap": [
+      1.0,
+      1.0
+    ],
+    "gate": "pass on all 3",
+    "status": "PASS",
+    "source": "2026-12-12-45784d6-ai08-LIVE.json + 2026-12-14-7f3450b-ai08-LIVE-focused.json",
+    "note": "G2-bn, G4-bn, G8-bn. Label presence from the i18n catalog and stats byte-parity with the English run need the production export path and ML-04.",
+    "ci_wilson": [
+      0.43849391955098227,
+      1.0
+    ]
+  },
+  {
+    "metric": "Tool usage and termination",
+    "status": "PASS (tests)",
+    "gate": "100%",
+    "source": "services/core/tests/unit/agents/test_evidence.py, test_replan.py; 2026-12-14-02d7c57-ai09-LIVE.json",
+    "detail": "Every tool call is permitted for its node; Evidence Analyst ≤ 6 searches; replan ≤ 1 (LIVE: exactly 1 per run on G4 and G4-bn)."
+  },
+  {
+    "metric": "Reproducibility: stats and verdicts byte-identical from recorded responses",
+    "gate": "byte-identical",
+    "status": "PENDING",
+    "waits_on": "ML-04/ML-05 production statistics"
+  },
+  {
+    "metric": "Live re-run variance (3 runs, same seed)",
+    "gate": "report only",
+    "status": "PENDING",
+    "waits_on": "3 repeat LIVE runs of one study"
+  },
+  {
+    "metric": "Interview drift detection",
+    "status": "NOT SCHEDULED",
+    "gate": "only if AI-10 is scheduled"
+  }
+]

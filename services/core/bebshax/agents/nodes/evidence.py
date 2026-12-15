@@ -13,8 +13,14 @@ Per pass (first pass, or the one replan):
      A citation to a passage that was never retrieved is kept: the Critic's resolve_citation marks it
      UNSUPPORTED and it is withheld, which is the visible check (BR-2).
 
-This node can only search (no write tools, 05 §5). Every decision and the extraction are separate
-steps, so a resumed run repeats none of them.
+This node can only search and read back passages it found (no write tools, 05 §5). Every decision
+and the extraction are separate steps, so a resumed run repeats none of them.
+
+Stored steps keep references only (chunk id, source, offsets, score), never the passage text
+(BE-06: copied Source text must not outlive its Source in Run state). The text lives in the
+per-process Deps.passages cache; after a restart it is read back through resolve_citation, which
+honours the Run's workspace and Source retention. A passage whose Source was deleted or expired in
+between is dropped instead of being searched again.
 """
 from __future__ import annotations
 
@@ -46,13 +52,34 @@ def _snippets(chunks: dict[str, dict]) -> list[dict]:
             for c in chunks.values()]
 
 
+def _ref(hit: dict) -> dict:
+    """What a stored step may keep about a passage: everything except its text."""
+    return {k: v for k, v in hit.items() if k != "text"}
+
+
+async def hydrate(d: Deps, refs: dict[str, dict]) -> dict[str, dict]:
+    """Attach passage text to stored references, dropping passages that no longer resolve."""
+    out: dict[str, dict] = {}
+    for cid, ref in refs.items():
+        text = d.passages.get(cid)
+        if text is None:
+            r = await d.tools.call("resolve_citation", {"target_kind": "CHUNK", "target_id": cid}, d.scope,
+                                   node="evidence_analyst")
+            if not r["resolved"] or not r.get("text"):
+                continue  # Source deleted or expired since the search: never re-searched, just gone
+            text = d.passages[cid] = r["text"]
+        out[cid] = {**ref, "text": text}
+    return out
+
+
 async def _search(d: Deps, key: str, turn: int, queries: list[str], chunks: dict[str, dict]) -> list[dict]:
     done = []
     for j, q in enumerate(queries):
         await d.check_cancel()
         res = await d.tool("evidence_analyst", "search_evidence", {"query": q, "k": HITS_PER_SEARCH}, key, f"t{turn}q{j}")
         for h in res["hits"]:
-            chunks.setdefault(h["chunk_id"], h)
+            d.passages.setdefault(h["chunk_id"], h["text"])
+            chunks.setdefault(h["chunk_id"], _ref(h))
         done.append({"query": q, "hits": len(res["hits"])})
     return done
 
@@ -110,7 +137,7 @@ async def search_loop(d: Deps, state: ResearchState, key: str, suggestions: list
 
         out = await step(d, "evidence_analyst", f"{key}:search{turn}", run_turn, events=False)
         searches += out["searches"]
-        for cid, c in out["chunks"].items():
+        for cid, c in (await hydrate(d, out["chunks"])).items():
             chunks.setdefault(cid, c)
         if decision["fallback"]:
             break
@@ -166,7 +193,8 @@ async def evidence_analyst(state: ResearchState, runtime: Runtime[Deps]) -> Comm
             return {**base, "evidence": existing, "sources": [], "dropped": 0, "uncited": 0, "attributed": 0}
         best = sorted(chunks.values(), key=lambda c: -c.get("score", 0))[:MAX_PASSAGES]
         req = request("evidence_analyst", Tier.FAST,
-                      {"lang": state["lang"], "hypotheses": state["plan"]["hypotheses"]},
+                      {"lang": state["lang"], "decision_question": state["study"]["decision_question"],
+                       "hypotheses": state["plan"]["hypotheses"]},
                       schema=list_of("claim_draft", "claims", MAX_CLAIMS), step_key=f"{key}:extract",
                       seed=state["seed"], cache=True,
                       untrusted=[{"id": c["chunk_id"], "text": f"[{c.get('source_title', c['source_id'])}] {c['text']}"}

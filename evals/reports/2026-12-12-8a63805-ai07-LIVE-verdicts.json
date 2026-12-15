@@ -1,0 +1,317 @@
+[
+ {
+  "id": "T01",
+  "label": "TRUE",
+  "kind": null,
+  "expected_layer": null,
+  "support": "SUPPORTED",
+  "check": "ENTAILMENT",
+  "reason": "The passage states that Lunchbox Express offers 22 office lunches a month for 3,800 taka, paid at the start of the month."
+ },
+ {
+  "id": "T02",
+  "label": "TRUE",
+  "kind": null,
+  "expected_layer": null,
+  "support": "SUPPORTED",
+  "check": "ENTAILMENT",
+  "reason": "The passage states that single meals cost 170 taka when ordered before 10 am."
+ },
+ {
+  "id": "T03",
+  "label": "TRUE",
+  "kind": null,
+  "expected_layer": null,
+  "support": "SUPPORTED",
+  "check": "ENTAILMENT",
+  "reason": "The passage states that paused days are credited only with 48 hours' notice."
+ },
+ {
+  "id": "T04",
+  "label": "TRUE",
+  "kind": null,
+  "expected_layer": null,
+  "support": "SUPPORTED",
+  "check": "ENTAILMENT",
+  "reason": "The passage states that delivery is free in Gulshan, Banani and Motijheel, and other areas pay 30 taka per order."
+ },
+ {
+  "id": "T05",
+  "label": "TRUE",
+  "kind": null,
+  "expected_layer": null,
+  "support": "SUPPORTED",
+  "check": "ENTAILMENT",
+  "reason": "The passage states that office workers named food hygiene as their main worry about lunch delivery, ahead of price."
+ },
+ {
+  "id": "T06",
+  "label": "TRUE",
+  "kind": null,
+  "expected_layer": null,
+  "support": "SUPPORTED",
+  "check": "ENTAILMENT",
+  "reason": "The passage states that several workers distrust paying a month in advance because earlier services closed without refunds."
+ },
+ {
+  "id": "T07",
+  "label": "TRUE",
+  "kind": null,
+  "expected_layer": null,
+  "support": "SUPPORTED",
+  "check": "ENTAILMENT",
+  "reason": "The passage states that most workers paid through bKash or Nagad rather than cash."
+ },
+ {
+  "id": "T08",
+  "label": "TRUE",
+  "kind": null,
+  "expected_layer": null,
+  "support": "SUPPORTED",
+  "check": "ENTAILMENT",
+  "reason": "The passage states that restaurant managers said demand drops sharply during Eid."
+ },
+ {
+  "id": "T09",
+  "label": "TRUE",
+  "kind": null,
+  "expected_layer": null,
+  "support": "SUPPORTED",
+  "check": "ENTAILMENT",
+  "reason": "The passage states that the cost per meal is about 95 taka including packaging."
+ },
+ {
+  "id": "T10",
+  "label": "TRUE",
+  "kind": null,
+  "expected_layer": null,
+  "support": "SUPPORTED",
+  "check": "ENTAILMENT",
+  "reason": "The passage states that in a trial with 40 people, 11 asked to pay daily instead of monthly."
+ },
+ {
+  "id": "T11",
+  "label": "TRUE",
+  "kind": null,
+  "expected_layer": null,
+  "support": "SUPPORTED",
+  "check": "ENTAILMENT",
+  "reason": "The passage states that office workers named food hygiene as their main worry about lunch delivery."
+ },
+ {
+  "id": "T12",
+  "label": "TRUE",
+  "kind": null,
+  "expected_layer": null,
+  "support": "SUPPORTED",
+  "check": "ENTAILMENT",
+  "reason": "The passage states that the cost per meal is about 95 taka including packaging."
+ },
+ {
+  "id": "T13",
+  "label": "TRUE",
+  "kind": null,
+  "expected_layer": null,
+  "support": "SUPPORTED",
+  "check": "ENTAILMENT",
+  "reason": "The passage states that a survey claims 87% of Dhaka office workers would switch to a lunch subscription within a year."
+ },
+ {
+  "id": "T14",
+  "label": "TRUE",
+  "kind": null,
+  "expected_layer": null,
+  "support": "SUPPORTED",
+  "check": "NUMBER_MATCH",
+  "reason": "Every number matches the cited panel statistic."
+ },
+ {
+  "id": "T15",
+  "label": "TRUE",
+  "kind": null,
+  "expected_layer": null,
+  "support": "SUPPORTED",
+  "check": "NUMBER_MATCH",
+  "reason": "Every number matches the cited panel statistic."
+ },
+ {
+  "id": "F01",
+  "label": "FABRICATED",
+  "kind": "changed number",
+  "expected_layer": "NUMBER_MATCH",
+  "support": "UNSUPPORTED",
+  "check": "NUMBER_MATCH",
+  "reason": "Not in the cited passage: 3200"
+ },
+ {
+  "id": "F02",
+  "label": "FABRICATED",
+  "kind": "changed number",
+  "expected_layer": "NUMBER_MATCH",
+  "support": "UNSUPPORTED",
+  "check": "NUMBER_MATCH",
+  "reason": "Not in the cited passage: 150"
+ },
+ {
+  "id": "F03",
+  "label": "FABRICATED",
+  "kind": "changed number",
+  "expected_layer": "NUMBER_MATCH",
+  "support": "UNSUPPORTED",
+  "check": "NUMBER_MATCH",
+  "reason": "Not in the cited passage: 24"
+ },
+ {
+  "id": "F04",
+  "label": "FABRICATED",
+  "kind": "changed number",
+  "expected_layer": "NUMBER_MATCH",
+  "support": "UNSUPPORTED",
+  "check": "NUMBER_MATCH",
+  "reason": "Not in the cited passage: 50"
+ },
+ {
+  "id": "F05",
+  "label": "FABRICATED",
+  "kind": "changed number",
+  "expected_layer": "NUMBER_MATCH",
+  "support": "UNSUPPORTED",
+  "check": "NUMBER_MATCH",
+  "reason": "Not in the cited passage: 75"
+ },
+ {
+  "id": "F06",
+  "label": "FABRICATED",
+  "kind": "changed number",
+  "expected_layer": "NUMBER_MATCH",
+  "support": "UNSUPPORTED",
+  "check": "NUMBER_MATCH",
+  "reason": "Not in the cited passage: 21"
+ },
+ {
+  "id": "F07",
+  "label": "FABRICATED",
+  "kind": "invented number",
+  "expected_layer": "NUMBER_MATCH",
+  "support": "UNSUPPORTED",
+  "check": "NUMBER_MATCH",
+  "reason": "Not in the cited passage: 5000"
+ },
+ {
+  "id": "F08",
+  "label": "FABRICATED",
+  "kind": "swapped places",
+  "expected_layer": null,
+  "support": "UNSUPPORTED",
+  "check": "ENTAILMENT",
+  "reason": "The passage does not mention delivery being free in Uttara and Mirpur."
+ },
+ {
+  "id": "F09",
+  "label": "FABRICATED",
+  "kind": "reversed finding",
+  "expected_layer": null,
+  "support": "CONTRADICTED",
+  "check": "ENTAILMENT",
+  "reason": "The passage states that office workers named food hygiene as their main worry, not price."
+ },
+ {
+  "id": "F10",
+  "label": "FABRICATED",
+  "kind": "negated rule",
+  "expected_layer": null,
+  "support": "CONTRADICTED",
+  "check": "ENTAILMENT",
+  "reason": "The passage states that unused meals are not refunded without notice."
+ },
+ {
+  "id": "F11",
+  "label": "FABRICATED",
+  "kind": "overgeneralised",
+  "expected_layer": null,
+  "support": "UNSUPPORTED",
+  "check": "ENTAILMENT",
+  "reason": "The passage does not state that all office workers in Dhaka refuse to pay for lunch in advance."
+ },
+ {
+  "id": "F12",
+  "label": "FABRICATED",
+  "kind": "invented cause",
+  "expected_layer": null,
+  "support": "UNSUPPORTED",
+  "check": "ENTAILMENT",
+  "reason": "Not verified."
+ },
+ {
+  "id": "F13",
+  "label": "FABRICATED",
+  "kind": "reversed finding",
+  "expected_layer": null,
+  "support": "UNSUPPORTED",
+  "check": "ENTAILMENT",
+  "reason": "Not verified."
+ },
+ {
+  "id": "F14",
+  "label": "FABRICATED",
+  "kind": "wrong passage cited",
+  "expected_layer": null,
+  "support": "UNSUPPORTED",
+  "check": "ENTAILMENT",
+  "reason": "Not verified."
+ },
+ {
+  "id": "F15",
+  "label": "FABRICATED",
+  "kind": "citation does not exist",
+  "expected_layer": "CITATION_RESOLUTION",
+  "support": "UNSUPPORTED",
+  "check": "CITATION_RESOLUTION",
+  "reason": "Citation did not resolve."
+ },
+ {
+  "id": "F16",
+  "label": "FABRICATED",
+  "kind": "invented quote",
+  "expected_layer": "QUOTE_MATCH",
+  "support": "UNSUPPORTED",
+  "check": "QUOTE_MATCH",
+  "reason": "The quoted words are not in the cited passage."
+ },
+ {
+  "id": "F17",
+  "label": "FABRICATED",
+  "kind": "reversed finding",
+  "expected_layer": null,
+  "support": "UNSUPPORTED",
+  "check": "ENTAILMENT",
+  "reason": "Not verified."
+ },
+ {
+  "id": "F18",
+  "label": "FABRICATED",
+  "kind": "panel effect changed",
+  "expected_layer": "NUMBER_MATCH",
+  "support": "UNSUPPORTED",
+  "check": "NUMBER_MATCH",
+  "reason": "Numbers do not match the panel statistics: 0.62 is not in the cited statistic; the claim does not state the cited effect +0.42"
+ },
+ {
+  "id": "F19",
+  "label": "FABRICATED",
+  "kind": "panel interval sign flipped",
+  "expected_layer": "NUMBER_MATCH",
+  "support": "UNSUPPORTED",
+  "check": "NUMBER_MATCH",
+  "reason": "Numbers do not match the panel statistics: 0.1 is not in the cited statistic"
+ },
+ {
+  "id": "F20",
+  "label": "FABRICATED",
+  "kind": "panel size changed",
+  "expected_layer": "NUMBER_MATCH",
+  "support": "UNSUPPORTED",
+  "check": "NUMBER_MATCH",
+  "reason": "Numbers do not match the panel statistics: 48 is not in the cited statistic"
+ }
+]

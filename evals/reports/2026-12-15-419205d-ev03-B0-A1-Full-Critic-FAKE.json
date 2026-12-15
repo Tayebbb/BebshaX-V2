@@ -1,0 +1,346 @@
+{
+  "arms": [
+    "Full",
+    "B0",
+    "A1",
+    "Full-Critic"
+  ],
+  "rows": [
+    {
+      "id": "G1",
+      "Full": {
+        "arm": "Full",
+        "status": "PUBLISHED",
+        "success": 1.0,
+        "degraded": false,
+        "elapsed_s": 0.1,
+        "calls": 155,
+        "tokens": 88900,
+        "diversity": 0.7715,
+        "citation_validity": 0.75,
+        "claims": 6,
+        "valid_responses": 47,
+        "completeness": 0.9792
+      },
+      "B0": {
+        "arm": "B0",
+        "success": 1.0,
+        "elapsed_s": 0.0,
+        "calls": 1,
+        "tokens": 2017,
+        "diversity": 0.9985,
+        "citation_validity": 1.0,
+        "claims": 1,
+        "valid_responses": 24,
+        "personas_returned": 24,
+        "completeness": 0.5
+      },
+      "A1": {
+        "arm": "A1",
+        "success": 1.0,
+        "error": null,
+        "turns": 5,
+        "searches": 1,
+        "elapsed_s": 0.0,
+        "calls": 5,
+        "tokens": 8402,
+        "diversity": 0.9985,
+        "citation_validity": 0.5,
+        "claims": 2,
+        "valid_responses": 48,
+        "completeness": 1.0
+      },
+      "Full-Critic": {
+        "arm": "Full-Critic",
+        "status": "PUBLISHED",
+        "success": 1.0,
+        "degraded": false,
+        "elapsed_s": 0.1,
+        "calls": 150,
+        "tokens": 84433,
+        "diversity": 0.7715,
+        "citation_validity": 0.75,
+        "claims": 6,
+        "valid_responses": 47,
+        "completeness": 0.9792
+      }
+    },
+    {
+      "id": "G4",
+      "Full": {
+        "arm": "Full",
+        "status": "PUBLISHED",
+        "success": 1.0,
+        "degraded": false,
+        "elapsed_s": 0.2,
+        "calls": 154,
+        "tokens": 87751,
+        "diversity": 0.7662,
+        "citation_validity": 0.75,
+        "claims": 6,
+        "valid_responses": 47,
+        "completeness": 0.9792
+      },
+      "B0": {
+        "arm": "B0",
+        "success": 1.0,
+        "elapsed_s": 0.0,
+        "calls": 1,
+        "tokens": 1991,
+        "diversity": 0.9985,
+        "citation_validity": 1.0,
+        "claims": 1,
+        "valid_responses": 24,
+        "personas_returned": 24,
+        "completeness": 0.5
+      },
+      "A1": {
+        "arm": "A1",
+        "success": 1.0,
+        "error": null,
+        "turns": 5,
+        "searches": 1,
+        "elapsed_s": 0.0,
+        "calls": 5,
+        "tokens": 8321,
+        "diversity": 0.9985,
+        "citation_validity": 0.5,
+        "claims": 2,
+        "valid_responses": 48,
+        "completeness": 1.0
+      },
+      "Full-Critic": {
+        "arm": "Full-Critic",
+        "status": "PUBLISHED",
+        "success": 1.0,
+        "degraded": false,
+        "elapsed_s": 0.1,
+        "calls": 150,
+        "tokens": 83983,
+        "diversity": 0.7662,
+        "citation_validity": 0.75,
+        "claims": 6,
+        "valid_responses": 47,
+        "completeness": 0.9792
+      }
+    }
+  ],
+  "paired": {
+    "Full vs B0": {
+      "success": {
+        "n": 2,
+        "delta": "Full - B0",
+        "value": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "ci_excludes_0": false
+      },
+      "completeness": {
+        "n": 2,
+        "delta": "Full - B0",
+        "value": 0.4792,
+        "ci95": [
+          0.4792,
+          0.4792
+        ],
+        "ci_excludes_0": true
+      },
+      "citation_validity": {
+        "n": 2,
+        "delta": "Full - B0",
+        "value": -0.25,
+        "ci95": [
+          -0.25,
+          -0.25
+        ],
+        "ci_excludes_0": true
+      },
+      "diversity": {
+        "n": 2,
+        "delta": "Full - B0",
+        "value": -0.2297,
+        "ci95": [
+          -0.2323,
+          -0.227
+        ],
+        "ci_excludes_0": true
+      },
+      "elapsed_s": {
+        "n": 2,
+        "delta": "Full - B0",
+        "value": 0.15,
+        "ci95": [
+          0.1,
+          0.2
+        ],
+        "ci_excludes_0": true
+      },
+      "calls": {
+        "n": 2,
+        "delta": "Full - B0",
+        "value": 153.5,
+        "ci95": [
+          153,
+          154
+        ],
+        "ci_excludes_0": true
+      },
+      "tokens": {
+        "n": 2,
+        "delta": "Full - B0",
+        "value": 86321.5,
+        "ci95": [
+          85760,
+          86883
+        ],
+        "ci_excludes_0": true
+      }
+    },
+    "Full vs A1": {
+      "success": {
+        "n": 2,
+        "delta": "Full - A1",
+        "value": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "ci_excludes_0": false
+      },
+      "completeness": {
+        "n": 2,
+        "delta": "Full - A1",
+        "value": -0.0208,
+        "ci95": [
+          -0.0208,
+          -0.0208
+        ],
+        "ci_excludes_0": true
+      },
+      "citation_validity": {
+        "n": 2,
+        "delta": "Full - A1",
+        "value": 0.25,
+        "ci95": [
+          0.25,
+          0.25
+        ],
+        "ci_excludes_0": true
+      },
+      "diversity": {
+        "n": 2,
+        "delta": "Full - A1",
+        "value": -0.2297,
+        "ci95": [
+          -0.2323,
+          -0.227
+        ],
+        "ci_excludes_0": true
+      },
+      "elapsed_s": {
+        "n": 2,
+        "delta": "Full - A1",
+        "value": 0.15,
+        "ci95": [
+          0.1,
+          0.2
+        ],
+        "ci_excludes_0": true
+      },
+      "calls": {
+        "n": 2,
+        "delta": "Full - A1",
+        "value": 149.5,
+        "ci95": [
+          149,
+          150
+        ],
+        "ci_excludes_0": true
+      },
+      "tokens": {
+        "n": 2,
+        "delta": "Full - A1",
+        "value": 79964,
+        "ci95": [
+          79430,
+          80498
+        ],
+        "ci_excludes_0": true
+      }
+    },
+    "Full vs Full-Critic": {
+      "success": {
+        "n": 2,
+        "delta": "Full - Full-Critic",
+        "value": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "ci_excludes_0": false
+      },
+      "completeness": {
+        "n": 2,
+        "delta": "Full - Full-Critic",
+        "value": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "ci_excludes_0": false
+      },
+      "citation_validity": {
+        "n": 2,
+        "delta": "Full - Full-Critic",
+        "value": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "ci_excludes_0": false
+      },
+      "diversity": {
+        "n": 2,
+        "delta": "Full - Full-Critic",
+        "value": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "ci_excludes_0": false
+      },
+      "elapsed_s": {
+        "n": 2,
+        "delta": "Full - Full-Critic",
+        "value": 0.05,
+        "ci95": [
+          0.0,
+          0.1
+        ],
+        "ci_excludes_0": false
+      },
+      "calls": {
+        "n": 2,
+        "delta": "Full - Full-Critic",
+        "value": 4.5,
+        "ci95": [
+          4,
+          5
+        ],
+        "ci_excludes_0": true
+      },
+      "tokens": {
+        "n": 2,
+        "delta": "Full - Full-Critic",
+        "value": 4117.5,
+        "ci95": [
+          3768,
+          4467
+        ],
+        "ci_excludes_0": true
+      }
+    }
+  }
+}

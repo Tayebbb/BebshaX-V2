@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bebshax.dev/contracts/agent/interview_turn.schema.json",
+  "title": "InterviewTurn",
+  "description": "Persona interview reply for ONE founder question (AI-10, FR-15). `reply` is shown to the founder with a SYNTHETIC label. `stated_facts` lists every fact about itself the persona asserted in the reply, so the drift check can compare them with the identity card and earlier turns. `about` is `q<n>@<scenario_id>` for a survey answer, or a card field name. persona_id, interview_id and ordinal are attached by the node, never taken from the model.",
+  "type": "object",
+  "required": ["reply", "stated_facts"],
+  "additionalProperties": false,
+  "properties": {
+    "reply": { "type": "string", "minLength": 1, "maxLength": 800 },
+    "stated_facts": {
+      "type": "array", "maxItems": 8,
+      "items": {
+        "type": "object", "required": ["about", "value"], "additionalProperties": false,
+        "properties": {
+          "about": { "type": "string", "pattern": "^(q[0-9]{1,2}@scn_[0-9A-Za-z]+|age|occupation|first_language)$" },
+          "value": { "type": ["integer", "string"] }
+        }
+      }
+    }
+  }
+}

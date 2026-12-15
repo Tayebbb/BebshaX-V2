@@ -8,9 +8,9 @@ node.failed exactly once (events carry dedupe keys, so a re-executed node does n
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Awaitable, Callable
+from typing import Awaitable, Callable
 
 from ..llm import BudgetExceeded, Gateway, InvalidOutput, ProviderError, ProviderUnavailable, RunContext
 from ..tools import Scope, ToolError, ToolRegistry
@@ -64,6 +64,12 @@ class Deps:
     store: RunStore
     data: DataStore
     gate: PublishGate
+    retry_internal_errors: bool = False
+    # EV-03 ablation only ("Full − Critic"): skip the verifier and accept every claim unchecked. Only the
+    # evaluation runner sets this; the product's run worker never does.
+    ablation_no_critic: bool = False
+    # Passage text seen by this process, keyed by chunk id. Never stored in run_step or checkpoints.
+    passages: dict[str, str] = field(default_factory=dict, repr=False)
 
     @property
     def scope(self) -> Scope:
@@ -88,10 +94,10 @@ class Deps:
 async def step(d: Deps, node: str, step_key: str, fn: Callable[[], Awaitable[dict]],
                summary: Callable[[dict], str] | None = None, *, events: bool = True) -> dict:
     """Run fn once per (run_id, step_key). Its result must be JSON-serializable."""
+    await d.check_cancel()
     done = await d.store.get_step(d.run_id, step_key)
     if done is not None:
         return done["update"]
-    await d.check_cancel()
     if events:
         await d.emit("node.started", node, {"node": node, "step_key": step_key}, f"{step_key}:started")
     try:
@@ -103,12 +109,12 @@ async def step(d: Deps, node: str, step_key: str, fn: Callable[[], Awaitable[dic
                                                 "summary": _safe_summary(exc)}, f"{step_key}:failed")
         raise
     json.dumps(out)  # fail fast on anything that cannot be stored in run_step
-    await d.store.put_step(d.run_id, step_key, {"update": out})
+    completion = None
     if events:
-        payload: dict[str, Any] = {"node": node, "step_key": step_key}
+        completion = {"node": node, "step_key": step_key}
         if summary:
-            payload["summary"] = summary(out)[:240]
-        await d.emit("node.completed", node, payload, f"{step_key}:completed")
+            completion["summary"] = summary(out)[:240]
+    await d.store.put_step(d.run_id, step_key, {"update": out}, node=node, completion=completion)
     return out
 
 

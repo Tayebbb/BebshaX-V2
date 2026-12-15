@@ -109,10 +109,24 @@ class Gateway:
             return res
 
     async def embed(self, texts: list[str], ctx: RunContext, step_key: str | None = None,
-                    prompt_id: str = "embed@1") -> EmbedResult:
+                    prompt_id: str = "embed@1", *, required_route: Route | None = None,
+                    validate: Callable[[EmbedResult], None] | None = None) -> EmbedResult:
         routes = self._routes(Tier.EMBED, ctx)
-        served = await self._with_failover(ctx, routes, prompt_id, step_key, sum(len(t) for t in texts) // 4 + 1,
-                                           lambda p, model: p.embed(model, texts))
+        if required_route is not None:
+            routes = [route for route in routes if route == required_route][:1]
+
+        async def embed(provider: Provider, model: str) -> EmbedResult:
+            try:
+                result = await provider.embed(model, texts)
+                if validate is not None:
+                    validate(result)
+            except ProviderError as error:
+                # A provider may echo evidence in its diagnostic.
+                raise ProviderError(error.kind, "Embedding request failed.", error.retry_after_s) from None
+            return result
+
+        served = await self._with_failover(ctx, routes, prompt_id, step_key,
+                                           sum(len(t) for t in texts) // 4 + 1, embed)
         er: EmbedResult = served.result
         await self._record(ctx, prompt_id, step_key, served.route, ProviderResult("", er.tokens_in, 0),
                            served.latency_ms, "ok", None, failover=served.is_failover)
@@ -233,8 +247,11 @@ class Gateway:
         v = self._validator(req.schema)
         errs = sorted(v.iter_errors(data), key=lambda e: list(e.absolute_path))
         if errs:
-            e = errs[0]
-            raise _BadOutput(f"{'/'.join(map(str, e.absolute_path)) or '<root>'}: {e.message[:200]}")
+            problems = [
+                f"{'/'.join(map(str, error.absolute_path)) or '<root>'}: {error.message[:200]}"
+                for error in errs[:24]
+            ]
+            raise _BadOutput("; ".join(problems))
         problems = check(data) if check else []
         if problems:
             raise _BadOutput("; ".join(p[:200] for p in problems[:5]))
@@ -249,6 +266,8 @@ class Gateway:
     async def _record(self, ctx: RunContext, prompt_id: str, step_key: str | None, route: Route, pr: ProviderResult,
                       latency_ms: int, status: str, kind: FailureKind | None, *, cache_hit: bool = False,
                       failover: bool = False) -> None:
+        if ctx.run_id is None:
+            return
         await self.recorder.record(CallRecord(
             run_id=ctx.run_id, step_key=step_key, provider=route.provider, model=route.model, prompt_id=prompt_id,
             tokens_in=0 if cache_hit else pr.tokens_in, tokens_out=0 if cache_hit else pr.tokens_out,

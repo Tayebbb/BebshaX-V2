@@ -151,6 +151,18 @@ def test_sources_reach_the_verifier_only_as_escaped_untrusted_blocks():
     assert body.count("</untrusted_source>") == 1
 
 
+def test_each_critic_review_group_pairs_the_claim_with_only_its_citations():
+    h, _ = verify([
+        ev("c1", "Office lunch prices states: a typical office lunch costs between 120 and 180 taka."),
+        ev("c2", "Tiffin service interviews states: hygiene was the most cited complaint.", chunk="chk_F002"),
+    ])
+    body = critic_requests(h)[0].messages[0]["content"]
+    first = body.split('<claim_review ref="c1">', 1)[1].split("</claim_review>", 1)[0]
+    second = body.split('<claim_review ref="c2">', 1)[1].split("</claim_review>", 1)[0]
+    assert "typical office lunch" in first and 'id="c1.1"' in first and 'id="c2.1"' not in first
+    assert "hygiene was the most cited complaint" in second and 'id="c2.1"' in second and 'id="c1.1"' not in second
+
+
 def test_contradictions_and_gaps_are_checked_against_known_ids():
     reply = lambda inp: {"claims": [{"claim_ref": x["ref"], "support": "SUPPORTED", "reason": "Fine."}
                                     for x in inp["claims"] if x["judge"]],

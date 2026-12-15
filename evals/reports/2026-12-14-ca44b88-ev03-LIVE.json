@@ -1,0 +1,309 @@
+{
+  "rows": [
+    {
+      "id": "G1",
+      "Full": {
+        "arm": "Full",
+        "status": "PUBLISHED",
+        "success": 1.0,
+        "degraded": false,
+        "elapsed_s": 76.4,
+        "calls": 184,
+        "tokens": 181797,
+        "diversity": 0.0566,
+        "citation_validity": 1.0,
+        "claims": 7,
+        "valid_responses": 48,
+        "completeness": 1.0
+      },
+      "B0": {
+        "arm": "B0",
+        "success": 1.0,
+        "elapsed_s": 39.2,
+        "calls": 1,
+        "tokens": 4739,
+        "diversity": 0.6373,
+        "citation_validity": 1.0,
+        "claims": 5,
+        "valid_responses": 48,
+        "personas_returned": 24,
+        "completeness": 1.0
+      }
+    },
+    {
+      "id": "G2",
+      "Full": {
+        "arm": "Full",
+        "status": "PUBLISHED",
+        "success": 1.0,
+        "degraded": false,
+        "elapsed_s": 74.4,
+        "calls": 231,
+        "tokens": 247535,
+        "diversity": 0.1459,
+        "citation_validity": null,
+        "claims": 4,
+        "valid_responses": 48,
+        "completeness": 1.0
+      },
+      "B0": {
+        "arm": "B0",
+        "success": 1.0,
+        "elapsed_s": 36.6,
+        "calls": 1,
+        "tokens": 5240,
+        "diversity": 0.3932,
+        "citation_validity": null,
+        "claims": 5,
+        "valid_responses": 48,
+        "personas_returned": 24,
+        "completeness": 1.0
+      }
+    },
+    {
+      "id": "G3",
+      "Full": {
+        "arm": "Full",
+        "status": "PUBLISHED",
+        "success": 1.0,
+        "degraded": false,
+        "elapsed_s": 66.4,
+        "calls": 194,
+        "tokens": 198327,
+        "diversity": 0.1558,
+        "citation_validity": null,
+        "claims": 4,
+        "valid_responses": 48,
+        "completeness": 1.0
+      },
+      "B0": {
+        "arm": "B0",
+        "success": 1.0,
+        "elapsed_s": 17.6,
+        "calls": 1,
+        "tokens": 3160,
+        "diversity": 0.5314,
+        "citation_validity": 1.0,
+        "claims": 5,
+        "valid_responses": 24,
+        "personas_returned": 24,
+        "completeness": 0.5
+      }
+    },
+    {
+      "id": "G4",
+      "Full": {
+        "arm": "Full",
+        "status": "PUBLISHED",
+        "success": 1.0,
+        "degraded": false,
+        "elapsed_s": 94.2,
+        "calls": 179,
+        "tokens": 205264,
+        "diversity": 0.1796,
+        "citation_validity": 1.0,
+        "claims": 9,
+        "valid_responses": 48,
+        "completeness": 1.0
+      },
+      "B0": {
+        "arm": "B0",
+        "success": 1.0,
+        "elapsed_s": 21.6,
+        "calls": 1,
+        "tokens": 4027,
+        "diversity": 0.2765,
+        "citation_validity": 1.0,
+        "claims": 8,
+        "valid_responses": 24,
+        "personas_returned": 12,
+        "completeness": 0.5
+      }
+    },
+    {
+      "id": "G5",
+      "Full": {
+        "arm": "Full",
+        "status": "PUBLISHED",
+        "success": 1.0,
+        "degraded": false,
+        "elapsed_s": 78.3,
+        "calls": 239,
+        "tokens": 250175,
+        "diversity": 0.3015,
+        "citation_validity": null,
+        "claims": 3,
+        "valid_responses": 48,
+        "completeness": 1.0
+      },
+      "B0": {
+        "arm": "B0",
+        "success": 1.0,
+        "elapsed_s": 13.5,
+        "calls": 1,
+        "tokens": 3098,
+        "diversity": 0.6991,
+        "citation_validity": null,
+        "claims": 3,
+        "valid_responses": 24,
+        "personas_returned": 24,
+        "completeness": 0.5
+      }
+    },
+    {
+      "id": "G6",
+      "Full": {
+        "arm": "Full",
+        "status": "PUBLISHED",
+        "success": 1.0,
+        "degraded": false,
+        "elapsed_s": 72.1,
+        "calls": 208,
+        "tokens": 218673,
+        "diversity": 0.1457,
+        "citation_validity": null,
+        "claims": 5,
+        "valid_responses": 48,
+        "completeness": 1.0
+      },
+      "B0": {
+        "arm": "B0",
+        "success": 1.0,
+        "elapsed_s": 16.5,
+        "calls": 1,
+        "tokens": 3323,
+        "diversity": 0.7547,
+        "citation_validity": 1.0,
+        "claims": 6,
+        "valid_responses": 24,
+        "personas_returned": 24,
+        "completeness": 0.5
+      }
+    },
+    {
+      "id": "G7",
+      "Full": {
+        "arm": "Full",
+        "status": "PUBLISHED",
+        "success": 1.0,
+        "degraded": false,
+        "elapsed_s": 74.9,
+        "calls": 229,
+        "tokens": 240545,
+        "diversity": 0.1912,
+        "citation_validity": null,
+        "claims": 5,
+        "valid_responses": 48,
+        "completeness": 1.0
+      },
+      "B0": {
+        "arm": "B0",
+        "success": 1.0,
+        "elapsed_s": 34.6,
+        "calls": 1,
+        "tokens": 5040,
+        "diversity": 0.6852,
+        "citation_validity": null,
+        "claims": 4,
+        "valid_responses": 48,
+        "personas_returned": 24,
+        "completeness": 1.0
+      }
+    },
+    {
+      "id": "G8",
+      "Full": {
+        "arm": "Full",
+        "status": "PUBLISHED",
+        "success": 1.0,
+        "degraded": false,
+        "elapsed_s": 68.5,
+        "calls": 203,
+        "tokens": 212005,
+        "diversity": 0.2672,
+        "citation_validity": null,
+        "claims": 4,
+        "valid_responses": 48,
+        "completeness": 1.0
+      },
+      "B0": {
+        "arm": "B0",
+        "success": 1.0,
+        "elapsed_s": 32.8,
+        "calls": 1,
+        "tokens": 5063,
+        "diversity": 0.3536,
+        "citation_validity": null,
+        "claims": 6,
+        "valid_responses": 48,
+        "personas_returned": 24,
+        "completeness": 1.0
+      }
+    }
+  ],
+  "paired": {
+    "success": {
+      "n": 8,
+      "full_minus_b0": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "ci_excludes_0": false
+    },
+    "completeness": {
+      "n": 8,
+      "full_minus_b0": 0.25,
+      "ci95": [
+        0.0625,
+        0.4375
+      ],
+      "ci_excludes_0": true
+    },
+    "citation_validity": {
+      "n": 2,
+      "full_minus_b0": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "ci_excludes_0": false
+    },
+    "diversity": {
+      "n": 8,
+      "full_minus_b0": -0.3609,
+      "ci95": [
+        -0.4879,
+        -0.2294
+      ],
+      "ci_excludes_0": true
+    },
+    "elapsed_s": {
+      "n": 8,
+      "full_minus_b0": 49.1,
+      "ci95": [
+        40.8,
+        58.6375
+      ],
+      "ci_excludes_0": true
+    },
+    "calls": {
+      "n": 8,
+      "full_minus_b0": 207.375,
+      "ci95": [
+        192.375,
+        221.5
+      ],
+      "ci_excludes_0": true
+    },
+    "tokens": {
+      "n": 8,
+      "full_minus_b0": 215078.875,
+      "ci95": [
+        198646,
+        230554.5
+      ],
+      "ci_excludes_0": true
+    }
+  }
+}

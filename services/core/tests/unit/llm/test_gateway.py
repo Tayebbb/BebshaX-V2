@@ -163,6 +163,42 @@ def test_prompt_problems_neither_retry_nor_fail_over(kind):
 
 # ---------- structured output repair ----------
 
+def test_repair_reports_independent_schema_errors_together():
+    from dataclasses import replace
+
+    from bebshax.llm.gateway import _BadOutput
+
+    gateway = Gateway(config=GatewayConfig(), providers={})
+    request = replace(req(), schema={
+        "type": "object",
+        "required": ["hypotheses", "questions"],
+        "additionalProperties": False,
+        "properties": {"hypotheses": {}, "questions": {}},
+    })
+    with pytest.raises(_BadOutput) as error:
+        gateway._parse(request, '{"ResearchPlan": {}}')
+    assert "'hypotheses' is a required property" in str(error.value)
+    assert "'questions' is a required property" in str(error.value)
+    assert "Additional properties" in str(error.value)
+
+def test_repair_reports_invalid_identifier_patterns_at_each_path():
+    from dataclasses import replace
+
+    from bebshax.llm.gateway import _BadOutput
+
+    gateway = Gateway(config=GatewayConfig(), providers={})
+    request = replace(req(), schema={
+        "type": "object",
+        "properties": {
+            "hypothesis_id": {"pattern": "^h[0-9]{1,2}$"},
+            "question_id": {"pattern": "^q[0-9]{1,2}$"},
+        },
+    })
+    with pytest.raises(_BadOutput) as error:
+        gateway._parse(request, '{"hypothesis_id":"H1","question_id":"q১"}')
+    assert "hypothesis_id:" in str(error.value)
+    assert "question_id:" in str(error.value)
+
 def test_one_repair_then_success():
     gw, p, _ = make()
     p.fail_next("invalid")

@@ -124,16 +124,16 @@ async def respond(task: dict, runtime: Runtime[Deps]) -> Command:
                       temperature=0.9, seed=call_seed(task["seed"], pid, scn, variant), max_output_tokens=1024)
         req = replace(req, timeout_s=PERSONA_TIMEOUT_S)
         answers, valid = None, False
-        for attempt in range(2):  # one repair on rule violations (schema repairs happen in the gateway)
-            try:
-                answers = (await d.gateway.generate(req, d.llm_ctx)).data["answers"]
-            except InvalidOutput:
-                break
-            problems = answer_errors(answers, task["questions"]) + fidelity_errors(answers, task["persona"])
-            if not problems:
-                valid = True
-                break
-            req = _with_feedback(req, problems)
+        def check(data: dict) -> list[str]:
+            nonlocal answers
+            answers = data["answers"]
+            return answer_errors(answers, task["questions"]) + fidelity_errors(answers, task["persona"])
+
+        try:
+            await d.gateway.generate(req, d.llm_ctx, max_repairs=1, check=check)
+            valid = True
+        except InvalidOutput:
+            pass
         rec = {"persona_id": pid, "scenario_id": scn, "variant": variant, "valid": valid, "answers": answers or []}
         await d.data.save_response(d.run_id, rec)
         return {"persona_id": pid, "scenario_id": scn, "variant": variant, "valid": valid}
@@ -146,12 +146,6 @@ async def respond(task: dict, runtime: Runtime[Deps]) -> Command:
                      {"completed": done, "total": task["total"], "invalid": invalid, "variant": variant},
                      f"progress:{variant}:{done}")
     return Command(update={"responses": [ref]}, goto="panel_done" if variant == "BASE" else "robustness_done")
-
-
-def _with_feedback(req, problems: list[str]):
-    note = {"role": "user", "content": "Your answers broke these rules: " + "; ".join(problems)[:600]
-            + ". Answer again following the question kinds exactly."}
-    return replace(req, messages=req.messages + (note,))
 
 
 async def panel_done(state: ResearchState, runtime: Runtime[Deps]) -> dict:

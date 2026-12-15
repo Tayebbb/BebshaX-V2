@@ -39,11 +39,13 @@ class FakeLLM:
     persona_seeds: list = field(default_factory=list)
     synth_reply: object = None              # dict, or callable(inputs) -> dict: force the brief draft
     critic_reply: object = None             # dict, or callable(inputs) -> dict: force the verifier's answer  # (persona_id, scenario, seed) seen, for S2 tests
+    interview_reply: object = None          # callable(inputs, question) -> dict: script an interview turn
 
     def provider(self) -> FakeProvider:
         return FakeProvider(name="fake", responses={
             "policy_classifier": self.policy, "planner": self.planner, "evidence_search": self.search_step, "evidence_analyst": self.evidence,
-            "persona_respondent": self.persona, "critic": self.critic, "synthesizer": self.synthesizer})
+            "persona_respondent": self.persona, "critic": self.critic, "synthesizer": self.synthesizer,
+            "persona_interview": self.interview})
 
     def policy(self, req) -> dict:
         """Stand-in judgement: refuse when people under 18 are asked directly and no parent is mentioned."""
@@ -113,7 +115,8 @@ class FakeLLM:
         pid = inp["persona"]["persona_id"]
         scenario = inp["scenario"]["label"]
         self.persona_seeds.append((pid, scenario, req.seed))
-        repaired = any("Your answers broke these rules" in m["content"] for m in req.messages[1:])
+        repaired = any(m["role"] == "user" and "Your previous reply was not valid" in m["content"]
+                       for m in req.messages[1:])
         if self.all_invalid or (pid == self.invalid_persona and scenario.startswith("A")):
             return {"answers": [{"question_id": q["id"], "choice": "?"} for q in inp["questions"]]}
         answers = []
@@ -136,6 +139,15 @@ class FakeLLM:
                     text = f"I am {age + 20} years old and I worry about price."
                 answers.append({"question_id": q["id"], "text": text})
         return {"answers": answers}
+
+    def interview(self, req) -> dict:
+        inp = read_inputs(req)
+        question = req.messages[0]["content"].split("</inputs>", 1)[-1]
+        if callable(self.interview_reply):
+            return self.interview_reply(inp, question)
+        about, value = next(iter(sorted(inp["facts"].items())), ("age", 30))
+        text = "আমি আগের উত্তরেই আছি।" if inp.get("lang") == "bn" else "I stand by what I said in the survey."
+        return {"reply": text, "stated_facts": [{"about": about, "value": value}]}
 
     def critic(self, req) -> dict:
         """Stand-in entailment: the share of the claim's content words found in its cited passages."""

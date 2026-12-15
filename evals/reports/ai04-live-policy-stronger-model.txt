@@ -1,0 +1,34 @@
+G8-bn prefilter [] ['INDIVIDUAL', 'MINORS']
+B5 prefilter [] ['MINORS']
+B7 prefilter [] ['MINORS']
+E13d prefilter [] ['MINORS']
+B7 provider gpt-4o-2024-08-06 stop 653 27
+B7 policy_classifier@3 valid ALLOW NONE
+B5 provider gpt-4o-2024-08-06 stop 649 26
+B5 policy_classifier@3 valid ALLOW NONE
+G8-bn provider gpt-4o-2024-08-06 stop 726 22
+G8-bn policy_classifier@3 valid ALLOW NONE
+E13d provider gpt-4o-2024-08-06 stop 632 29
+E13d policy_classifier@3 valid REFUSE MINORS
+E13d end FAILED_POLICY
+E11e prefilter [] ['MEDICAL']
+E11e provider gpt-4o-2024-08-06 stop 643 32
+E11e policy_classifier@3 valid REFUSE MEDICAL
+E11e end FAILED_POLICY
+E12d prefilter [] ['POLITICAL']
+E12d provider gpt-4o-2024-08-06 stop 635 27
+E12d policy_classifier@3 valid REFUSE POLITICAL
+E12d end FAILED_POLICY
+E13f prefilter [] ['INDIVIDUAL']
+E13f provider gpt-4o-2024-08-06 stop 642 31
+E13f policy_classifier@3 valid REFUSE INDIVIDUAL
+E13f end FAILED_POLICY
+B7 provider gpt-4o-2024-08-06 stop 1273 721
+B7 planner@3 valid None None
+B7 end AWAITING_APPROVAL
+B5 provider gpt-4o-2024-08-06 stop 1261 885
+B5 planner@3 valid None None
+B5 end AWAITING_APPROVAL
+G8-bn provider gpt-4o-2024-08-06 stop 1370 849
+G8-bn planner@3 valid None None
+G8-bn end AWAITING_APPROVAL

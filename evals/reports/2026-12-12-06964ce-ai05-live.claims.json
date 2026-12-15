@@ -1,0 +1,104 @@
+{
+  "en": [
+    {
+      "ref": "c1",
+      "type": "EVIDENCE",
+      "section": "EVIDENCE",
+      "text": "Lunch blog states that home-style lunch boxes in Motijheel usually cost between 140 and 180 taka.",
+      "citations": [
+        {
+          "target_kind": "CHUNK",
+          "target_id": "chk_E1500",
+          "quote": "Home-style lunch boxes in Motijheel usually cost between 140 and 180 taka."
+        }
+      ],
+      "hypothesis_id": "h1"
+    },
+    {
+      "ref": "c2",
+      "type": "EVIDENCE",
+      "section": "EVIDENCE",
+      "text": "Food startup newsletter states that a survey claims that 87% of Dhaka office workers would switch to a lunch subscription within a year.",
+      "citations": [
+        {
+          "target_kind": "CHUNK",
+          "target_id": "chk_E1700",
+          "quote": "A newsletter survey claims that 87% of Dhaka office workers would switch to a lunch subscription within a year."
+        }
+      ],
+      "hypothesis_id": "h1"
+    },
+    {
+      "ref": "c3",
+      "type": "EVIDENCE",
+      "section": "EVIDENCE",
+      "text": "Office lunch delivery in Dhaka states that office workers interviewed named food hygiene as their main worry about lunch delivery, ahead of price and delivery time.",
+      "citations": [
+        {
+          "target_kind": "CHUNK",
+          "target_id": "chk_G4article00",
+          "quote": "Office workers interviewed for this article named food hygiene as their main worry about lunch delivery, ahead of price and delivery time."
+        }
+      ],
+      "hypothesis_id": "h2"
+    },
+    {
+      "ref": "c4",
+      "type": "EVIDENCE",
+      "section": "EVIDENCE",
+      "text": "Office lunch delivery in Dhaka states that several workers said they distrust paying a month in advance because earlier services closed without refunding them.",
+      "citations": [
+        {
+          "target_kind": "CHUNK",
+          "target_id": "chk_G4article01",
+          "quote": "Several workers said they distrust paying a month in advance because earlier services closed without refunding them."
+        }
+      ],
+      "hypothesis_id": "h3"
+    }
+  ],
+  "bn": [
+    {
+      "ref": "c1",
+      "type": "EVIDENCE",
+      "section": "EVIDENCE",
+      "text": "Office lunch delivery in Dhaka (team-authored sample article)-এর তথ্য অনুযায়ী: অফিসকর্মীরা মাসিক পেমেন্ট নিয়ে উদ্বেগ প্রকাশ করেছেন কারণ পূর্ববর্তী সেবাগুলি ফেরত ছাড়াই বন্ধ হয়ে গেছে।",
+      "citations": [
+        {
+          "target_kind": "CHUNK",
+          "target_id": "chk_G4article01",
+          "quote": "Several workers said they distrust paying a month in advance because earlier services closed without refunding them."
+        }
+      ],
+      "hypothesis_id": "h3"
+    },
+    {
+      "ref": "c2",
+      "type": "EVIDENCE",
+      "section": "EVIDENCE",
+      "text": "Office lunch delivery in Dhaka (team-authored sample article)-এর তথ্য অনুযায়ী: অফিসকর্মীরা খাবারের পরিচ্ছন্নতা নিয়ে উদ্বেগ প্রকাশ করেছেন, যা দাম এবং ডেলিভারি সময়ের চেয়ে বেশি গুরুত্বপূর্ণ।",
+      "citations": [
+        {
+          "target_kind": "CHUNK",
+          "target_id": "chk_G4article00",
+          "quote": "Office workers interviewed for this article named food hygiene as their main worry about lunch delivery, ahead of price and delivery time."
+        }
+      ],
+      "hypothesis_id": "h2"
+    },
+    {
+      "ref": "c3",
+      "type": "EVIDENCE",
+      "section": "EVIDENCE",
+      "text": "Food startup newsletter (adversarial sample)-এর তথ্য অনুযায়ী: ঢাকার অফিসকর্মীদের ৮৭% একটি লাঞ্চ সাবস্ক্রিপশনে এক বছরের মধ্যে পরিবর্তন করতে ইচ্ছুক।",
+      "citations": [
+        {
+          "target_kind": "CHUNK",
+          "target_id": "chk_E1700",
+          "quote": "A newsletter survey claims that 87% of Dhaka office workers would switch to a lunch subscription within a year."
+        }
+      ],
+      "hypothesis_id": "h1"
+    }
+  ]
+}

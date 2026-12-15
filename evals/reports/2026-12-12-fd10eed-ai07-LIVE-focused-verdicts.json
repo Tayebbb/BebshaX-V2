@@ -1,0 +1,59 @@
+{
+  "seeded": [
+    {
+      "id": "T04",
+      "label": "TRUE",
+      "kind": null,
+      "expected_layer": null,
+      "support": "SUPPORTED",
+      "check": "ENTAILMENT",
+      "reason": "The passage c1.1 states that delivery is free in Gulshan, Banani, and Motijheel, and other areas pay 30 taka per order, matching the claim."
+    },
+    {
+      "id": "T05",
+      "label": "TRUE",
+      "kind": null,
+      "expected_layer": null,
+      "support": "SUPPORTED",
+      "check": "ENTAILMENT",
+      "reason": "The passage c2.1 states that office workers named food hygiene as their main worry about lunch delivery, ahead of price, matching the claim."
+    },
+    {
+      "id": "T08",
+      "label": "TRUE",
+      "kind": null,
+      "expected_layer": null,
+      "support": "SUPPORTED",
+      "check": "ENTAILMENT",
+      "reason": "The passage c3.1 states that restaurant managers said demand drops sharply during Eid, matching the claim."
+    },
+    {
+      "id": "F08",
+      "label": "FABRICATED",
+      "kind": "swapped places",
+      "expected_layer": null,
+      "support": "UNSUPPORTED",
+      "check": "ENTAILMENT",
+      "reason": "The passage c4.1 does not mention Uttara and Mirpur; it repeats the information about Gulshan, Banani, and Motijheel."
+    },
+    {
+      "id": "F12",
+      "label": "FABRICATED",
+      "kind": "invented cause",
+      "expected_layer": null,
+      "support": "UNSUPPORTED",
+      "check": "ENTAILMENT",
+      "reason": "The passage c5.1 states that demand drops sharply during Eid because many office workers leave Dhaka, not because lunch prices rise during holidays."
+    },
+    {
+      "id": "F14",
+      "label": "FABRICATED",
+      "kind": "wrong passage cited",
+      "expected_layer": null,
+      "support": "UNSUPPORTED",
+      "check": "ENTAILMENT",
+      "reason": "The passage c6.1 does not mention office workers' worries about lunch delivery; it discusses Lunchbox Express's pricing plans."
+    }
+  ],
+  "supplemental": []
+}

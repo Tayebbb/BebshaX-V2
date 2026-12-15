@@ -1,0 +1,291 @@
+{
+  "G1": null,
+  "G2-bn": null,
+  "G2": null,
+  "G3": {
+    "hypotheses": [
+      {
+        "id": "h1",
+        "text": "Customers value the additional features in the bundle and are willing to pay a higher price for them."
+      },
+      {
+        "id": "h2",
+        "text": "The basic model's lower price is more attractive to customers than the additional features of the bundle."
+      },
+      {
+        "id": "h3",
+        "text": "The two-year warranty in the bundle is a significant factor in the purchase decision."
+      },
+      {
+        "id": "h4",
+        "text": "App control and temperature presets are perceived as valuable features by customers."
+      },
+      {
+        "id": "h5",
+        "text": "Customers are price-sensitive and prefer the lowest cost option available."
+      },
+      {
+        "id": "h6",
+        "text": "Urban households in Bangladesh are interested in smart home appliances."
+      }
+    ],
+    "questions": [
+      {
+        "id": "q1",
+        "hypothesis_id": "h1",
+        "text": "How likely are you to purchase this offer at the given price? (1: Very unlikely, 5: Very likely)",
+        "kind": "LIKERT5",
+        "paraphrase": "At the stated price, how probable is it that you would buy this offer? (1: Not at all probable, 5: Extremely probable)"
+      },
+      {
+        "id": "q2",
+        "hypothesis_id": "h2",
+        "text": "Which aspect of this offer is most appealing to you?",
+        "kind": "CHOICE",
+        "options": [
+          "Price",
+          "Features",
+          "Warranty",
+          "None of these"
+        ],
+        "paraphrase": "What do you find most attractive about this offer?"
+      },
+      {
+        "id": "q3",
+        "hypothesis_id": "h3",
+        "text": "How important is the warranty period in your decision to purchase this offer? (1: Not important, 5: Very important)",
+        "kind": "LIKERT5",
+        "paraphrase": "To what extent does the warranty period influence your decision to buy this offer? (1: Not at all, 5: To a great extent)"
+      },
+      {
+        "id": "q4",
+        "hypothesis_id": "h4",
+        "text": "How valuable do you find the app control and temperature presets in this offer? (1: Not valuable, 5: Very valuable)",
+        "kind": "LIKERT5",
+        "paraphrase": "How much do you value the app control and temperature presets included in this offer? (1: Not at all, 5: Very much)"
+      },
+      {
+        "id": "q5",
+        "hypothesis_id": "h5",
+        "text": "How sensitive are you to the price when considering this offer? (1: Not sensitive, 5: Very sensitive)",
+        "kind": "LIKERT5",
+        "paraphrase": "When thinking about this offer, how much does the price affect your decision? (1: Not at all, 5: A lot)"
+      },
+      {
+        "id": "q6",
+        "hypothesis_id": "h6",
+        "text": "How interested are you in smart home appliances? (1: Not interested, 5: Very interested)",
+        "kind": "LIKERT5",
+        "paraphrase": "What is your level of interest in smart home appliances? (1: Not at all interested, 5: Extremely interested)"
+      },
+      {
+        "id": "q7",
+        "hypothesis_id": "h1",
+        "text": "What is your main reason for considering this offer?",
+        "kind": "OPEN",
+        "paraphrase": "Why are you thinking about purchasing this offer?"
+      },
+      {
+        "id": "q8",
+        "hypothesis_id": "h2",
+        "text": "What is your main reason for not considering this offer?",
+        "kind": "OPEN",
+        "paraphrase": "Why are you not interested in buying this offer?"
+      }
+    ],
+    "panel_spec": {
+      "size": 24,
+      "min_personas": 12,
+      "facets": {
+        "region": "Bangladesh",
+        "age_min": 22,
+        "age_max": 50,
+        "occupation_keywords": [
+          "urban",
+          "household",
+          "technology",
+          "appliances"
+        ]
+      },
+      "query_text": "Urban adults in Bangladesh interested in household technology and appliances"
+    },
+    "evidence_queries": [
+      "Smart kettle prices in Bangladesh",
+      "Consumer interest in smart home appliances in Bangladesh",
+      "Warranty importance in appliance purchase decisions",
+      "Price sensitivity of Bangladeshi consumers",
+      "Features valued in smart kettles",
+      "Adoption of smart home technology in urban Bangladesh"
+    ],
+    "probes": [
+      {
+        "id": "p1",
+        "hypothesis_id": "h1",
+        "text": "What specific features in the bundle make you willing to pay a higher price?"
+      },
+      {
+        "id": "p2",
+        "hypothesis_id": "h2",
+        "text": "What aspects of the basic model make it more appealing to you than the bundle?"
+      }
+    ],
+    "sensitivity": {
+      "enabled": true,
+      "variants": [
+        "PARAPHRASE",
+        "REORDER"
+      ]
+    },
+    "estimate": {
+      "calls": 151,
+      "tokens": 377500
+    }
+  },
+  "G4-bn": null,
+  "G4": null,
+  "G5": {
+    "hypotheses": [
+      {
+        "id": "h1",
+        "text": "Employees are more likely to provide honest feedback if the survey is anonymous by default."
+      },
+      {
+        "id": "h2",
+        "text": "Small business owners prefer named responses to address issues quickly."
+      },
+      {
+        "id": "h3",
+        "text": "Anonymity in surveys increases participation rates among employees."
+      },
+      {
+        "id": "h4",
+        "text": "Named responses help in identifying and rewarding proactive employees."
+      },
+      {
+        "id": "h5",
+        "text": "Employees feel more secure and valued when their feedback is anonymous."
+      },
+      {
+        "id": "h6",
+        "text": "Small business owners are concerned about the potential for dishonest feedback in anonymous surveys."
+      }
+    ],
+    "panel_spec": {
+      "size": 24,
+      "min_personas": 12,
+      "facets": {
+        "region": "Bangladesh",
+        "age_min": 25,
+        "age_max": 55,
+        "occupation_keywords": [
+          "small business owner",
+          "manager",
+          "employee"
+        ]
+      },
+      "query_text": "Small business owners and employees in Bangladesh, aged 25-55, interested in workplace feedback tools."
+    },
+    "questions": [
+      {
+        "id": "q1",
+        "hypothesis_id": "h1",
+        "text": "How likely are you to provide honest feedback if the survey is anonymous by default? (1: Very unlikely, 5: Very likely)",
+        "kind": "LIKERT5",
+        "paraphrase": "To what extent would you provide honest feedback if the survey were anonymous by default? (1: Not at all likely, 5: Extremely likely)"
+      },
+      {
+        "id": "q2",
+        "hypothesis_id": "h2",
+        "text": "Do you prefer receiving named responses to address issues quickly?",
+        "kind": "CHOICE",
+        "options": [
+          "Yes",
+          "No",
+          "No preference",
+          "None of these"
+        ],
+        "paraphrase": "Would you rather have named responses to resolve issues promptly?"
+      },
+      {
+        "id": "q3",
+        "hypothesis_id": "h3",
+        "text": "How does anonymity affect your willingness to participate in surveys? (1: Decreases willingness, 5: Increases willingness)",
+        "kind": "LIKERT5",
+        "paraphrase": "How does the anonymity of a survey influence your likelihood to participate? (1: Much less likely, 5: Much more likely)"
+      },
+      {
+        "id": "q4",
+        "hypothesis_id": "h4",
+        "text": "Do named responses help in identifying and rewarding proactive employees?",
+        "kind": "CHOICE",
+        "options": [
+          "Yes",
+          "No",
+          "Not sure",
+          "None of these"
+        ],
+        "paraphrase": "Can named responses assist in recognizing and rewarding proactive employees?"
+      },
+      {
+        "id": "q5",
+        "hypothesis_id": "h5",
+        "text": "How secure and valued do you feel when your feedback is anonymous? (1: Not secure at all, 5: Very secure)",
+        "kind": "LIKERT5",
+        "paraphrase": "To what degree do you feel secure and valued when your feedback remains anonymous? (1: Not at all, 5: Very much)"
+      },
+      {
+        "id": "q6",
+        "hypothesis_id": "h6",
+        "text": "Are you concerned about the potential for dishonest feedback in anonymous surveys?",
+        "kind": "CHOICE",
+        "options": [
+          "Yes",
+          "No",
+          "No opinion",
+          "None of these"
+        ],
+        "paraphrase": "Do you worry about the possibility of dishonest feedback in anonymous surveys?"
+      }
+    ],
+    "evidence_queries": [
+      "Employee feedback honesty in anonymous surveys Bangladesh",
+      "Small business owner preferences for named vs anonymous feedback",
+      "Survey participation rates with anonymity Bangladesh",
+      "Benefits of named feedback in employee surveys",
+      "Employee feelings of security with anonymous feedback",
+      "Concerns about dishonest feedback in anonymous surveys Bangladesh"
+    ],
+    "probes": [
+      {
+        "id": "p1",
+        "hypothesis_id": "h1",
+        "text": "What specific factors make you more likely to provide honest feedback in an anonymous survey?"
+      },
+      {
+        "id": "p2",
+        "hypothesis_id": "h2",
+        "text": "Why do you prefer named responses for addressing issues?"
+      },
+      {
+        "id": "p3",
+        "hypothesis_id": "h6",
+        "text": "What are your main concerns about dishonest feedback in anonymous surveys?"
+      }
+    ],
+    "sensitivity": {
+      "enabled": true,
+      "variants": [
+        "PARAPHRASE",
+        "REORDER"
+      ]
+    },
+    "estimate": {
+      "calls": 151,
+      "tokens": 377500
+    }
+  },
+  "G6": null,
+  "G7": null,
+  "G8-bn": null,
+  "G8": null
+}

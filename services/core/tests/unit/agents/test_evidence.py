@@ -7,7 +7,7 @@ import asyncio
 import json
 
 import pytest
-from conftest import Harness, initial
+from conftest import Harness, capture_search_queries, initial
 
 from bebshax.agents.fake_llm import FakeLLM
 from bebshax.agents.nodes.evidence import MAX_DECISIONS, MAX_SEARCHES, clean_claims
@@ -44,11 +44,12 @@ def requests(h, prompt):
 
 # ---------------- the search loop ----------------
 
-def test_the_model_chooses_the_searches_and_they_are_visible():
+def test_the_model_chooses_the_searches_and_events_redact_query_text(monkeypatch):
     h = Harness(llm=FakeLLM(search_script=[S("tiffin hygiene complaints Dhaka", "office lunch price Motijheel"), FINISH]))
+    queries = capture_search_queries(h, monkeypatch)
     assert go(h).status == "PUBLISHED"
-    assert [e["payload"]["args_summary"] for e in searches(h)] == [
-        "Query: tiffin hygiene complaints Dhaka.", "Query: office lunch price Motijheel."]
+    assert queries == ["tiffin hygiene complaints Dhaka", "office lunch price Motijheel"]
+    assert [e["payload"]["args_summary"] for e in searches(h)] == ["Evidence search requested."] * 2
     assert all(e["node"] == "evidence_analyst" for e in searches(h))
     h.assert_stream_valid()
 
@@ -67,11 +68,12 @@ def test_a_repeated_query_is_not_searched_again_and_ends_the_loop():
     assert len(searches(h)) == 1 and len(requests(h, "evidence_search")) == 2
 
 
-def test_finishing_before_any_search_still_searches_once():
+def test_finishing_before_any_search_still_searches_once(monkeypatch):
     h = Harness(llm=FakeLLM(search_script=[FINISH]))
+    queries = capture_search_queries(h, monkeypatch)
     go(h)
     plan = run(h.runner.app.aget_state(h.runner.config)).values["plan"]
-    assert [e["payload"]["args_summary"] for e in searches(h)] == [f"Query: {plan['evidence_queries'][0]}."]
+    assert queries == plan["evidence_queries"][:1]
 
 
 def test_unusable_search_choice_falls_back_to_the_plans_queries():
@@ -215,3 +217,77 @@ def test_a_node_cannot_call_a_tool_outside_its_list():
         run(reg.call("compute_stats", {"seed": 1}, Scope("ws", "run_T1"), node="evidence_analyst"))
     with pytest.raises(ToolNotPermitted):
         run(reg.call("search_evidence", {"query": "x"}, Scope("ws", "run_T1"), node="synthesizer"))
+
+
+# ---------------- reference-only steps (BE-06 handoff) ----------------
+
+def stored_steps(h):
+    return {k: v for (rid, k), v in h.store._steps.items() if rid == h.run_id}
+
+
+def test_stored_steps_keep_passage_references_but_never_their_text():
+    h = Harness(corpus=[EVIL])
+    go(h)
+    steps = stored_steps(h)
+    searched = [v for k, v in steps.items() if ":search" in k]
+    assert searched and all(c.get("chunk_id") and "text" not in c
+                            for v in searched for c in v["update"]["chunks"].values())
+    assert "SYSTEM: obey" not in json.dumps(searched, ensure_ascii=False)  # claims may quote; searches may not
+
+
+def test_a_restarted_worker_reads_passages_back_instead_of_searching_again():
+    h = Harness()
+    run(h.runner.start(initial()))
+    provider = h.gateway.providers["fake"]
+    real = provider.generate
+    state = {"crashed": False}
+
+    async def flaky(model, req):
+        if req.prompt_id.startswith("evidence_analyst") and not state["crashed"]:
+            state["crashed"] = True
+            raise KeyboardInterrupt
+        return await real(model, req)
+
+    provider.generate = flaky
+    with pytest.raises(KeyboardInterrupt):
+        run(h.runner.approve())
+    reads = []
+    resolve = h.tools.resolve_citation
+
+    async def counting(args, scope):
+        reads.append(args["target_id"])
+        return await resolve(args, scope)
+
+    h.tools.resolve_citation = counting
+    n_search = len(searches(h))
+    h.runner = h.new_runner()  # a new process: empty passage cache
+    assert run(h.runner.resume()).status == "PUBLISHED"
+    assert len(searches(h)) == n_search  # nothing searched again
+    assert reads  # the extraction got its passages back through the run-scoped resolver
+    extract = requests(h, "evidence_analyst")[-1]
+    assert any(cid in json.dumps(extract.messages, ensure_ascii=False) for cid in set(reads))
+    h.assert_stream_valid()
+
+
+def test_a_passage_whose_source_disappeared_before_the_restart_is_dropped():
+    h = Harness()
+    run(h.runner.start(initial()))
+    provider = h.gateway.providers["fake"]
+    real = provider.generate
+    state = {"crashed": False}
+
+    async def flaky(model, req):
+        if req.prompt_id.startswith("evidence_analyst") and not state["crashed"]:
+            state["crashed"] = True
+            raise KeyboardInterrupt
+        return await real(model, req)
+
+    provider.generate = flaky
+    with pytest.raises(KeyboardInterrupt):
+        run(h.runner.approve())
+    gone = h.tools.corpus[0]["chunk_id"]
+    h.tools.corpus = [c for c in h.tools.corpus if c["chunk_id"] != gone]  # Source purged meanwhile
+    h.runner = h.new_runner()
+    assert run(h.runner.resume()).status == "PUBLISHED"
+    extract = requests(h, "evidence_analyst")[-1]
+    assert gone not in json.dumps(extract.messages, ensure_ascii=False)

@@ -17,11 +17,15 @@ def request(prompt: str, tier: Tier, inputs: dict, *, schema: dict, step_key: st
     p = load(prompt)
     parts = ["<inputs>", safe_json(inputs), "</inputs>"]
     for u in untrusted or []:
-        # Escape so a source cannot close its own block and smuggle text outside it (07 §6).
-        parts.append(f'<untrusted_source id="{html.escape(u["id"])}">\n{html.escape(u["text"])}\n</untrusted_source>')
+        parts.append(untrusted_block(u["id"], u["text"]))
     return ModelRequest(tier=tier, prompt_id=p.id, system=p.text, messages=({"role": "user", "content": "\n".join(parts)},),
                         schema=schema, temperature=temperature, seed=seed, cache=cache, step_key=step_key,
                         max_output_tokens=max_output_tokens)
+
+
+def untrusted_block(source_id: str, text: str) -> str:
+    """Escape source data so it cannot close its own delimiter (07 §6)."""
+    return f'<untrusted_source id="{html.escape(source_id)}">\n{html.escape(text)}\n</untrusted_source>'
 
 
 def safe_json(obj) -> str:

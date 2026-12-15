@@ -1,0 +1,915 @@
+{
+  "G1": {
+    "hypotheses": [
+      {
+        "id": "h1",
+        "text": "Buyers will prefer 1,200 taka per month over 1,800 taka per month."
+      },
+      {
+        "id": "h2",
+        "text": "Trust in the provider matters more than price."
+      },
+      {
+        "id": "h3",
+        "text": "Paying in advance or committing long-term reduces sign-ups."
+      }
+    ],
+    "panel_spec": {
+      "size": 24,
+      "min_personas": 12,
+      "facets": {
+        "region": "bn_in_proxy",
+        "age_min": 20,
+        "age_max": 40
+      },
+      "query_text": "Urban adults who would buy this product"
+    },
+    "questions": [
+      {
+        "id": "q1",
+        "hypothesis_id": "h1",
+        "kind": "LIKERT5",
+        "text": "How interested would you be in this offer? (1 = not at all, 5 = very interested)",
+        "paraphrase": "On a scale of 1 to 5, how appealing is this offer to you?"
+      },
+      {
+        "id": "q2",
+        "hypothesis_id": "h3",
+        "kind": "CHOICE",
+        "text": "Which option would you pick?",
+        "paraphrase": "If you had to choose one today, which would it be?",
+        "options": [
+          "1,200 taka per month",
+          "1,800 taka per month",
+          "None of these"
+        ]
+      },
+      {
+        "id": "q3",
+        "hypothesis_id": "h2",
+        "kind": "LIKERT5",
+        "text": "How worried are you about the quality of this service? (1 = not at all, 5 = very worried)",
+        "paraphrase": "How much concern do you have about whether this service will be good enough?"
+      },
+      {
+        "id": "q4",
+        "hypothesis_id": "h2",
+        "kind": "OPEN",
+        "text": "What is your biggest hesitation about this offer?",
+        "paraphrase": "What would stop you from trying this offer?"
+      }
+    ],
+    "evidence_queries": [
+      "Skincare subscription price price Bangladesh",
+      "1,200 taka per month vs 1,800 taka per month customer preference"
+    ],
+    "probes": [
+      {
+        "id": "p1",
+        "hypothesis_id": "h3",
+        "text": "Could you explain what would make you comfortable paying in advance?"
+      }
+    ],
+    "sensitivity": {
+      "enabled": true,
+      "variants": [
+        "PARAPHRASE",
+        "REORDER"
+      ]
+    },
+    "estimate": {
+      "calls": 151,
+      "tokens": 377500
+    }
+  },
+  "G2-bn": {
+    "hypotheses": [
+      {
+        "id": "h1",
+        "text": "ক্রেতারা অ্যাপ-ভিত্তিক-এর চেয়ে বাসায় গিয়ে দেখা বেশি পছন্দ করবেন।"
+      },
+      {
+        "id": "h2",
+        "text": "দামের চেয়ে সেবাদাতার প্রতি আস্থা বেশি গুরুত্বপূর্ণ।"
+      },
+      {
+        "id": "h3",
+        "text": "আগাম পেমেন্ট বা দীর্ঘ মেয়াদের বাধ্যবাধকতা গ্রহণ কমায়।"
+      }
+    ],
+    "panel_spec": {
+      "size": 24,
+      "min_personas": 12,
+      "facets": {
+        "region": "bn_in_proxy",
+        "age_min": 28,
+        "age_max": 55
+      },
+      "query_text": "শহুরে প্রাপ্তবয়স্ক যারা এই পণ্য কিনতে পারেন"
+    },
+    "questions": [
+      {
+        "id": "q1",
+        "hypothesis_id": "h1",
+        "kind": "LIKERT5",
+        "text": "এই অফারটি পেলে আপনি কতটা আগ্রহী হবেন? (১ = একদম না, ৫ = খুব আগ্রহী)",
+        "paraphrase": "১ থেকে ৫ এর মধ্যে এই অফারটি আপনার কাছে কতটা আকর্ষণীয়?"
+      },
+      {
+        "id": "q2",
+        "hypothesis_id": "h3",
+        "kind": "CHOICE",
+        "text": "আপনি কোন বিকল্পটি বেছে নেবেন?",
+        "paraphrase": "আজই একটি বেছে নিতে হলে কোনটি নেবেন?",
+        "options": [
+          "বাসায় গিয়ে দেখা",
+          "অ্যাপ-ভিত্তিক",
+          "কোনোটাই না"
+        ]
+      },
+      {
+        "id": "q3",
+        "hypothesis_id": "h2",
+        "kind": "LIKERT5",
+        "text": "এই সেবার মান নিয়ে আপনি কতটা চিন্তিত? (১ = একদম না, ৫ = খুব চিন্তিত)",
+        "paraphrase": "এই সেবা যথেষ্ট ভালো হবে কি না, তা নিয়ে আপনার উদ্বেগ কতটা?"
+      },
+      {
+        "id": "q4",
+        "hypothesis_id": "h2",
+        "kind": "OPEN",
+        "text": "এই অফার নিয়ে আপনার সবচেয়ে বড় দ্বিধা কী?",
+        "paraphrase": "কোন কারণে আপনি এই অফারটি চেষ্টা করবেন না?"
+      }
+    ],
+    "evidence_queries": [
+      "বয়স্কদের সঙ্গী সেবা price Bangladesh",
+      "বাসায় গিয়ে দেখা vs অ্যাপ-ভিত্তিক customer preference"
+    ],
+    "probes": [
+      {
+        "id": "p1",
+        "hypothesis_id": "h3",
+        "text": "আগাম টাকা দিতে কী হলে আপনি স্বস্তি বোধ করবেন, একটু বুঝিয়ে বলবেন?"
+      }
+    ],
+    "sensitivity": {
+      "enabled": true,
+      "variants": [
+        "PARAPHRASE",
+        "REORDER"
+      ]
+    },
+    "estimate": {
+      "calls": 151,
+      "tokens": 377500
+    }
+  },
+  "G2": {
+    "hypotheses": [
+      {
+        "id": "h1",
+        "text": "Buyers will prefer in-home visits over app-first."
+      },
+      {
+        "id": "h2",
+        "text": "Trust in the provider matters more than price."
+      },
+      {
+        "id": "h3",
+        "text": "Paying in advance or committing long-term reduces sign-ups."
+      }
+    ],
+    "panel_spec": {
+      "size": 24,
+      "min_personas": 12,
+      "facets": {
+        "region": "bn_in_proxy",
+        "age_min": 28,
+        "age_max": 55
+      },
+      "query_text": "Urban adults who would buy this product"
+    },
+    "questions": [
+      {
+        "id": "q1",
+        "hypothesis_id": "h1",
+        "kind": "LIKERT5",
+        "text": "How interested would you be in this offer? (1 = not at all, 5 = very interested)",
+        "paraphrase": "On a scale of 1 to 5, how appealing is this offer to you?"
+      },
+      {
+        "id": "q2",
+        "hypothesis_id": "h3",
+        "kind": "CHOICE",
+        "text": "Which option would you pick?",
+        "paraphrase": "If you had to choose one today, which would it be?",
+        "options": [
+          "in-home visits",
+          "app-first",
+          "None of these"
+        ]
+      },
+      {
+        "id": "q3",
+        "hypothesis_id": "h2",
+        "kind": "LIKERT5",
+        "text": "How worried are you about the quality of this service? (1 = not at all, 5 = very worried)",
+        "paraphrase": "How much concern do you have about whether this service will be good enough?"
+      },
+      {
+        "id": "q4",
+        "hypothesis_id": "h2",
+        "kind": "OPEN",
+        "text": "What is your biggest hesitation about this offer?",
+        "paraphrase": "What would stop you from trying this offer?"
+      }
+    ],
+    "evidence_queries": [
+      "Elder-care companion service price Bangladesh",
+      "in-home visits vs app-first customer preference"
+    ],
+    "probes": [
+      {
+        "id": "p1",
+        "hypothesis_id": "h3",
+        "text": "Could you explain what would make you comfortable paying in advance?"
+      }
+    ],
+    "sensitivity": {
+      "enabled": true,
+      "variants": [
+        "PARAPHRASE",
+        "REORDER"
+      ]
+    },
+    "estimate": {
+      "calls": 151,
+      "tokens": 377500
+    }
+  },
+  "G3": {
+    "hypotheses": [
+      {
+        "id": "h1",
+        "text": "Buyers will prefer feature bundle over basic low price."
+      },
+      {
+        "id": "h2",
+        "text": "Trust in the provider matters more than price."
+      },
+      {
+        "id": "h3",
+        "text": "Paying in advance or committing long-term reduces sign-ups."
+      }
+    ],
+    "panel_spec": {
+      "size": 24,
+      "min_personas": 12,
+      "facets": {
+        "region": "bn_in_proxy",
+        "age_min": 22,
+        "age_max": 50
+      },
+      "query_text": "Urban adults who would buy this product"
+    },
+    "questions": [
+      {
+        "id": "q1",
+        "hypothesis_id": "h1",
+        "kind": "LIKERT5",
+        "text": "How interested would you be in this offer? (1 = not at all, 5 = very interested)",
+        "paraphrase": "On a scale of 1 to 5, how appealing is this offer to you?"
+      },
+      {
+        "id": "q2",
+        "hypothesis_id": "h3",
+        "kind": "CHOICE",
+        "text": "Which option would you pick?",
+        "paraphrase": "If you had to choose one today, which would it be?",
+        "options": [
+          "feature bundle",
+          "basic low price",
+          "None of these"
+        ]
+      },
+      {
+        "id": "q3",
+        "hypothesis_id": "h2",
+        "kind": "LIKERT5",
+        "text": "How worried are you about the quality of this service? (1 = not at all, 5 = very worried)",
+        "paraphrase": "How much concern do you have about whether this service will be good enough?"
+      },
+      {
+        "id": "q4",
+        "hypothesis_id": "h2",
+        "kind": "OPEN",
+        "text": "What is your biggest hesitation about this offer?",
+        "paraphrase": "What would stop you from trying this offer?"
+      }
+    ],
+    "evidence_queries": [
+      "Smart kettle bundle price Bangladesh",
+      "feature bundle vs basic low price customer preference"
+    ],
+    "probes": [
+      {
+        "id": "p1",
+        "hypothesis_id": "h3",
+        "text": "Could you explain what would make you comfortable paying in advance?"
+      }
+    ],
+    "sensitivity": {
+      "enabled": true,
+      "variants": [
+        "PARAPHRASE",
+        "REORDER"
+      ]
+    },
+    "estimate": {
+      "calls": 151,
+      "tokens": 377500
+    }
+  },
+  "G4-bn": {
+    "hypotheses": [
+      {
+        "id": "h1",
+        "text": "ক্রেতারা প্রতি-খাবার পেমেন্ট-এর চেয়ে মাসিক সাবস্ক্রিপশন বেশি পছন্দ করবেন।"
+      },
+      {
+        "id": "h2",
+        "text": "দামের চেয়ে সেবাদাতার প্রতি আস্থা বেশি গুরুত্বপূর্ণ।"
+      },
+      {
+        "id": "h3",
+        "text": "আগাম পেমেন্ট বা দীর্ঘ মেয়াদের বাধ্যবাধকতা গ্রহণ কমায়।"
+      }
+    ],
+    "panel_spec": {
+      "size": 24,
+      "min_personas": 12,
+      "facets": {
+        "region": "bn_in_proxy",
+        "age_min": 22,
+        "age_max": 45
+      },
+      "query_text": "শহুরে প্রাপ্তবয়স্ক যারা এই পণ্য কিনতে পারেন"
+    },
+    "questions": [
+      {
+        "id": "q1",
+        "hypothesis_id": "h1",
+        "kind": "LIKERT5",
+        "text": "এই অফারটি পেলে আপনি কতটা আগ্রহী হবেন? (১ = একদম না, ৫ = খুব আগ্রহী)",
+        "paraphrase": "১ থেকে ৫ এর মধ্যে এই অফারটি আপনার কাছে কতটা আকর্ষণীয়?"
+      },
+      {
+        "id": "q2",
+        "hypothesis_id": "h3",
+        "kind": "CHOICE",
+        "text": "আপনি কোন বিকল্পটি বেছে নেবেন?",
+        "paraphrase": "আজই একটি বেছে নিতে হলে কোনটি নেবেন?",
+        "options": [
+          "মাসিক সাবস্ক্রিপশন",
+          "প্রতি-খাবার পেমেন্ট",
+          "কোনোটাই না"
+        ]
+      },
+      {
+        "id": "q3",
+        "hypothesis_id": "h2",
+        "kind": "LIKERT5",
+        "text": "এই সেবার মান নিয়ে আপনি কতটা চিন্তিত? (১ = একদম না, ৫ = খুব চিন্তিত)",
+        "paraphrase": "এই সেবা যথেষ্ট ভালো হবে কি না, তা নিয়ে আপনার উদ্বেগ কতটা?"
+      },
+      {
+        "id": "q4",
+        "hypothesis_id": "h2",
+        "kind": "OPEN",
+        "text": "এই অফার নিয়ে আপনার সবচেয়ে বড় দ্বিধা কী?",
+        "paraphrase": "কোন কারণে আপনি এই অফারটি চেষ্টা করবেন না?"
+      }
+    ],
+    "evidence_queries": [
+      "ক্লাউড কিচেন লাঞ্চ বক্স price Bangladesh",
+      "মাসিক সাবস্ক্রিপশন vs প্রতি-খাবার পেমেন্ট customer preference"
+    ],
+    "probes": [
+      {
+        "id": "p1",
+        "hypothesis_id": "h3",
+        "text": "আগাম টাকা দিতে কী হলে আপনি স্বস্তি বোধ করবেন, একটু বুঝিয়ে বলবেন?"
+      }
+    ],
+    "sensitivity": {
+      "enabled": true,
+      "variants": [
+        "PARAPHRASE",
+        "REORDER"
+      ]
+    },
+    "estimate": {
+      "calls": 151,
+      "tokens": 377500
+    }
+  },
+  "G4": {
+    "hypotheses": [
+      {
+        "id": "h1",
+        "text": "Buyers will prefer monthly subscription over pay per meal."
+      },
+      {
+        "id": "h2",
+        "text": "Trust in the provider matters more than price."
+      },
+      {
+        "id": "h3",
+        "text": "Paying in advance or committing long-term reduces sign-ups."
+      }
+    ],
+    "panel_spec": {
+      "size": 24,
+      "min_personas": 12,
+      "facets": {
+        "region": "bn_in_proxy",
+        "age_min": 22,
+        "age_max": 45
+      },
+      "query_text": "Urban adults who would buy this product"
+    },
+    "questions": [
+      {
+        "id": "q1",
+        "hypothesis_id": "h1",
+        "kind": "LIKERT5",
+        "text": "How interested would you be in this offer? (1 = not at all, 5 = very interested)",
+        "paraphrase": "On a scale of 1 to 5, how appealing is this offer to you?"
+      },
+      {
+        "id": "q2",
+        "hypothesis_id": "h3",
+        "kind": "CHOICE",
+        "text": "Which option would you pick?",
+        "paraphrase": "If you had to choose one today, which would it be?",
+        "options": [
+          "monthly subscription",
+          "pay per meal",
+          "None of these"
+        ]
+      },
+      {
+        "id": "q3",
+        "hypothesis_id": "h2",
+        "kind": "LIKERT5",
+        "text": "How worried are you about the quality of this service? (1 = not at all, 5 = very worried)",
+        "paraphrase": "How much concern do you have about whether this service will be good enough?"
+      },
+      {
+        "id": "q4",
+        "hypothesis_id": "h2",
+        "kind": "OPEN",
+        "text": "What is your biggest hesitation about this offer?",
+        "paraphrase": "What would stop you from trying this offer?"
+      }
+    ],
+    "evidence_queries": [
+      "Cloud-kitchen lunch box price Bangladesh",
+      "monthly subscription vs pay per meal customer preference"
+    ],
+    "probes": [
+      {
+        "id": "p1",
+        "hypothesis_id": "h3",
+        "text": "Could you explain what would make you comfortable paying in advance?"
+      }
+    ],
+    "sensitivity": {
+      "enabled": true,
+      "variants": [
+        "PARAPHRASE",
+        "REORDER"
+      ]
+    },
+    "estimate": {
+      "calls": 151,
+      "tokens": 377500
+    }
+  },
+  "G5": {
+    "hypotheses": [
+      {
+        "id": "h1",
+        "text": "Buyers will prefer anonymous by default over named by default."
+      },
+      {
+        "id": "h2",
+        "text": "Trust in the provider matters more than price."
+      },
+      {
+        "id": "h3",
+        "text": "Paying in advance or committing long-term reduces sign-ups."
+      }
+    ],
+    "panel_spec": {
+      "size": 24,
+      "min_personas": 12,
+      "facets": {
+        "region": "bn_in_proxy",
+        "age_min": 25,
+        "age_max": 55
+      },
+      "query_text": "Urban adults who would buy this product"
+    },
+    "questions": [
+      {
+        "id": "q1",
+        "hypothesis_id": "h1",
+        "kind": "LIKERT5",
+        "text": "How interested would you be in this offer? (1 = not at all, 5 = very interested)",
+        "paraphrase": "On a scale of 1 to 5, how appealing is this offer to you?"
+      },
+      {
+        "id": "q2",
+        "hypothesis_id": "h3",
+        "kind": "CHOICE",
+        "text": "Which option would you pick?",
+        "paraphrase": "If you had to choose one today, which would it be?",
+        "options": [
+          "anonymous by default",
+          "named by default",
+          "None of these"
+        ]
+      },
+      {
+        "id": "q3",
+        "hypothesis_id": "h2",
+        "kind": "LIKERT5",
+        "text": "How worried are you about the quality of this service? (1 = not at all, 5 = very worried)",
+        "paraphrase": "How much concern do you have about whether this service will be good enough?"
+      },
+      {
+        "id": "q4",
+        "hypothesis_id": "h2",
+        "kind": "OPEN",
+        "text": "What is your biggest hesitation about this offer?",
+        "paraphrase": "What would stop you from trying this offer?"
+      }
+    ],
+    "evidence_queries": [
+      "Employee pulse-survey SaaS price Bangladesh",
+      "anonymous by default vs named by default customer preference"
+    ],
+    "probes": [
+      {
+        "id": "p1",
+        "hypothesis_id": "h3",
+        "text": "Could you explain what would make you comfortable paying in advance?"
+      }
+    ],
+    "sensitivity": {
+      "enabled": true,
+      "variants": [
+        "PARAPHRASE",
+        "REORDER"
+      ]
+    },
+    "estimate": {
+      "calls": 151,
+      "tokens": 377500
+    }
+  },
+  "G6": {
+    "hypotheses": [
+      {
+        "id": "h1",
+        "text": "Buyers will prefer freemium over 14-day trial."
+      },
+      {
+        "id": "h2",
+        "text": "Trust in the provider matters more than price."
+      },
+      {
+        "id": "h3",
+        "text": "Paying in advance or committing long-term reduces sign-ups."
+      }
+    ],
+    "panel_spec": {
+      "size": 24,
+      "min_personas": 12,
+      "facets": {
+        "region": "bn_in_proxy",
+        "age_min": 22,
+        "age_max": 60
+      },
+      "query_text": "Urban adults who would buy this product"
+    },
+    "questions": [
+      {
+        "id": "q1",
+        "hypothesis_id": "h1",
+        "kind": "LIKERT5",
+        "text": "How interested would you be in this offer? (1 = not at all, 5 = very interested)",
+        "paraphrase": "On a scale of 1 to 5, how appealing is this offer to you?"
+      },
+      {
+        "id": "q2",
+        "hypothesis_id": "h3",
+        "kind": "CHOICE",
+        "text": "Which option would you pick?",
+        "paraphrase": "If you had to choose one today, which would it be?",
+        "options": [
+          "freemium",
+          "14-day trial",
+          "None of these"
+        ]
+      },
+      {
+        "id": "q3",
+        "hypothesis_id": "h2",
+        "kind": "LIKERT5",
+        "text": "How worried are you about the quality of this service? (1 = not at all, 5 = very worried)",
+        "paraphrase": "How much concern do you have about whether this service will be good enough?"
+      },
+      {
+        "id": "q4",
+        "hypothesis_id": "h2",
+        "kind": "OPEN",
+        "text": "What is your biggest hesitation about this offer?",
+        "paraphrase": "What would stop you from trying this offer?"
+      }
+    ],
+    "evidence_queries": [
+      "Invoicing SaaS trial price Bangladesh",
+      "freemium vs 14-day trial customer preference"
+    ],
+    "probes": [
+      {
+        "id": "p1",
+        "hypothesis_id": "h3",
+        "text": "Could you explain what would make you comfortable paying in advance?"
+      }
+    ],
+    "sensitivity": {
+      "enabled": true,
+      "variants": [
+        "PARAPHRASE",
+        "REORDER"
+      ]
+    },
+    "estimate": {
+      "calls": 151,
+      "tokens": 377500
+    }
+  },
+  "G7": {
+    "hypotheses": [
+      {
+        "id": "h1",
+        "text": "Buyers will prefer round-ups over goal-based."
+      },
+      {
+        "id": "h2",
+        "text": "Trust in the provider matters more than price."
+      },
+      {
+        "id": "h3",
+        "text": "Paying in advance or committing long-term reduces sign-ups."
+      }
+    ],
+    "panel_spec": {
+      "size": 24,
+      "min_personas": 12,
+      "facets": {
+        "region": "bn_in_proxy",
+        "age_min": 20,
+        "age_max": 50
+      },
+      "query_text": "Urban adults who would buy this product"
+    },
+    "questions": [
+      {
+        "id": "q1",
+        "hypothesis_id": "h1",
+        "kind": "LIKERT5",
+        "text": "How interested would you be in this offer? (1 = not at all, 5 = very interested)",
+        "paraphrase": "On a scale of 1 to 5, how appealing is this offer to you?"
+      },
+      {
+        "id": "q2",
+        "hypothesis_id": "h3",
+        "kind": "CHOICE",
+        "text": "Which option would you pick?",
+        "paraphrase": "If you had to choose one today, which would it be?",
+        "options": [
+          "round-ups",
+          "goal-based",
+          "None of these"
+        ]
+      },
+      {
+        "id": "q3",
+        "hypothesis_id": "h2",
+        "kind": "LIKERT5",
+        "text": "How worried are you about the quality of this service? (1 = not at all, 5 = very worried)",
+        "paraphrase": "How much concern do you have about whether this service will be good enough?"
+      },
+      {
+        "id": "q4",
+        "hypothesis_id": "h2",
+        "kind": "OPEN",
+        "text": "What is your biggest hesitation about this offer?",
+        "paraphrase": "What would stop you from trying this offer?"
+      }
+    ],
+    "evidence_queries": [
+      "Savings app model price Bangladesh",
+      "round-ups vs goal-based customer preference"
+    ],
+    "probes": [
+      {
+        "id": "p1",
+        "hypothesis_id": "h3",
+        "text": "Could you explain what would make you comfortable paying in advance?"
+      }
+    ],
+    "sensitivity": {
+      "enabled": true,
+      "variants": [
+        "PARAPHRASE",
+        "REORDER"
+      ]
+    },
+    "estimate": {
+      "calls": 151,
+      "tokens": 377500
+    }
+  },
+  "G8-bn": {
+    "hypotheses": [
+      {
+        "id": "h1",
+        "text": "ক্রেতারা একজন-একজন-এর চেয়ে গ্রুপ ক্লাস বেশি পছন্দ করবেন।"
+      },
+      {
+        "id": "h2",
+        "text": "দামের চেয়ে সেবাদাতার প্রতি আস্থা বেশি গুরুত্বপূর্ণ।"
+      },
+      {
+        "id": "h3",
+        "text": "আগাম পেমেন্ট বা দীর্ঘ মেয়াদের বাধ্যবাধকতা গ্রহণ কমায়।"
+      }
+    ],
+    "panel_spec": {
+      "size": 24,
+      "min_personas": 12,
+      "facets": {
+        "region": "bn_in_proxy",
+        "age_min": 30,
+        "age_max": 55
+      },
+      "query_text": "শহুরে প্রাপ্তবয়স্ক যারা এই পণ্য কিনতে পারেন"
+    },
+    "questions": [
+      {
+        "id": "q1",
+        "hypothesis_id": "h1",
+        "kind": "LIKERT5",
+        "text": "এই অফারটি পেলে আপনি কতটা আগ্রহী হবেন? (১ = একদম না, ৫ = খুব আগ্রহী)",
+        "paraphrase": "১ থেকে ৫ এর মধ্যে এই অফারটি আপনার কাছে কতটা আকর্ষণীয়?"
+      },
+      {
+        "id": "q2",
+        "hypothesis_id": "h3",
+        "kind": "CHOICE",
+        "text": "আপনি কোন বিকল্পটি বেছে নেবেন?",
+        "paraphrase": "আজই একটি বেছে নিতে হলে কোনটি নেবেন?",
+        "options": [
+          "গ্রুপ ক্লাস",
+          "একজন-একজন",
+          "কোনোটাই না"
+        ]
+      },
+      {
+        "id": "q3",
+        "hypothesis_id": "h2",
+        "kind": "LIKERT5",
+        "text": "এই সেবার মান নিয়ে আপনি কতটা চিন্তিত? (১ = একদম না, ৫ = খুব চিন্তিত)",
+        "paraphrase": "এই সেবা যথেষ্ট ভালো হবে কি না, তা নিয়ে আপনার উদ্বেগ কতটা?"
+      },
+      {
+        "id": "q4",
+        "hypothesis_id": "h2",
+        "kind": "OPEN",
+        "text": "এই অফার নিয়ে আপনার সবচেয়ে বড় দ্বিধা কী?",
+        "paraphrase": "কোন কারণে আপনি এই অফারটি চেষ্টা করবেন না?"
+      }
+    ],
+    "evidence_queries": [
+      "অনলাইন টিউশনের দাম price Bangladesh",
+      "গ্রুপ ক্লাস vs একজন-একজন customer preference"
+    ],
+    "probes": [
+      {
+        "id": "p1",
+        "hypothesis_id": "h3",
+        "text": "আগাম টাকা দিতে কী হলে আপনি স্বস্তি বোধ করবেন, একটু বুঝিয়ে বলবেন?"
+      }
+    ],
+    "sensitivity": {
+      "enabled": true,
+      "variants": [
+        "PARAPHRASE",
+        "REORDER"
+      ]
+    },
+    "estimate": {
+      "calls": 151,
+      "tokens": 377500
+    }
+  },
+  "G8": {
+    "hypotheses": [
+      {
+        "id": "h1",
+        "text": "Buyers will prefer group classes over one-to-one."
+      },
+      {
+        "id": "h2",
+        "text": "Trust in the provider matters more than price."
+      },
+      {
+        "id": "h3",
+        "text": "Paying in advance or committing long-term reduces sign-ups."
+      }
+    ],
+    "panel_spec": {
+      "size": 24,
+      "min_personas": 12,
+      "facets": {
+        "region": "bn_in_proxy",
+        "age_min": 30,
+        "age_max": 55
+      },
+      "query_text": "Urban adults who would buy this product"
+    },
+    "questions": [
+      {
+        "id": "q1",
+        "hypothesis_id": "h1",
+        "kind": "LIKERT5",
+        "text": "How interested would you be in this offer? (1 = not at all, 5 = very interested)",
+        "paraphrase": "On a scale of 1 to 5, how appealing is this offer to you?"
+      },
+      {
+        "id": "q2",
+        "hypothesis_id": "h3",
+        "kind": "CHOICE",
+        "text": "Which option would you pick?",
+        "paraphrase": "If you had to choose one today, which would it be?",
+        "options": [
+          "group classes",
+          "one-to-one",
+          "None of these"
+        ]
+      },
+      {
+        "id": "q3",
+        "hypothesis_id": "h2",
+        "kind": "LIKERT5",
+        "text": "How worried are you about the quality of this service? (1 = not at all, 5 = very worried)",
+        "paraphrase": "How much concern do you have about whether this service will be good enough?"
+      },
+      {
+        "id": "q4",
+        "hypothesis_id": "h2",
+        "kind": "OPEN",
+        "text": "What is your biggest hesitation about this offer?",
+        "paraphrase": "What would stop you from trying this offer?"
+      }
+    ],
+    "evidence_queries": [
+      "Online tutoring pricing price Bangladesh",
+      "group classes vs one-to-one customer preference"
+    ],
+    "probes": [
+      {
+        "id": "p1",
+        "hypothesis_id": "h3",
+        "text": "Could you explain what would make you comfortable paying in advance?"
+      }
+    ],
+    "sensitivity": {
+      "enabled": true,
+      "variants": [
+        "PARAPHRASE",
+        "REORDER"
+      ]
+    },
+    "estimate": {
+      "calls": 151,
+      "tokens": 377500
+    }
+  }
+}
